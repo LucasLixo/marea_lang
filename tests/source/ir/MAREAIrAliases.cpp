@@ -309,3 +309,34 @@ TEST(MAREAIrAliases, TypeOperandThroughALossyAliasRaises)
         EXPECT_EQ(code, 4004U) << "Only UNINSTANTIATED_GENERIC may be raised.";
     }
 }
+
+namespace
+{
+    // INFO: lowers a unit that requires a shipped library, with every library answered as an external namespace.
+    Codes MAREA_libraryCodesOf(const std::string &source)
+    {
+        MAREA_IrFixture fixture([](const std::string &text, const MAREA_AstNode **) { return (text.rfind("marea.", 0) == 0) ? MAREA_SEMA_IMPORT_RESULT_EXTERNAL : MAREA_SEMA_IMPORT_RESULT_NOT_FOUND; });
+
+        MAREA_IGNORE(fixture.MAREA_lower("namespace main; " + source));
+
+        return fixture.MAREA_irCodes();
+    }
+} // namespace
+
+TEST(MAREAIrAliases, IndexThroughANamespaceAliasOfALibraryLowers)
+{
+    GTEST_COUT << "Validating an index on a library type that a require alias writes has the element type, as the full path has." << std::endl;
+
+    EXPECT_EQ(MAREA_libraryCodesOf("require marea.array as array; function f(d: array.Array<sinteger32, 4>) local x: sinteger32 = d[0]; end"), Codes{}) << "An array alias.";
+    EXPECT_EQ(MAREA_libraryCodesOf("require marea.vector as vec; function f(d: vec.Vector<sinteger32>) local x: sinteger32 = d[0]; end"), Codes{}) << "A vector alias.";
+    EXPECT_EQ(MAREA_libraryCodesOf("require marea.memory as memory; function f(d: memory.Slice<sinteger32>) local x: sinteger32 = d[0]; end"), Codes{}) << "A slice alias.";
+    EXPECT_EQ(MAREA_libraryCodesOf("require marea.tuple as t; function f(d: t.Tuple<sinteger32, boolean>) local x: boolean = d[1]; end"), Codes{}) << "A tuple alias.";
+}
+
+TEST(MAREAIrAliases, IndexThroughAMemberAliasOrATypeAliasOfALibraryLowers)
+{
+    GTEST_COUT << "Validating an index on a library type that a member alias or a type alias names has the element type." << std::endl;
+
+    EXPECT_EQ(MAREA_libraryCodesOf("require marea.array { Array as List }; function f(d: List<sinteger32, 4>) local x: sinteger32 = d[0]; end"), Codes{}) << "A member alias.";
+    EXPECT_EQ(MAREA_libraryCodesOf("require marea.array as array; type Grid = array.Array<sinteger32, 4>; function f(d: Grid) local x: sinteger32 = d[0]; end"), Codes{}) << "A type alias of an aliased type.";
+}

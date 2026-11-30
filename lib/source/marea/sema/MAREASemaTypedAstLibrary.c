@@ -52,7 +52,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_FindChild(const MAREA_AstNode *no
     return MAREA_NULLPTR;
 }
 
-// INFO: a NAMED_TYPE or a GENERIC_NAME names a registered type when the registry knows its full written path.
+// INFO: a NAMED_TYPE or a GENERIC_NAME names a registered type when the registry knows its full path, aliases replaced.
 // Gives the shape and the TYPE_ARGUMENTS node of the receiver, or false when the registry does not know it.
 static MAREA_Boolean MAREA_CALL MAREA_G_LibraryHeadOf(MAREA_SemaContext *context, const MAREA_AstNode *typeExpression, MAREA_G_LibraryShape *outShape, const MAREA_AstNode **outArguments)
 {
@@ -60,15 +60,11 @@ static MAREA_Boolean MAREA_CALL MAREA_G_LibraryHeadOf(MAREA_SemaContext *context
 
     const MAREA_TypeDescriptor *descriptor = MAREA_NULLPTR;
 
-    if (MAREA_SemaDescriptorOfType(context, typeExpression, &descriptor) == MAREA_BOOLEAN_FALSE) {
-        return MAREA_BOOLEAN_FALSE;
-    }
-
     const MAREA_Character8 *joined = MAREA_NULLPTR;
 
     MAREA_IntegerSize joinedLength = 0;
 
-    if (MAREA_SemaQualifiedNameJoin(context, MAREA_SemaChildAt(typeExpression, 0), &joined, &joinedLength) != MAREA_SEMA_EXCEPT_SUCCESS) {
+    if (MAREA_SemaDescriptorPathOfType(context, typeExpression, &descriptor, &joined, &joinedLength) == MAREA_BOOLEAN_FALSE) {
         return MAREA_BOOLEAN_FALSE;
     }
 

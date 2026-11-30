@@ -458,7 +458,8 @@ not exist yet.
 **Types.** The built-in names are `boolean`, `sinteger8` to `sinteger64`, `uinteger8` to `uinteger64`,
 `float32`, `float64`, `character` and `string`. A type name is also
 `Self` inside an `implementation` or a `contract`, a generic parameter in scope, a structure, enum,
-opaque type or alias of the file, an import, or a library type a registry knows, written with its full path (see
+opaque type or alias of the file, an import, or a library type a registry knows, written with its full path or through
+an `as` alias of an import or a require, which stands for its path (see
 [Descriptors and roles](#descriptors-and-roles)). A registered type takes at most the type arguments its descriptor declares, and
 a user generic takes as many arguments as it has parameters. A number fills a value parameter only.
 
@@ -1478,8 +1479,8 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
   initial value with no diagnostic, and a write of an element of a view is not refused.
 - The registry gives sema no signature of a function: a call of a function of `c.memory` has a type only when the
   caller of sema gives its signature through the import resolver.
-- An index through the alias of a `require ... as` (`memory.Pointer<sinteger32>`, `array.Array<sinteger32,2>`) gets no
-  type in the typed AST, so the IR rejects it as `UNTYPED_EXPRESSION` (4006). The full path works.
+- The alias of a library type is read from the names of the file of the run: a type that a `FOUND` namespace writes with
+  its own alias is not expanded.
 - The borrowed-source rule sees an assignment, a move and a changing member. It does not see a call that changes a
   vector through a write borrow (`grow(v)` in a `for each` over `v`, or `f(v[0], grow(v))`), so the address of an
   element can outlive the storage that held it. The `vm` can then read or write freed memory.
