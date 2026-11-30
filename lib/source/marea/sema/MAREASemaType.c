@@ -44,9 +44,70 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsBuiltin(const MAREA_Character8 *text, 
     return MAREA_BOOLEAN_FALSE;
 }
 
-MAREA_Boolean MAREA_CALL MAREA_SemaDescriptorOfType(const MAREA_SemaContext *context, const MAREA_AstNode *type, const MAREA_TypeDescriptor **outDescriptor)
+// INFO: the registry entry of a full path: the text before the last dot is the namespace, the rest is the name.
+static const MAREA_TypeDescriptor *MAREA_CALL MAREA_G_DescriptorOfPath(const MAREA_SemaContext *context, const MAREA_Character8 *path, MAREA_IntegerSize length)
+{
+    MAREA_IntegerSize nameStart = length;
+
+    while ((nameStart > 0) && (path[(nameStart - MAREA_INTEGER_SIZE(1))] != '.')) {
+        nameStart -= 1;
+    }
+
+    // INFO: a registered type always has a namespace, so a path with no dot matches nothing.
+    if (nameStart == 0) {
+        return MAREA_NULLPTR;
+    }
+
+    return MAREA_TypeRegistryFind(context->typeRegistry, path, (nameStart - MAREA_INTEGER_SIZE(1)), (path + nameStart), (length - nameStart));
+}
+
+// INFO: replaces a head that is an "as" alias of an import or a require by the path that it stands for; any other path stays null.
+static MAREA_Boolean MAREA_CALL MAREA_G_ExpandAliasHead(const MAREA_SemaContext *context, const MAREA_AstNode *head, const MAREA_Character8 *written, MAREA_IntegerSize writtenLength, const MAREA_Character8 **outText, MAREA_IntegerSize *outLength)
+{
+    const MAREA_Character8 *text = MAREA_AstNodeGetText(head);
+
+    const MAREA_IntegerSize LENGTH = MAREA_AstNodeGetTextLength(head);
+
+    const MAREA_SemaName *entry = (MAREA_SemaIsGenericInScope(context, text, LENGTH) == MAREA_BOOLEAN_TRUE) ? MAREA_NULLPTR : MAREA_SemaNameTableFind(context, text, LENGTH);
+
+    if ((entry == MAREA_NULLPTR) || (entry->kind == MAREA_SEMA_NAME_KIND_DECLARATION) || (entry->original == MAREA_NULLPTR)) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    const MAREA_IntegerSize PREFIX = (entry->qualifierLength > 0) ? (entry->qualifierLength + MAREA_INTEGER_SIZE(1)) : MAREA_INTEGER_SIZE(0);
+
+    const MAREA_IntegerSize TAIL = (writtenLength - LENGTH);
+
+    const MAREA_IntegerSize TOTAL = (PREFIX + entry->originalLength + TAIL);
+
+    MAREA_Null memory = MAREA_NULLPTR;
+
+    if (MAREA_ArenaAllocate(context->arena, TOTAL, MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    MAREA_Character8 *expanded = memory;
+
+    if (PREFIX > 0) {
+        memcpy(expanded, entry->qualifier, entry->qualifierLength);
+
+        expanded[entry->qualifierLength] = '.';
+    }
+
+    memcpy((expanded + PREFIX), entry->original, entry->originalLength);
+    memcpy((expanded + PREFIX + entry->originalLength), (written + LENGTH), TAIL);
+
+    *outText = expanded;
+    *outLength = TOTAL;
+
+    return MAREA_BOOLEAN_TRUE;
+}
+
+MAREA_Boolean MAREA_CALL MAREA_SemaDescriptorPathOfType(const MAREA_SemaContext *context, const MAREA_AstNode *type, const MAREA_TypeDescriptor **outDescriptor, const MAREA_Character8 **outPath, MAREA_IntegerSize *outPathLength)
 {
     *outDescriptor = MAREA_NULLPTR;
+    *outPath = MAREA_NULLPTR;
+    *outPathLength = 0;
 
     if ((context == MAREA_NULLPTR) || (type == MAREA_NULLPTR) || (context->typeRegistry == MAREA_NULLPTR)) {
         return MAREA_BOOLEAN_FALSE;
@@ -58,14 +119,7 @@ MAREA_Boolean MAREA_CALL MAREA_SemaDescriptorOfType(const MAREA_SemaContext *con
 
     const MAREA_AstNode *qualifiedName = MAREA_SemaChildAt(type, 0);
 
-    if ((qualifiedName == MAREA_NULLPTR) || (MAREA_AstNodeGetKind(qualifiedName) != MAREA_AST_KIND_QUALIFIED_NAME)) {
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    const MAREA_IntegerSize SEGMENT_COUNT = MAREA_AstNodeGetChildCount(qualifiedName);
-
-    // INFO: a registered type always has a namespace, so at least two segments: the namespace, then the name.
-    if (SEGMENT_COUNT < 2) {
+    if ((qualifiedName == MAREA_NULLPTR) || (MAREA_AstNodeGetKind(qualifiedName) != MAREA_AST_KIND_QUALIFIED_NAME) || (MAREA_AstNodeGetChildCount(qualifiedName) == 0)) {
         return MAREA_BOOLEAN_FALSE;
     }
 
@@ -79,15 +133,31 @@ MAREA_Boolean MAREA_CALL MAREA_SemaDescriptorOfType(const MAREA_SemaContext *con
         return MAREA_BOOLEAN_FALSE;
     }
 
-    const MAREA_AstNode *last = MAREA_SemaChildAt(qualifiedName, (SEGMENT_COUNT - MAREA_INTEGER_SIZE(1)));
+    // INFO: the written path is read first, so a type of another tree that writes a full path never depends on the aliases of this file.
+    const MAREA_TypeDescriptor *descriptor = MAREA_G_DescriptorOfPath(context, joined, joinedLength);
 
-    const MAREA_IntegerSize NAME_LENGTH = MAREA_AstNodeGetTextLength(last);
+    if ((descriptor == MAREA_NULLPTR) && (MAREA_G_ExpandAliasHead(context, MAREA_SemaChildAt(qualifiedName, 0), joined, joinedLength, &joined, &joinedLength) == MAREA_BOOLEAN_TRUE)) {
+        descriptor = MAREA_G_DescriptorOfPath(context, joined, joinedLength);
+    }
 
-    const MAREA_IntegerSize NAMESPACE_LENGTH = (joinedLength - NAME_LENGTH - MAREA_INTEGER_SIZE(1));
+    if (descriptor == MAREA_NULLPTR) {
+        return MAREA_BOOLEAN_FALSE;
+    }
 
-    *outDescriptor = MAREA_TypeRegistryFind(context->typeRegistry, joined, NAMESPACE_LENGTH, MAREA_AstNodeGetText(last), NAME_LENGTH);
+    *outDescriptor = descriptor;
+    *outPath = joined;
+    *outPathLength = joinedLength;
 
-    return (*outDescriptor != MAREA_NULLPTR) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return MAREA_BOOLEAN_TRUE;
+}
+
+MAREA_Boolean MAREA_CALL MAREA_SemaDescriptorOfType(const MAREA_SemaContext *context, const MAREA_AstNode *type, const MAREA_TypeDescriptor **outDescriptor)
+{
+    const MAREA_Character8 *path = MAREA_NULLPTR;
+
+    MAREA_IntegerSize length = 0;
+
+    return MAREA_SemaDescriptorPathOfType(context, type, outDescriptor, &path, &length);
 }
 
 MAREA_SemaExcept MAREA_CALL MAREA_SemaWrapInRoleType(MAREA_SemaContext *context, MAREA_TypeRole role, const MAREA_Character8 *argumentText, MAREA_IntegerSize argumentLength, const MAREA_Character8 **outText, MAREA_IntegerSize *outLength)

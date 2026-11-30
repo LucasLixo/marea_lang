@@ -1041,7 +1041,7 @@ MAREA_BEGIN_EXTERN_C
 
     /**
      * @brief Finds the type descriptor a library registered for a NAMED_TYPE or a GENERIC_NAME, by its
-     * full written path (the namespace, then the last segment as the name): the one place a library's
+     * full path (the namespace, then the last segment as the name; a head that is an "as" alias of an import or a require stands for its path): the one place a library's
      * roles and ownership class reach sema, so a type is classified by them, never by its name. A type
      * with one segment, or a context with no registry set, never matches: a registered type always
      * has a namespace.
@@ -1051,6 +1051,17 @@ MAREA_BEGIN_EXTERN_C
      * @return True when a descriptor was found, false otherwise (outDescriptor is null).
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_SemaDescriptorOfType(const MAREA_SemaContext *context, const MAREA_AstNode *type, const MAREA_TypeDescriptor **outDescriptor);
+
+    /**
+     * @brief Same lookup as MAREA_SemaDescriptorOfType, and also gives the full path that matched, with any alias replaced.
+     * @param context Context of the run. Must not be null.
+     * @param type NAMED_TYPE or GENERIC_NAME node to query. May be null, which gives false.
+     * @param outDescriptor Receives the descriptor. Must not be null.
+     * @param outPath Receives the full path of the type, in the arena. Must not be null.
+     * @param outPathLength Receives the length of outPath. Must not be null.
+     * @return True when a descriptor was found, false otherwise (the three outputs are null or zero).
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_SemaDescriptorPathOfType(const MAREA_SemaContext *context, const MAREA_AstNode *type, const MAREA_TypeDescriptor **outDescriptor, const MAREA_Character8 **outPath, MAREA_IntegerSize *outPathLength);
 
     /**
      * @brief What a written type stands for: the type after its aliases, the declaration of that type, and the

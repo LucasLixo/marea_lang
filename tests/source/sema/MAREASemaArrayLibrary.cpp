@@ -106,3 +106,14 @@ TEST(MAREASemaArrayLibrary, IncludeBytesOfAPathOutsideTheRootIsRejected)
 
     EXPECT_EQ(MAREA_codesWith("namespace main;\nrequire marea.array;\nfunction check()\n    marea.array.include_bytes!(\"/etc/passwd\");\nend\n", inputs), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_MACRO_ARGUMENT }) << "The build cannot read an arbitrary file.";
 }
+
+TEST(MAREASemaArrayLibrary, ArrayThroughARequireAliasHasTheRulesOfTheFullPath)
+{
+    GTEST_COUT << "Validating a type written with a require alias is measured as the one written with the full path." << std::endl;
+
+    const MAREA_HolderLayout ALIASED{ MAREA_holderLayout("namespace main; require marea.array as array; structure Holder tag: uinteger8; value: array.Array<float32, 4>; end") };
+
+    ASSERT_TRUE(ALIASED.measured) << "An aliased array is measured.";
+
+    EXPECT_EQ(ALIASED.size, 20U) << "The tag, three bytes of padding and 4 times 4 bytes.";
+}
