@@ -2,12 +2,14 @@
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 // Reference: library/alloctests/tests/string.rs (test_push_str, test_add_assign, test_push,
 // test_str_clear) and library/alloctests/tests/str.rs (utf8_chars), adapted to the c.string
-// functions of 22_C_LIBRARIES.md section 6 this apply implements: length, append, clear, compare.
-// string.rs's test_push_bytes (raw byte-vector access), test_pop/test_split_off_* (character
-// iteration and splitting) and test_str_truncate* (truncate, out of this apply's scope) are
-// skipped (logged): they need a mechanism (byte-vector handle, character iteration, truncate)
-// this apply does not implement. str.rs carries no dedicated ordering/compare case for a string;
-// compare's cases below come from the spec (22_C_LIBRARIES.md D4) instead.
+// functions of 22_C_LIBRARIES.md section 6: length, append, clear, compare (lib-character-string,
+// #399/PR #401), plus length_bytes, is_empty, contains, to_lowercase and to_uppercase (this apply,
+// closing the gap lib-character-string left open). string.rs's test_push_bytes (raw byte-vector
+// access), test_pop/test_split_off_* (character iteration and splitting) and test_str_truncate*
+// (truncate, out of scope) are skipped (logged): they need a mechanism (byte-vector handle,
+// character iteration, truncate) no apply implements yet. str.rs carries no dedicated
+// ordering/compare case for a string; compare's cases below come from the spec (22_C_LIBRARIES.md
+// D4) instead. contains's and the case-mapping functions' cases come from the spec too.
 
 #include "tests/dependencies.hpp"
 
@@ -134,6 +136,34 @@ namespace
         return static_cast<std::int32_t>(static_cast<std::int64_t>(bits));
     }
 
+    std::uint64_t MAREA_contains(MAREA_HostContext &context, MAREA_HostFunction function, MAREA_String *haystack, MAREA_String *needle)
+    {
+        std::array<MAREA_Null, 33> arguments{};
+
+        arguments[0] = haystack;
+
+        arguments[1] = needle;
+
+        std::uint64_t result{ 0 };
+
+        function(&context, arguments.data(), &result);
+
+        return result;
+    }
+
+    MAREA_String MAREA_mapCase(MAREA_HostContext &context, MAREA_HostFunction function, MAREA_String *value)
+    {
+        std::array<MAREA_Null, 33> arguments{};
+
+        arguments[0] = value;
+
+        MAREA_String result{};
+
+        function(&context, arguments.data(), &result);
+
+        return result;
+    }
+
     std::string MAREA_toText(const MAREA_String &value)
     {
         return std::string(value.data, static_cast<std::size_t>(value.lengthInBytes));
@@ -196,6 +226,74 @@ TEST(MAREACString, LengthOfTheEmptyStringIsZero)
     MAREA_CStringFixture fixture;
 
     EXPECT_EQ(MAREA_length(context, fixture.MAREA_find("length"), &value), 0U) << "The empty string has no scalar values.";
+}
+
+TEST(MAREACString, LengthBytesCountsRawBytesNotUtf8ScalarValues)
+{
+    GTEST_COUT << "Validating length_bytes counts raw bytes, unlike length which decodes UTF-8 scalar "
+                  "values (22_C_LIBRARIES.md section 6: ten bytes for the same four-scalar-value mix "
+                  "LengthCountsUtf8ScalarValuesNotRawBytes uses)."
+               << std::endl;
+
+    MAREA_HostContext context{};
+
+    MAREA_IGNORE(MAREA_HostContextInitialize(&context, nullptr, nullptr));
+
+    const char bytes[]{ 'e', '\xc3', '\xa9', '\xe2', '\x82', '\xac', '\xf0', '\x90', '\x80', '\x80' };
+
+    MAREA_String value{};
+
+    MAREA_IGNORE(MAREA_HostContextAllocate(&context, MAREA_INTEGER_SIZE(10), MAREA_INTEGER_SIZE(1), reinterpret_cast<MAREA_Null *>(&value.data)));
+
+    std::memcpy(value.data, bytes, sizeof(bytes));
+
+    value.lengthInBytes = MAREA_INTEGER_SIZE(10);
+
+    value.capacityInBytes = MAREA_INTEGER_SIZE(10);
+
+    MAREA_CStringFixture fixture;
+
+    EXPECT_EQ(MAREA_length(context, fixture.MAREA_find("length_bytes"), &value), 10U) << "Ten raw bytes, not four scalar values.";
+
+    MAREA_HostContextFree(&context, value.data);
+}
+
+TEST(MAREACString, LengthBytesOfTheEmptyStringIsZero)
+{
+    GTEST_COUT << "Validating length_bytes of the zero-initialized empty string is zero." << std::endl;
+
+    MAREA_HostContext context{};
+
+    MAREA_IGNORE(MAREA_HostContextInitialize(&context, nullptr, nullptr));
+
+    MAREA_String value{};
+
+    MAREA_CStringFixture fixture;
+
+    EXPECT_EQ(MAREA_length(context, fixture.MAREA_find("length_bytes"), &value), 0U) << "The empty string has no bytes.";
+}
+
+TEST(MAREACString, IsEmptyIsTrueOnlyWhenLengthBytesIsZero)
+{
+    GTEST_COUT << "Validating is_empty is length_bytes(value) == 0 (22_C_LIBRARIES.md section 6): true "
+                  "on the zero-initialized string, false once it holds bytes."
+               << std::endl;
+
+    MAREA_HostContext context{};
+
+    MAREA_IGNORE(MAREA_HostContextInitialize(&context, nullptr, nullptr));
+
+    MAREA_String empty{};
+
+    MAREA_CStringFixture fixture;
+
+    EXPECT_EQ(MAREA_length(context, fixture.MAREA_find("is_empty"), &empty), 1U) << "The zero-initialized string is empty.";
+
+    MAREA_String abc{ MAREA_stringOf(context, "abc") };
+
+    EXPECT_EQ(MAREA_length(context, fixture.MAREA_find("is_empty"), &abc), 0U) << "A string holding bytes is not empty.";
+
+    MAREA_HostContextFree(&context, abc.data);
 }
 
 TEST(MAREACString, AppendGrowsAnEmptyStringAndConcatenates)
@@ -371,6 +469,82 @@ TEST(MAREACString, CompareGivesTheSignOfTheByteOrderComparison)
     MAREA_HostContextFree(&context, ab.data);
 }
 
+TEST(MAREACString, ContainsFindsAnOccurringNeedleAndMissesOneThatDoesNotOccur)
+{
+    GTEST_COUT << "Validating contains finds a needle inside a haystack and reports false when it does "
+                  "not occur, including at the very start and end of the haystack (22_C_LIBRARIES.md "
+                  "section 6)."
+               << std::endl;
+
+    MAREA_HostContext context{};
+
+    MAREA_IGNORE(MAREA_HostContextInitialize(&context, nullptr, nullptr));
+
+    MAREA_CStringFixture fixture;
+
+    MAREA_HostFunction contains{ fixture.MAREA_find("contains") };
+
+    MAREA_String haystack{ MAREA_stringOf(context, "abcdef") };
+
+    MAREA_String middle{ MAREA_stringOf(context, "cd") };
+
+    MAREA_String prefix{ MAREA_stringOf(context, "ab") };
+
+    MAREA_String suffix{ MAREA_stringOf(context, "ef") };
+
+    MAREA_String missing{ MAREA_stringOf(context, "xyz") };
+
+    EXPECT_EQ(MAREA_contains(context, contains, &haystack, &middle), 1U) << "'cd' occurs in the middle of 'abcdef'.";
+
+    EXPECT_EQ(MAREA_contains(context, contains, &haystack, &prefix), 1U) << "'ab' occurs at the start of 'abcdef'.";
+
+    EXPECT_EQ(MAREA_contains(context, contains, &haystack, &suffix), 1U) << "'ef' occurs at the end of 'abcdef'.";
+
+    EXPECT_EQ(MAREA_contains(context, contains, &haystack, &missing), 0U) << "'xyz' does not occur in 'abcdef'.";
+
+    MAREA_HostContextFree(&context, haystack.data);
+
+    MAREA_HostContextFree(&context, middle.data);
+
+    MAREA_HostContextFree(&context, prefix.data);
+
+    MAREA_HostContextFree(&context, suffix.data);
+
+    MAREA_HostContextFree(&context, missing.data);
+}
+
+TEST(MAREACString, ContainsIsTrueForAnEmptyNeedleAndFalseForANeedleLongerThanTheHaystack)
+{
+    GTEST_COUT << "Validating contains treats an empty needle as always found, and a needle longer "
+                  "than the haystack as never found (22_C_LIBRARIES.md section 6: 'an empty needle is "
+                  "true')."
+               << std::endl;
+
+    MAREA_HostContext context{};
+
+    MAREA_IGNORE(MAREA_HostContextInitialize(&context, nullptr, nullptr));
+
+    MAREA_CStringFixture fixture;
+
+    MAREA_HostFunction contains{ fixture.MAREA_find("contains") };
+
+    MAREA_String haystack{ MAREA_stringOf(context, "abc") };
+
+    MAREA_String empty{};
+
+    MAREA_String tooLong{ MAREA_stringOf(context, "abcd") };
+
+    EXPECT_EQ(MAREA_contains(context, contains, &haystack, &empty), 1U) << "An empty needle always occurs.";
+
+    EXPECT_EQ(MAREA_contains(context, contains, &empty, &empty), 1U) << "An empty needle occurs even in an empty haystack.";
+
+    EXPECT_EQ(MAREA_contains(context, contains, &haystack, &tooLong), 0U) << "A needle longer than the haystack never occurs.";
+
+    MAREA_HostContextFree(&context, haystack.data);
+
+    MAREA_HostContextFree(&context, tooLong.data);
+}
+
 TEST(MAREACString, AppendRaisesOutOfMemoryAndLeavesTheTargetUnchangedWhenTheHostAllocatorFails)
 {
     GTEST_COUT << "Validating append raises MAREA_HOST_TRAP_OUT_OF_MEMORY and leaves the target string "
@@ -404,6 +578,104 @@ TEST(MAREACString, AppendRaisesOutOfMemoryAndLeavesTheTargetUnchangedWhenTheHost
     EXPECT_EQ(target.lengthInBytes, 0) << "The target is unchanged: still the empty string.";
 
     EXPECT_EQ(target.capacityInBytes, 0) << "No storage was ever attached to the target.";
+}
+
+TEST(MAREACString, ToLowercaseReturnsANewStringWithAsciiLettersLoweredAndOthersUnchanged)
+{
+    GTEST_COUT << "Validating to_lowercase (22_C_LIBRARIES.md section 6: 'a new string, ASCII letters "
+                  "only in v1') lowers ASCII letters and passes every other byte through unchanged, "
+                  "leaving the input string untouched."
+               << std::endl;
+
+    MAREA_HostContext context{};
+
+    MAREA_IGNORE(MAREA_HostContextInitialize(&context, nullptr, nullptr));
+
+    MAREA_CStringFixture fixture;
+
+    MAREA_HostFunction toLowercase{ fixture.MAREA_find("to_lowercase") };
+
+    MAREA_String value{ MAREA_stringOf(context, "AbC-123") };
+
+    MAREA_String result{ MAREA_mapCase(context, toLowercase, &value) };
+
+    EXPECT_EQ(MAREA_toText(result), "abc-123") << "ASCII letters are lowered, digits and punctuation pass through.";
+
+    EXPECT_EQ(MAREA_toText(value), "AbC-123") << "The input string is not mutated.";
+
+    MAREA_HostContextFree(&context, value.data);
+
+    MAREA_HostContextFree(&context, result.data);
+}
+
+TEST(MAREACString, ToLowercaseOfTheEmptyStringIsTheEmptyString)
+{
+    GTEST_COUT << "Validating to_lowercase of the zero-initialized empty string gives the empty string, "
+                  "with no allocation."
+               << std::endl;
+
+    MAREA_HostContext context{};
+
+    MAREA_IGNORE(MAREA_HostContextInitialize(&context, nullptr, nullptr));
+
+    MAREA_CStringFixture fixture;
+
+    MAREA_HostFunction toLowercase{ fixture.MAREA_find("to_lowercase") };
+
+    MAREA_String value{};
+
+    MAREA_String result{ MAREA_mapCase(context, toLowercase, &value) };
+
+    EXPECT_EQ(result.lengthInBytes, 0) << "The empty string lowers to the empty string.";
+}
+
+TEST(MAREACString, ToUppercaseReturnsANewStringWithAsciiLettersRaisedAndOthersUnchanged)
+{
+    GTEST_COUT << "Validating to_uppercase (22_C_LIBRARIES.md section 6: 'a new string, ASCII letters "
+                  "only in v1') raises ASCII letters and passes every other byte through unchanged, "
+                  "leaving the input string untouched."
+               << std::endl;
+
+    MAREA_HostContext context{};
+
+    MAREA_IGNORE(MAREA_HostContextInitialize(&context, nullptr, nullptr));
+
+    MAREA_CStringFixture fixture;
+
+    MAREA_HostFunction toUppercase{ fixture.MAREA_find("to_uppercase") };
+
+    MAREA_String value{ MAREA_stringOf(context, "AbC-123") };
+
+    MAREA_String result{ MAREA_mapCase(context, toUppercase, &value) };
+
+    EXPECT_EQ(MAREA_toText(result), "ABC-123") << "ASCII letters are raised, digits and punctuation pass through.";
+
+    EXPECT_EQ(MAREA_toText(value), "AbC-123") << "The input string is not mutated.";
+
+    MAREA_HostContextFree(&context, value.data);
+
+    MAREA_HostContextFree(&context, result.data);
+}
+
+TEST(MAREACString, ToUppercaseOfTheEmptyStringIsTheEmptyString)
+{
+    GTEST_COUT << "Validating to_uppercase of the zero-initialized empty string gives the empty string, "
+                  "with no allocation."
+               << std::endl;
+
+    MAREA_HostContext context{};
+
+    MAREA_IGNORE(MAREA_HostContextInitialize(&context, nullptr, nullptr));
+
+    MAREA_CStringFixture fixture;
+
+    MAREA_HostFunction toUppercase{ fixture.MAREA_find("to_uppercase") };
+
+    MAREA_String value{};
+
+    MAREA_String result{ MAREA_mapCase(context, toUppercase, &value) };
+
+    EXPECT_EQ(result.lengthInBytes, 0) << "The empty string uppers to the empty string.";
 }
 
 TEST(MAREACString, ARegistryWithTheCStringBitOffRegistersNoFunctionOfThisLibrary)

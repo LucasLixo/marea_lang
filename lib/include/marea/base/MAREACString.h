@@ -35,6 +35,51 @@ MAREA_BEGIN_EXTERN_C
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Uinteger64 MAREA_CALL MAREA_CStringLength(const MAREA_String *value);
 
     /**
+     * @brief Counts the bytes of value directly, with no UTF-8 decoding, unlike MAREA_CStringLength.
+     * @param value String to count. Must not be null.
+     * @return value->lengthInBytes.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Uinteger64 MAREA_CALL MAREA_CStringLengthBytes(const MAREA_String *value);
+
+    /**
+     * @brief Tells whether value has no bytes: MAREA_CStringLengthBytes(value) == 0.
+     * @param value String to test. Must not be null.
+     * @return MAREA_BOOLEAN_TRUE when value has zero bytes, MAREA_BOOLEAN_FALSE otherwise.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_CStringIsEmpty(const MAREA_String *value);
+
+    /**
+     * @brief Tells whether needle occurs as a contiguous run of bytes inside haystack. An empty
+     * needle always occurs, even in an empty haystack.
+     * @param haystack String searched. Must not be null.
+     * @param needle String searched for. Must not be null.
+     * @return MAREA_BOOLEAN_TRUE when needle occurs in haystack, MAREA_BOOLEAN_FALSE otherwise.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_CStringContains(const MAREA_String *haystack, const MAREA_String *needle);
+
+    /**
+     * @brief Writes a new string to result with every ASCII uppercase letter of value turned to its
+     * lowercase form; every other byte, including a non-ASCII one, passes through unchanged. value is
+     * never modified. The empty string lowers to the empty string with no allocation. On a failed
+     * allocation, raises MAREA_HOST_TRAP_OUT_OF_MEMORY on context and leaves result the empty string.
+     * @param context Context of the call, for the allocator and the trap. Must not be null.
+     * @param value String to read. Must not be null and must not alias result.
+     * @param result String to write the new value to. Must not be null and must not alias value.
+     */
+    MAREA_EXTERN_DECL void MAREA_CALL MAREA_CStringToLowercase(MAREA_HostContext * context, const MAREA_String *value, MAREA_String *result);
+
+    /**
+     * @brief Writes a new string to result with every ASCII lowercase letter of value turned to its
+     * uppercase form; every other byte, including a non-ASCII one, passes through unchanged. value is
+     * never modified. The empty string uppers to the empty string with no allocation. On a failed
+     * allocation, raises MAREA_HOST_TRAP_OUT_OF_MEMORY on context and leaves result the empty string.
+     * @param context Context of the call, for the allocator and the trap. Must not be null.
+     * @param value String to read. Must not be null and must not alias result.
+     * @param result String to write the new value to. Must not be null and must not alias value.
+     */
+    MAREA_EXTERN_DECL void MAREA_CALL MAREA_CStringToUppercase(MAREA_HostContext * context, const MAREA_String *value, MAREA_String *result);
+
+    /**
      * @brief Appends the bytes of suffix to target, growing target's storage first when it has no room.
      * Growth doubles the capacity (at least to 4 bytes) until target's bytes plus suffix's bytes fit,
      * through MAREA_HostContextAllocate, a copy of the live bytes, and MAREA_HostContextFree of the old
@@ -63,7 +108,8 @@ MAREA_BEGIN_EXTERN_C
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Sinteger32 MAREA_CALL MAREA_CStringCompare(const MAREA_String *left, const MAREA_String *right);
 
     /**
-     * @brief Registers the library c.string: length, append, clear and compare above.
+     * @brief Registers the library c.string: length, length_bytes, is_empty, append, clear, compare,
+     * contains, to_lowercase and to_uppercase above.
      * @param registry Registry to change. Must not be null.
      * @return MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS, also when the c.string library is off in the mask of
      * the registry, which then holds none of its functions; otherwise the result of the registry
