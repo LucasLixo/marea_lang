@@ -33,6 +33,8 @@ macro(ConfigureLibPrecompiledHeaders)
                 Marea-Bytecode-Shared
                 Marea-Vm
                 Marea-Vm-Shared
+                Marea-Cgen
+                Marea-Cgen-Shared
         )
             if(TARGET ${TEMP_STAGE_TARGET})
                 target_precompile_headers(
