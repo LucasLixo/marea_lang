@@ -2,7 +2,7 @@
 -- Licensed under the MIT License. See LICENSE.txt for full terms.
 
 -- The library marea.math, as the language ships it. Each structure has the layout of C, the same as its type in
--- the marea/base/MAREAMath*.h headers. A padding field holds zero.
+-- the marea/math/MAREAMath*.h headers. A padding field holds zero.
 
 namespace marea.math;
 
