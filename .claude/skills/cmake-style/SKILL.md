@@ -74,9 +74,9 @@ The toolchain is clang/LLVM on every platform (`mise.toml` sets `CC=clang`); do 
 
 ## Targets and linkage
 
-From the design record (objective 37 and decision 38); the repository today has the stage libraries `base`, `lex`, `parse`, `sema`, `ir` and `bytecode`, and the test executable `marea_tests`.
+From the design record (objective 37 and decision 38); the repository today has the stage libraries `base`, `math`, `lex`, `parse`, `sema`, `ir`, `bytecode`, `vm` and `cgen`, and the test executable `marea_tests`.
 
-- **One library per compiler stage** (`base`, `lex`, `parse`, `sema`, `ir`, `bytecode`, then `vm` and `cgen`), created only through the function `MareaAddStageLibrary` in `cmake/settings/ConfigureLibTargets.cmake`. A stage links only earlier stages, never a later one; the build graph must match the dependency order of the stages.
+- **One library per compiler stage** (`base`, `math`, `lex`, `parse`, `sema`, `ir`, `bytecode`, `vm` and `cgen`), created only through the function `MareaAddStageLibrary` in `cmake/settings/ConfigureLibTargets.cmake`. A stage links only earlier stages, never a later one; the build graph must match the dependency order of the stages.
 - **Static and shared targets are built side by side.** `MAREA_OPTION_STATIC_LIBS` (ON by default) adds a static target `Marea-<Name>`; `MAREA_OPTION_SHARED_LIBS` (OFF by default) adds a shared target `Marea-<Name>-Shared`; with both ON both exist in the same configure. Never choose one kind through `BUILD_SHARED_LIBS` and never hard-code a kind per target. A shared build needs the export macro: every declaration that a test or another library calls carries `MAREA_EXTERN_DECL`, including those of the internal headers.
 - **Targets and aliases**: each target has an `ALIAS` declared right after it: `marea::<stage>_static` and `marea::<stage>_shared`, and the plain `marea::<stage>` names the static target when it exists and the shared one otherwise. Other targets link the plain alias. The test executable stays `marea_tests`.
 - **Public include directory**: `PUBLIC` is `lib/include`; internal headers (`lib/internal`) are `PRIVATE` and never reach a consumer. Sources are listed per target or globbed with `CONFIGURE_DEPENDS`, like `tests/CMakeLists.txt`.
