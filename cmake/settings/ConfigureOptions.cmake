@@ -36,6 +36,13 @@ macro(ConfigureOptions)
     option(MAREA_OPTION_DEFAULT_INLINE "Default inline attribute a Marea function takes when it declares none" ON)
     option(MAREA_OPTION_TARGET_BASE "Build the Marea-Base library" ON)
     cmake_dependent_option(
+        MAREA_OPTION_TARGET_MATH
+        "Build the Marea-Math library"
+        ON
+        "MAREA_OPTION_TARGET_BASE"
+        OFF
+    )
+    cmake_dependent_option(
         MAREA_OPTION_TARGET_LEX
         "Build the Marea-Lex library"
         ON

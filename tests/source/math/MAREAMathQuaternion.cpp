@@ -3,8 +3,8 @@
 
 #include "tests/dependencies.hpp"
 
-#include "marea/base/MAREAMathMatrix4x4.h"
-#include "marea/base/MAREAMathQuaternion.h"
+#include "marea/math/MAREAMathMatrix4x4.h"
+#include "marea/math/MAREAMathQuaternion.h"
 
 #include "tests/MAREAMathMatrixHelpers.hpp"
 

@@ -3,7 +3,7 @@
 
 #include "tests/dependencies.hpp"
 
-#include "marea/base/MAREAMathVector3.h"
+#include "marea/math/MAREAMathVector3.h"
 
 #include "tests/MAREAMathVectorHelpers.hpp"
 

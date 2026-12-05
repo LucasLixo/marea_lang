@@ -58,8 +58,8 @@ function(MareaAddStageLibrary)
             PRIVATE "$<$<C_COMPILER_ID:Clang,AppleClang,GNU>:-Wall;-Wextra;-Wpedantic>"
         )
 
-        # The base library holds the math functions of marea.math, so a C program that links it needs libm too
-        if(UNIX AND PARAM_STAGE STREQUAL "base")
+        # The math library holds the math functions of marea.math, so a C program that links it needs libm too
+        if(UNIX AND PARAM_STAGE STREQUAL "math")
             target_link_libraries(${TEMP_TARGET} PUBLIC m)
         endif()
 
@@ -91,6 +91,10 @@ endfunction()
 macro(ConfigureLibTargets)
     if(MAREA_OPTION_TARGET_BASE)
         mareaaddstagelibrary(STAGE base NAME Base)
+    endif()
+
+    if(MAREA_OPTION_TARGET_MATH)
+        mareaaddstagelibrary(STAGE math NAME Math LINK base)
     endif()
 
     if(MAREA_OPTION_TARGET_LEX)

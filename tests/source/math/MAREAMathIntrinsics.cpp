@@ -3,11 +3,11 @@
 
 #include "tests/dependencies.hpp"
 
-#include "marea/base/MAREAMathMatrix4x4.h"
-#include "marea/base/MAREAMathQuaternion.h"
-#include "marea/base/MAREAMathVector2.h"
-#include "marea/base/MAREAMathVector3.h"
-#include "marea/base/MAREAMathVector4.h"
+#include "marea/math/MAREAMathMatrix4x4.h"
+#include "marea/math/MAREAMathQuaternion.h"
+#include "marea/math/MAREAMathVector2.h"
+#include "marea/math/MAREAMathVector3.h"
+#include "marea/math/MAREAMathVector4.h"
 
 #include <cstring>
 #include <limits>

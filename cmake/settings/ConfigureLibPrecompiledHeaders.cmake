@@ -19,6 +19,8 @@ macro(ConfigureLibPrecompiledHeaders)
             ITEMS
                 Marea-Base
                 Marea-Base-Shared
+                Marea-Math
+                Marea-Math-Shared
                 Marea-Lex
                 Marea-Lex-Shared
                 Marea-Parse

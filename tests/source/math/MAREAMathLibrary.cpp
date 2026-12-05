@@ -5,7 +5,7 @@
 
 #include "marea/base/MAREAHostContext.h"
 
-#include "marea/base/MAREAMathLibrary.h"
+#include "marea/math/MAREAMathLibrary.h"
 
 #include "tests/MAREAShippedLibraries.hpp"
 

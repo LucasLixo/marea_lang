@@ -3,11 +3,11 @@
 
 #include "marea/base/MAREAHostFunction.h"
 #include "marea/base/MAREAMacros.h"
-#include "marea/base/MAREAMathMatrix4x4.h"
-#include "marea/base/MAREAMathQuaternion.h"
-#include "marea/base/MAREAMathVector2.h"
-#include "marea/base/MAREAMathVector3.h"
-#include "marea/base/MAREAMathVector4.h"
+#include "marea/math/MAREAMathMatrix4x4.h"
+#include "marea/math/MAREAMathQuaternion.h"
+#include "marea/math/MAREAMathVector2.h"
+#include "marea/math/MAREAMathVector3.h"
+#include "marea/math/MAREAMathVector4.h"
 
 #include <math.h>
 #include <string.h>
@@ -148,7 +148,7 @@ void MAREA_CALL MAREA_MathMultiplyQuaternionFloat32VectorExtension(const MAREA_M
     };
 }
 
-// INFO: the one C macro that registers a function for the language runtime (lib/source/marea/base/MAREAMathLibrary.c
+// INFO: the one C macro that registers a function for the language runtime (lib/source/marea/math/MAREAMathLibrary.c
 // registers the matching scalar function the same way); the name-based registry entry that lets marea.math's
 // facade pick this backend by the backend/when attributes is the facade's own job (apply lib-math-simd-backends,
 // part 4), not this file's.

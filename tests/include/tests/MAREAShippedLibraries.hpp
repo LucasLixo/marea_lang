@@ -12,7 +12,9 @@
 
     #include "marea/base/MAREACMemoryLibrary.h"
 
-    #include "marea/base/MAREAMathLibrary.h"
+    #if defined(MAREA_TESTS_HAS_MATH_LIBRARY)
+        #include "marea/math/MAREAMathLibrary.h"
+    #endif
 
     #include "marea/base/MAREAMemoryLibrary.h"
 
@@ -32,10 +34,12 @@ inline bool MAREA_registerVectorLibrary(MAREA_TypeRegistry *registry)
     return MAREA_VectorLibraryRegister(registry) == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
 }
 
+#if defined(MAREA_TESTS_HAS_MATH_LIBRARY)
 inline bool MAREA_registerMathLibrary(MAREA_TypeRegistry *registry)
 {
     return MAREA_MathLibraryRegister(registry) == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
 }
+#endif
 
 inline bool MAREA_registerTupleLibrary(MAREA_TypeRegistry *registry)
 {

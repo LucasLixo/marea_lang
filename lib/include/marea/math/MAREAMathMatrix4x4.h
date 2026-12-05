@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 
-#if !defined(MAREA_INCLUDE_BASE_MAREAMATHMATRIX4X4_H)
-    #define MAREA_INCLUDE_BASE_MAREAMATHMATRIX4X4_H
+#if !defined(MAREA_INCLUDE_MATH_MAREAMATHMATRIX4X4_H)
+    #define MAREA_INCLUDE_MATH_MAREAMATHMATRIX4X4_H
 
     #include "marea/base/MAREACTypes.h"
     #include "marea/base/MAREAMacros.h"
-    #include "marea/base/MAREAMathVector3.h"
-    #include "marea/base/MAREAMathVector4.h"
+    #include "marea/math/MAREAMathVector3.h"
+    #include "marea/math/MAREAMathVector4.h"
 
 MAREA_BEGIN_EXTERN_C
 
@@ -192,4 +192,4 @@ MAREA_BEGIN_EXTERN_C
 
 MAREA_END_EXTERN_C
 
-#endif /* MAREA_INCLUDE_BASE_MAREAMATHMATRIX4X4_H */
+#endif /* MAREA_INCLUDE_MATH_MAREAMATHMATRIX4X4_H */

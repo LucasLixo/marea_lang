@@ -1,18 +1,18 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 
-#include "marea/base/MAREAMathLibrary.h"
+#include "marea/math/MAREAMathLibrary.h"
 
 #include "marea/base/MAREACTypes.h"
 #include "marea/base/MAREAHostFunction.h"
 #include "marea/base/MAREAMacros.h"
-#include "marea/base/MAREAMathMatrix2x2.h"
-#include "marea/base/MAREAMathMatrix3x3.h"
-#include "marea/base/MAREAMathMatrix4x4.h"
-#include "marea/base/MAREAMathQuaternion.h"
-#include "marea/base/MAREAMathVector2.h"
-#include "marea/base/MAREAMathVector3.h"
-#include "marea/base/MAREAMathVector4.h"
+#include "marea/math/MAREAMathMatrix2x2.h"
+#include "marea/math/MAREAMathMatrix3x3.h"
+#include "marea/math/MAREAMathMatrix4x4.h"
+#include "marea/math/MAREAMathQuaternion.h"
+#include "marea/math/MAREAMathVector2.h"
+#include "marea/math/MAREAMathVector3.h"
+#include "marea/math/MAREAMathVector4.h"
 #include "marea/base/MAREATypeRegistry.h"
 
 #include <string.h>

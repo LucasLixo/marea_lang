@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 
-#include "marea/base/MAREAMathQuaternion.h"
+#include "marea/math/MAREAMathQuaternion.h"
 
-#include "marea/base/MAREAMathMatrix4x4.h"
-#include "marea/base/MAREAMathVector3.h"
+#include "marea/math/MAREAMathMatrix4x4.h"
+#include "marea/math/MAREAMathVector3.h"
 
 #include <math.h>
 #include <string.h>

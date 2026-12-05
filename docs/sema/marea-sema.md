@@ -310,8 +310,10 @@ source file that the language ships. With it, the namespace declaration of the u
 other rule: an alias named `c` or `marea` is still refused, and an import or a require is checked as before. The default is
 false. Only the caller that checks a file of a shipped library sets it, never for a file of the project.
 
-**Where a shipped library is.** The C11 part is in `lib/include/marea/base/` and `lib/source/marea/base/`, in the base library.
-The Marea part is in `lib/source/<path of the namespace>.marea`: the source of `marea.math` is `lib/source/marea/math.marea`.
+**Where a shipped library is.** The C11 part of most shipped libraries is in `lib/include/marea/base/` and
+`lib/source/marea/base/`, in the base library; `marea.math`'s C11 part is in `lib/include/marea/math/` and
+`lib/source/marea/math/`, in the math library instead. The Marea part is in `lib/source/<path of the namespace>.marea`:
+the source of `marea.math` is `lib/source/marea/math.marea`.
 
 ### Descriptors and roles
 

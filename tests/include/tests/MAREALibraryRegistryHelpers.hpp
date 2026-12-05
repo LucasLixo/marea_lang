@@ -86,7 +86,9 @@ inline MAREA_TypeRegistry *MAREA_buildLibraryRegistry(MAREA_Arena *arena, MAREA_
     MAREA_IGNORE(MAREA_registerTupleLibrary(registry));
     MAREA_IGNORE(MAREA_registerCMemoryLibrary(registry));
     MAREA_IGNORE(MAREA_registerMemoryLibrary(registry));
+    #if defined(MAREA_TESTS_HAS_MATH_LIBRARY)
     MAREA_IGNORE(MAREA_registerMathLibrary(registry));
+    #endif
 
     MAREA_IntegerSize count{ 0 };
 
