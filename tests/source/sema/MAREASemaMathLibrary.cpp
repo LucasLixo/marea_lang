@@ -3,7 +3,7 @@
 
 #include "tests/dependencies.hpp"
 
-#include "marea/base/MAREAMathLibrary.h"
+#include "marea/math/MAREAMathLibrary.h"
 #include "marea/sema/MAREASemaTypedAst.h"
 
 #include "tests/MAREACatalogueHelpers.hpp"

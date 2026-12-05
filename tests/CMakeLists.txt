@@ -17,6 +17,10 @@ if(NOT TARGET marea::base)
     list(FILTER MAREA_TESTS_SOURCES EXCLUDE REGEX "/source/base/")
 endif()
 
+if(NOT TARGET marea::math)
+    list(FILTER MAREA_TESTS_SOURCES EXCLUDE REGEX "/source/math/")
+endif()
+
 if(NOT TARGET marea::lex)
     list(FILTER MAREA_TESTS_SOURCES EXCLUDE REGEX "/source/lex/")
 endif()
@@ -50,6 +54,11 @@ endif()
 if(NOT TARGET marea::cgen OR NOT TARGET marea::vm)
     list(FILTER MAREA_TESTS_SOURCES EXCLUDE REGEX "/source/cgen/MAREACgen[A-Za-z]+\\.cpp$")
     list(FILTER MAREA_TESTS_SOURCES EXCLUDE REGEX "/source/language/MAREALanguageParity\\.cpp$")
+endif()
+
+# INFO: this one sema test includes marea/math/MAREAMathLibrary.h directly, so it needs the math target too.
+if(NOT TARGET marea::math)
+    list(FILTER MAREA_TESTS_SOURCES EXCLUDE REGEX "/source/sema/MAREASemaMathLibrary\\.cpp$")
 endif()
 
 # INFO: marea-bc/marea-cc's own GoogleTest sources exist only when their executable's own option is ON.
@@ -101,6 +110,12 @@ target_compile_definitions(marea_tests PRIVATE "MAREA_TESTS_LIB_INCLUDE_DIRECTOR
 
 if(TARGET marea::base)
     target_link_libraries(marea_tests PRIVATE marea::base)
+endif()
+
+# INFO: marea.math's registration is optional, so the shared test registry only calls it when the target exists.
+if(TARGET marea::math)
+    target_link_libraries(marea_tests PRIVATE marea::math)
+    target_compile_definitions(marea_tests PRIVATE MAREA_TESTS_HAS_MATH_LIBRARY)
 endif()
 
 if(TARGET marea::lex)

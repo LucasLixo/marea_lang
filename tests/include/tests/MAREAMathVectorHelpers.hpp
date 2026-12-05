@@ -8,7 +8,7 @@
 
     #include "marea/base/MAREAHostContext.h"
 
-    #include "marea/base/MAREAMathLibrary.h"
+    #include "marea/math/MAREAMathLibrary.h"
 
     #include <array>
     #include <cmath>
