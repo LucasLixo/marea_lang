@@ -995,13 +995,14 @@ way, a structure to a primitive, a primitive to a structure, and a structure to 
 
 Two structures have the same layout when every field has the same primitive type, by exact name, or a structure of
 the same layout (below), at the same place (an alias of a primitive is the primitive, the names of the fields do not
-count), the same field `align`, they have the same alignment and, when both are `#[layout = c]`, the same size.
+count), the same field `align`, they have the same alignment, the same `pack` where a `pack` lowers the alignment
+of a field and, when both are `#[layout = c]`, the same size.
 Sema computes the alignment and the size by the rules of C: each field at the next multiple of its own alignment
 (the size of a primitive, the alignment of a nested structure), `pack = N` caps that alignment, a field
 `align = N` raises the alignment of the field, `align = N` on the structure raises the alignment of the structure,
 and the size is rounded up to the alignment. The layout may come from a file attribute. A structure held by value
 is measured too, up to 8 levels deep, and only inside a `c` structure when it is `c` itself. Two `marea` structures
-(the default layout) with the same fields, `pack` and `align` have the same layout, because the backend gives the
+(the default layout) with the same fields, capping `pack` and `align` have the same layout, because the backend gives the
 same input the same layout. A pair that sema cannot measure is a `TYPE_MISMATCH` (3011): a generic structure, a
 field that is not a fixed-width primitive (a `character` is one byte) or a structure of the file (`string`, `pointer`, `array`, `vector`, an enum, a
 library type), a `pack` or `align` value that is not an integer from 1 to 4294967296, a `marea` structure inside a

@@ -589,3 +589,16 @@ TEST(MAREASemaLayout, ConvertDoesNotCompareAGrowableRun)
 
     EXPECT_EQ(fixture.MAREA_semaCodes(), std::vector<MAREA_Uinteger32>{ 3011 }) << "The elements of the two runs differ, so the layouts are not the same.";
 }
+
+TEST(MAREASemaLayout, ConvertComparesThePack)
+{
+    GTEST_COUT << "Validating convert is refused when a pack moves a field while the size and the alignment stay equal." << std::endl;
+
+    for (const std::string layout : { "c", "marea" }) {
+        MAREA_SemaFixture fixture;
+
+        MAREA_IGNORE(fixture.MAREA_sema("namespace main; #[layout = " + layout + ", pack = 2] structure P a: uinteger8; b: uinteger32; #[align = 4] c: uinteger8; end #[layout = " + layout + "] structure Q a: uinteger8; b: uinteger32; #[align = 4] c: uinteger8; end function f(p: P) local q: Q = convert<Q>(p); end"));
+
+        EXPECT_EQ(fixture.MAREA_semaCodes(), std::vector<MAREA_Uinteger32>{ 3011 }) << "The second field is at offset 2 in P and at offset 4 in Q: " << layout;
+    }
+}

@@ -48,6 +48,8 @@ typedef struct MAREA_G_Measure
     MAREA_Uinteger64 size;
     MAREA_Uinteger64 alignment;
     MAREA_Uinteger64 tagSize;
+    // INFO: the pack that moved a member of a structure, else zero.
+    MAREA_Uinteger64 cappingPack;
     MAREA_IntegerSize memberCount;
     MAREA_SemaMeasureReason reason;
     MAREA_Boolean cLayout;
@@ -66,6 +68,7 @@ typedef struct MAREA_G_Cursor
     MAREA_Uinteger64 offset;
     MAREA_Uinteger64 alignment;
     MAREA_Uinteger64 pack;
+    MAREA_Boolean isCapped;
 } MAREA_G_Cursor;
 
 typedef enum MAREA_G_ShapeKind
@@ -296,7 +299,11 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsCLayout(const MAREA_SemaContext *conte
 // INFO: puts one member at the next multiple of its alignment: its natural one, capped by the pack, then raised by its own align. Returns the offset.
 static MAREA_Uinteger64 MAREA_CALL MAREA_G_Place(MAREA_G_Cursor *cursor, MAREA_Uinteger64 size, MAREA_Uinteger64 natural, MAREA_Uinteger64 explicitAlignment)
 {
-    MAREA_Uinteger64 alignment = ((cursor->pack > 0) && (natural > cursor->pack)) ? cursor->pack : natural;
+    const MAREA_Boolean IS_CAPPED = ((cursor->pack > 0) && (natural > cursor->pack)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+
+    MAREA_Uinteger64 alignment = (IS_CAPPED == MAREA_BOOLEAN_TRUE) ? cursor->pack : natural;
+
+    cursor->isCapped = (IS_CAPPED == MAREA_BOOLEAN_TRUE) ? MAREA_BOOLEAN_TRUE : cursor->isCapped;
 
     alignment = (explicitAlignment > alignment) ? explicitAlignment : alignment;
 
@@ -396,6 +403,7 @@ static void MAREA_CALL MAREA_G_MeasureStructure(MAREA_G_State *state, const MARE
         slot += 1;
     }
 
+    outMeasure->cappingPack = (cursor.isCapped == MAREA_BOOLEAN_TRUE) ? pack : 0;
     outMeasure->alignment = (align > cursor.alignment) ? align : cursor.alignment;
     outMeasure->size = MAREA_G_RoundUp(cursor.offset, outMeasure->alignment);
 }
@@ -570,6 +578,7 @@ static void MAREA_CALL MAREA_G_MeasureDeclaration(MAREA_G_State *state, const MA
     outMeasure->size = 0;
     outMeasure->alignment = 1;
     outMeasure->tagSize = 0;
+    outMeasure->cappingPack = 0;
     outMeasure->memberCount = MAREA_G_CountMembers(declaration);
     outMeasure->reason = MAREA_SEMA_MEASURE_REASON_NONE;
     outMeasure->cLayout = MAREA_G_IsCLayout(state->context, declaration);
@@ -802,7 +811,7 @@ static MAREA_SemaLayoutVerdict MAREA_CALL MAREA_G_CompareDepth(const MAREA_SemaC
         return MAREA_SEMA_LAYOUT_VERDICT_UNDECIDED;
     }
 
-    if ((fromMeasure.memberCount != toMeasure.memberCount) || (fromMeasure.alignment != toMeasure.alignment)) {
+    if ((fromMeasure.memberCount != toMeasure.memberCount) || (fromMeasure.alignment != toMeasure.alignment) || (fromMeasure.cappingPack != toMeasure.cappingPack)) {
         return MAREA_SEMA_LAYOUT_VERDICT_INCOMPATIBLE;
     }
 
@@ -816,7 +825,7 @@ static MAREA_SemaLayoutVerdict MAREA_CALL MAREA_G_CompareDepth(const MAREA_SemaC
         return MAREA_SEMA_LAYOUT_VERDICT_UNDECIDED;
     }
 
-    // INFO: two marea layouts that have the same fields, the same pack and the same align come from the same input, so the backend gives them the same layout. Sema has no size to compare for them.
+    // INFO: two marea layouts that have the same fields, the same capping pack and the same align come from the same input, so the backend gives them the same layout. Sema has no size to compare for them.
     if (fromMeasure.cLayout == MAREA_BOOLEAN_FALSE) {
         return MAREA_SEMA_LAYOUT_VERDICT_COMPATIBLE;
     }
