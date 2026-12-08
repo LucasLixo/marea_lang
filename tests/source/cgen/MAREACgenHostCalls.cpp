@@ -262,3 +262,14 @@ TEST(MAREACgenHostCalls, AHostWriteThroughAMemberOfAPackedStructureReachesIt)
 
     EXPECT_EQ(MAREA_parityValue(RESULT.MAREA_outcome("f()")), 597) << "x is 6 and y is -3.";
 }
+
+TEST(MAREACgenHostCalls, ATemporaryArgumentThatHoldsAVectorIsDestroyed)
+{
+    GTEST_COUT << "Validating a structure that is built for a host call gives its storage back with its block." << std::endl;
+
+    const MAREA_ParityHost HOST{ MAREA_parityHost() };
+
+    const MAREA_ParityResult RESULT{ MAREA_parityCheck("namespace main; require demo.host as host; require marea.vector; structure Pair x: sinteger32; y: sinteger32; items: marea.vector.Vector<sinteger32>; end function f(): sinteger32 host.bump(Pair{ x = 1, y = 2, items = marea.vector.Vector<sinteger32>{ 1 } }); return 1; end", {}, &HOST) };
+
+    EXPECT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
+}
