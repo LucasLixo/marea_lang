@@ -275,7 +275,7 @@ registered with sema but that the host registers nowhere at run time is still th
   declared parameter type. The module takes the parameter and result types of an import from these nodes. The
   registry holds no signature, so the host must give sema the signature of the function that it registers.
 - **Arguments.** A scalar (an integer, a float or a `boolean`) is a value in the call window. A structure of the
-  unit is a borrow: the register holds the address of the local or of the field itself, and a structure literal, a
+  unit is a borrow: the register holds the address of the local, the field or the element itself, and a structure literal, a
   `copy`, a `move` or the result of another host call is first built in frame bytes of its own.
 - **Result.** A scalar comes back in the first register of the window. For a structure result the generator reserves
   frame bytes, puts their address in that register (`addr_of`) and clears them (`zero`) before the call. A local
