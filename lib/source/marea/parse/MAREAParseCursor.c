@@ -3,8 +3,6 @@
 
 #include "marea/internal/parse/MAREAParseInternal.h"
 
-static MAREA_SourcePosition MAREA_CALL MAREA_G_ParsePositionOf(const MAREA_ParseState *state, const MAREA_Token *token);
-
 const MAREA_Token *MAREA_CALL MAREA_ParsePeekToken(const MAREA_ParseState *state, MAREA_IntegerSize ahead)
 {
     MAREA_IntegerSize position = (state->index + ahead);
