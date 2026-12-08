@@ -1038,31 +1038,29 @@ static MAREA_SemaExprType MAREA_CALL MAREA_G_TypeOfSpawn(MAREA_G_Resolver *resol
 
     MAREA_IntegerSize length = 0;
 
-    const MAREA_SemaTypedAstExcept
-RENDERED
-= MAREA_SemaTypedAstRenderExprType(resolver->context, &OPERAND, &text, &length);
+    const MAREA_SemaTypedAstExcept TEXT_RESULT = MAREA_SemaTypedAstRenderExprType(resolver->context, &OPERAND, &text, &length);
 
-if (RENDERED == MAREA_SEMA_TYPED_AST_EXCEPT_ERROR_OUT_OF_MEMORY) {
-    resolver->outOfMemory = MAREA_BOOLEAN_TRUE;
-}
+    if (TEXT_RESULT == MAREA_SEMA_TYPED_AST_EXCEPT_ERROR_OUT_OF_MEMORY) {
+        resolver->outOfMemory = MAREA_BOOLEAN_TRUE;
+    }
 
-if ((RENDERED != MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS) || (text == MAREA_NULLPTR)) {
-    return MAREA_G_TypeNone();
-}
+    if ((TEXT_RESULT != MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS) || (text == MAREA_NULLPTR)) {
+        return MAREA_G_TypeNone();
+    }
 
-const MAREA_Character8 *wrapped = MAREA_NULLPTR;
+    const MAREA_Character8 *wrapped = MAREA_NULLPTR;
 
-MAREA_IntegerSize wrappedLength = 0;
+    MAREA_IntegerSize wrappedLength = 0;
 
-const MAREA_SemaExcept WRAPPED = MAREA_SemaWrapInRoleType(resolver->context, MAREA_TYPE_ROLE_SPAWN_HANDLE, text, length, &wrapped, &wrappedLength);
+    const MAREA_SemaExcept WRAPPED = MAREA_SemaWrapInRoleType(resolver->context, MAREA_TYPE_ROLE_SPAWN_HANDLE, text, length, &wrapped, &wrappedLength);
 
-if (WRAPPED != MAREA_SEMA_EXCEPT_SUCCESS) {
-    resolver->outOfMemory = MAREA_BOOLEAN_TRUE;
+    if (WRAPPED != MAREA_SEMA_EXCEPT_SUCCESS) {
+        resolver->outOfMemory = MAREA_BOOLEAN_TRUE;
 
-    return MAREA_G_TypeNone();
-}
+        return MAREA_G_TypeNone();
+    }
 
-return (wrapped == MAREA_NULLPTR) ? MAREA_G_TypeNone() : MAREA_G_TypeOfText(wrapped, wrappedLength);
+    return (wrapped == MAREA_NULLPTR) ? MAREA_G_TypeNone() : MAREA_G_TypeOfText(wrapped, wrappedLength);
 }
 
 static MAREA_SemaExprType MAREA_CALL MAREA_G_TypeOfUnary(MAREA_G_Resolver *resolver, const MAREA_SemaTypedNode *built)
