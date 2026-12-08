@@ -916,7 +916,7 @@ static void MAREA_CALL MAREA_G_ParseLine(MAREA_G_Parser *parser, MAREA_Boolean *
     if (parser->text[start] == '.') {
         const MAREA_G_TextSection next = MAREA_G_SectionOfDirective(parser, start, length);
 
-        if ((next == MAREA_G_TEXT_SECTION_NONE) || (next != (MAREA_G_TextSection)((int)*section + 1))) {
+        if ((next == MAREA_G_TEXT_SECTION_NONE) || (next != (MAREA_G_TextSection)((MAREA_Sinteger32)(*section) + MAREA_SINTEGER_32(1)))) {
             MAREA_G_Fail(parser, MAREA_BYTECODE_DIAGNOSTIC_CODE_TEXT_BAD_SECTION, start, "A section is unknown, repeated or out of order.");
 
             return;
