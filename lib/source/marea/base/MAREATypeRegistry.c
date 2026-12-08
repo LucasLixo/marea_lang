@@ -77,7 +77,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_TextEquals(const MAREA_Character8 *left,
 // it has none.
 static MAREA_IntegerSize MAREA_CALL MAREA_G_FirstSegmentLength(const MAREA_Character8 *namespaceText, MAREA_IntegerSize namespaceLength)
 {
-    for (MAREA_IntegerSize index = 0; index < namespaceLength; ++index) {
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < namespaceLength; ++index) {
         if (namespaceText[index] == '.') {
             return index;
         }
@@ -101,13 +101,18 @@ static MAREA_LibraryMask MAREA_CALL MAREA_G_DependenciesOf(const MAREA_TypeRegis
 {
     MAREA_LibraryMask required = MAREA_LIBRARY_FLAG_NONE;
 
-    for (MAREA_IntegerSize index = 0; index < registry->dependencyCount; ++index) {
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < registry->dependencyCount; ++index) {
         if (registry->dependencies[index].owner == owner) {
             required |= registry->dependencies[index].dependsOn;
         }
     }
 
     return required;
+}
+
+static MAREA_Boolean MAREA_CALL MAREA_G_IsMissingDependency(const MAREA_TypeRegistry *registry, MAREA_LibraryFlag owner)
+{
+    return ((MAREA_G_DependenciesOf(registry, owner) & ~registry->enabledMask) != MAREA_LIBRARY_FLAG_NONE) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
 MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryCreate(MAREA_Arena *arena, MAREA_LibraryMask enabledMask, MAREA_TypeRegistry **outRegistry)
@@ -130,16 +135,16 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryCreate(MAREA_Arena *arena,
     registry->dependencies = MAREA_NULLPTR;
     registry->hooks = MAREA_NULLPTR;
     registry->macros = MAREA_NULLPTR;
-    registry->macroCount = 0;
-    registry->macroCapacity = 0;
-    registry->typeCount = 0;
-    registry->typeCapacity = 0;
-    registry->functionCount = 0;
-    registry->functionCapacity = 0;
-    registry->dependencyCount = 0;
-    registry->dependencyCapacity = 0;
-    registry->hookCount = 0;
-    registry->hookCapacity = 0;
+    registry->macroCount = MAREA_INTEGER_SIZE(0);
+    registry->macroCapacity = MAREA_INTEGER_SIZE(0);
+    registry->typeCount = MAREA_INTEGER_SIZE(0);
+    registry->typeCapacity = MAREA_INTEGER_SIZE(0);
+    registry->functionCount = MAREA_INTEGER_SIZE(0);
+    registry->functionCapacity = MAREA_INTEGER_SIZE(0);
+    registry->dependencyCount = MAREA_INTEGER_SIZE(0);
+    registry->dependencyCapacity = MAREA_INTEGER_SIZE(0);
+    registry->hookCount = MAREA_INTEGER_SIZE(0);
+    registry->hookCapacity = MAREA_INTEGER_SIZE(0);
     registry->enabledMask = enabledMask;
 
     *outRegistry = registry;
@@ -154,7 +159,7 @@ MAREA_LibraryMask MAREA_CALL MAREA_TypeRegistryGetEnabledMask(const MAREA_TypeRe
 
 // INFO: generic grow-by-doubling append, the same idiom MAREA_SemaTableAppend uses, specialized once
 // per table through a macro so every table keeps its own element type.
-#define MAREA_G_APPEND(registry, entries, count, capacity, elementType, value, outExcept)                                                                                          \
+#define MAREA_G_PUSH(registry, entries, count, capacity, elementType, value, outExcept)                                                                                            \
     do {                                                                                                                                                                           \
         if ((count) == (capacity)) {                                                                                                                                               \
             const MAREA_IntegerSize MAREA_G_NEW_CAPACITY = ((capacity) == 0) ? MAREA_INTEGER_SIZE(8) : ((capacity) * MAREA_INTEGER_SIZE(2));                                       \
@@ -185,10 +190,9 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryDeclareDependency(MAREA_Ty
 
     const MAREA_G_DependencyEntry ENTRY = { .owner = owner, .dependsOn = dependsOn };
 
-MAREA_G_APPEND
-(registry, registry->dependencies, registry->dependencyCount, registry->dependencyCapacity, MAREA_G_DependencyEntry, ENTRY, &except);
+    MAREA_G_PUSH(registry, registry->dependencies, registry->dependencyCount, registry->dependencyCapacity, MAREA_G_DependencyEntry, ENTRY, &except);
 
-return except;
+    return except;
 }
 
 // INFO: a library whose bit is off in the enabled mask registers nothing: a no-op success, so the
@@ -203,22 +207,17 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryRegisterInternal(MAREA_Typ
         return MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
     }
 
-    const MAREA_LibraryMask REQUIRED = MAREA_G_DependenciesOf(registry, owner);
+    if (MAREA_G_IsMissingDependency(registry, owner) == MAREA_BOOLEAN_TRUE) {
+        return (MAREA_TYPE_REGISTRY_EXCEPT_ERROR_MISSING_DEPENDENCY);
+    }
 
-    if ((REQUIRED & ~registry->enabledMask) != MAREA_LIBRARY_FLAG_NONE) {
-        return
-MAREA_TYPE_REGISTRY_EXCEPT_ERROR_MISSING_DEPENDENCY
-;
-}
+    MAREA_TypeRegistryExcept except = MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
 
-MAREA_TypeRegistryExcept except = MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
+    const MAREA_G_TypeEntry ENTRY = { .descriptor = descriptor };
 
-const MAREA_G_TypeEntry ENTRY = { .descriptor = descriptor };
+    MAREA_G_PUSH(registry, registry->types, registry->typeCount, registry->typeCapacity, MAREA_G_TypeEntry, ENTRY, &except);
 
-MAREA_G_APPEND
-(registry, registry->types, registry->typeCount, registry->typeCapacity, MAREA_G_TypeEntry, ENTRY, &except);
-
-return except;
+    return except;
 }
 
 // INFO: the public entry, used by a user or a host, never registers a name under the reserved roots
@@ -237,10 +236,9 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryRegisterPublic(MAREA_TypeR
 
     const MAREA_G_TypeEntry ENTRY = { .descriptor = descriptor };
 
-MAREA_G_APPEND
-(registry, registry->types, registry->typeCount, registry->typeCapacity, MAREA_G_TypeEntry, ENTRY, &except);
+    MAREA_G_PUSH(registry, registry->types, registry->typeCount, registry->typeCapacity, MAREA_G_TypeEntry, ENTRY, &except);
 
-return except;
+    return except;
 }
 
 const MAREA_TypeDescriptor *MAREA_CALL MAREA_TypeRegistryFind(const MAREA_TypeRegistry *registry, const MAREA_Character8 *namespaceText, MAREA_IntegerSize namespaceLength, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
@@ -249,7 +247,7 @@ const MAREA_TypeDescriptor *MAREA_CALL MAREA_TypeRegistryFind(const MAREA_TypeRe
         return MAREA_NULLPTR;
     }
 
-    for (MAREA_IntegerSize index = 0; index < registry->typeCount; ++index) {
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < registry->typeCount; ++index) {
         const MAREA_TypeDescriptor *descriptor = registry->types[index].descriptor;
 
         if ((MAREA_G_TextEquals(descriptor->namespaceText, descriptor->namespaceLength, namespaceText, namespaceLength) == MAREA_BOOLEAN_TRUE) && (MAREA_G_TextEquals(descriptor->name, descriptor->nameLength, name, nameLength) == MAREA_BOOLEAN_TRUE)) {
@@ -266,7 +264,7 @@ const MAREA_TypeDescriptor *MAREA_CALL MAREA_TypeRegistryFindByRole(const MAREA_
         return MAREA_NULLPTR;
     }
 
-    for (MAREA_IntegerSize index = 0; index < registry->typeCount; ++index) {
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < registry->typeCount; ++index) {
         const MAREA_TypeDescriptor *descriptor = registry->types[index].descriptor;
 
         if ((descriptor->roles & role) != MAREA_TYPE_ROLE_NONE) {
@@ -287,22 +285,17 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryRegisterInternalFunction(M
         return MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
     }
 
-    const MAREA_LibraryMask REQUIRED = MAREA_G_DependenciesOf(registry, owner);
+    if (MAREA_G_IsMissingDependency(registry, owner) == MAREA_BOOLEAN_TRUE) {
+        return (MAREA_TYPE_REGISTRY_EXCEPT_ERROR_MISSING_DEPENDENCY);
+    }
 
-    if ((REQUIRED & ~registry->enabledMask) != MAREA_LIBRARY_FLAG_NONE) {
-        return
-MAREA_TYPE_REGISTRY_EXCEPT_ERROR_MISSING_DEPENDENCY
-;
-}
+    MAREA_TypeRegistryExcept except = MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
 
-MAREA_TypeRegistryExcept except = MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
+    const MAREA_G_FunctionEntry ENTRY = { .namespaceText = namespaceText, .name = name, .function = function, .namespaceLength = namespaceLength, .nameLength = nameLength };
 
-const MAREA_G_FunctionEntry ENTRY = { .namespaceText = namespaceText, .name = name, .function = function, .namespaceLength = namespaceLength, .nameLength = nameLength };
+    MAREA_G_PUSH(registry, registry->functions, registry->functionCount, registry->functionCapacity, MAREA_G_FunctionEntry, ENTRY, &except);
 
-MAREA_G_APPEND
-(registry, registry->functions, registry->functionCount, registry->functionCapacity, MAREA_G_FunctionEntry, ENTRY, &except);
-
-return except;
+    return except;
 }
 
 // INFO: the reserved-root rejection, the same as MAREA_TypeRegistryRegisterPublic above.
@@ -320,10 +313,9 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryRegisterPublicFunction(MAR
 
     const MAREA_G_FunctionEntry ENTRY = { .namespaceText = namespaceText, .name = name, .function = function, .namespaceLength = namespaceLength, .nameLength = nameLength };
 
-MAREA_G_APPEND
-(registry, registry->functions, registry->functionCount, registry->functionCapacity, MAREA_G_FunctionEntry, ENTRY, &except);
+    MAREA_G_PUSH(registry, registry->functions, registry->functionCount, registry->functionCapacity, MAREA_G_FunctionEntry, ENTRY, &except);
 
-return except;
+    return except;
 }
 
 MAREA_HostFunction MAREA_CALL MAREA_TypeRegistryFindFunction(const MAREA_TypeRegistry *registry, const MAREA_Character8 *namespaceText, MAREA_IntegerSize namespaceLength, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
@@ -332,7 +324,7 @@ MAREA_HostFunction MAREA_CALL MAREA_TypeRegistryFindFunction(const MAREA_TypeReg
         return MAREA_NULLPTR;
     }
 
-    for (MAREA_IntegerSize index = 0; index < registry->functionCount; ++index) {
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < registry->functionCount; ++index) {
         const MAREA_G_FunctionEntry *entry = &registry->functions[index];
 
         if ((MAREA_G_TextEquals(entry->namespaceText, entry->namespaceLength, namespaceText, namespaceLength) == MAREA_BOOLEAN_TRUE) && (MAREA_G_TextEquals(entry->name, entry->nameLength, name, nameLength) == MAREA_BOOLEAN_TRUE)) {
@@ -345,7 +337,7 @@ MAREA_HostFunction MAREA_CALL MAREA_TypeRegistryFindFunction(const MAREA_TypeReg
 
 static MAREA_Boolean MAREA_CALL MAREA_G_IsRuntimeHookName(const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
 {
-    for (MAREA_IntegerSize index = 0; index < MAREA_ARRAY_SIZE(MAREA_G_RUNTIME_HOOK_NAMES); ++index) {
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < MAREA_ARRAY_SIZE(MAREA_G_RUNTIME_HOOK_NAMES); ++index) {
         if (MAREA_G_TextEquals(name, nameLength, MAREA_G_RUNTIME_HOOK_NAMES[index], (MAREA_IntegerSize)strlen(MAREA_G_RUNTIME_HOOK_NAMES[index])) == MAREA_BOOLEAN_TRUE) {
             return MAREA_BOOLEAN_TRUE;
         }
@@ -366,7 +358,7 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryReplaceRuntimeFunction(MAR
         return MAREA_TYPE_REGISTRY_EXCEPT_ERROR_UNKNOWN_RUNTIME_FUNCTION;
     }
 
-    for (MAREA_IntegerSize index = 0; index < registry->hookCount; ++index) {
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < registry->hookCount; ++index) {
         if (MAREA_G_TextEquals(registry->hooks[index].name, registry->hooks[index].nameLength, name, nameLength) == MAREA_BOOLEAN_TRUE) {
             registry->hooks[index].functionPointer = functionPointer;
 
@@ -378,10 +370,9 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryReplaceRuntimeFunction(MAR
 
     const MAREA_G_RuntimeHookEntry ENTRY = { .name = name, .nameLength = nameLength, .functionPointer = functionPointer };
 
-MAREA_G_APPEND
-(registry, registry->hooks, registry->hookCount, registry->hookCapacity, MAREA_G_RuntimeHookEntry, ENTRY, &except);
+    MAREA_G_PUSH(registry, registry->hooks, registry->hookCount, registry->hookCapacity, MAREA_G_RuntimeHookEntry, ENTRY, &except);
 
-return except;
+    return except;
 }
 
 MAREA_Null MAREA_CALL MAREA_TypeRegistryFindRuntimeFunction(const MAREA_TypeRegistry *registry, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
@@ -390,7 +381,7 @@ MAREA_Null MAREA_CALL MAREA_TypeRegistryFindRuntimeFunction(const MAREA_TypeRegi
         return MAREA_NULLPTR;
     }
 
-    for (MAREA_IntegerSize index = 0; index < registry->hookCount; ++index) {
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < registry->hookCount; ++index) {
         if (MAREA_G_TextEquals(registry->hooks[index].name, registry->hooks[index].nameLength, name, nameLength) == MAREA_BOOLEAN_TRUE) {
             return registry->hooks[index].functionPointer;
         }
@@ -409,22 +400,17 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryRegisterInternalMacro(MARE
         return MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
     }
 
-    const MAREA_LibraryMask REQUIRED = MAREA_G_DependenciesOf(registry, owner);
+    if (MAREA_G_IsMissingDependency(registry, owner) == MAREA_BOOLEAN_TRUE) {
+        return (MAREA_TYPE_REGISTRY_EXCEPT_ERROR_MISSING_DEPENDENCY);
+    }
 
-    if ((REQUIRED & ~registry->enabledMask) != MAREA_LIBRARY_FLAG_NONE) {
-        return
-MAREA_TYPE_REGISTRY_EXCEPT_ERROR_MISSING_DEPENDENCY
-;
-}
+    MAREA_TypeRegistryExcept except = MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
 
-MAREA_TypeRegistryExcept except = MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
+    const MAREA_G_MacroEntry ENTRY = { .descriptor = descriptor };
 
-const MAREA_G_MacroEntry ENTRY = { .descriptor = descriptor };
+    MAREA_G_PUSH(registry, registry->macros, registry->macroCount, registry->macroCapacity, MAREA_G_MacroEntry, ENTRY, &except);
 
-MAREA_G_APPEND
-(registry, registry->macros, registry->macroCount, registry->macroCapacity, MAREA_G_MacroEntry, ENTRY, &except);
-
-return except;
+    return except;
 }
 
 const MAREA_MacroDescriptor *MAREA_CALL MAREA_TypeRegistryFindMacro(const MAREA_TypeRegistry *registry, const MAREA_Character8 *namespaceText, MAREA_IntegerSize namespaceLength, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
@@ -433,7 +419,7 @@ const MAREA_MacroDescriptor *MAREA_CALL MAREA_TypeRegistryFindMacro(const MAREA_
         return MAREA_NULLPTR;
     }
 
-    for (MAREA_IntegerSize index = 0; index < registry->macroCount; ++index) {
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < registry->macroCount; ++index) {
         const MAREA_MacroDescriptor *descriptor = registry->macros[index].descriptor;
 
         if ((MAREA_G_TextEquals(descriptor->namespaceText, descriptor->namespaceLength, namespaceText, namespaceLength) == MAREA_BOOLEAN_TRUE) && (MAREA_G_TextEquals(descriptor->name, descriptor->nameLength, name, nameLength) == MAREA_BOOLEAN_TRUE)) {
