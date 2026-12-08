@@ -396,7 +396,8 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteUnary(MAREA_CgenGenerator *generator,
         return MAREA_CGEN_EXCEPT_SUCCESS;
     }
 
-    MAREA_CGEN_TRY(MAREA_CgenWriteValue(generator, operand, expected, &value));
+    // INFO: the operand is only borrowed, so a value that is built for it is destroyed with its block.
+    MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, operand, expected, &value));
 
     if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
         return MAREA_CGEN_EXCEPT_SUCCESS;

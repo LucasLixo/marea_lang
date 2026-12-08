@@ -446,3 +446,12 @@ TEST(MAREACgenVectorLibrary, AComparedTemporaryEnumThatHoldsAVectorIsDestroyed)
 
     EXPECT_EQ(MAREA_runGeneratedOnly(MAREA_HOLDER + "function make(): Holder return Holder.Some(" + MAREA_V + "{ 1 }); end function f(): sinteger32 local turns: sinteger32 = 0; while (turns < 3) and (make() != Holder.None) do turns += 1; end return turns; end"), "");
 }
+
+TEST(MAREACgenVectorLibrary, ACopyOfATemporaryDestroysTheTemporary)
+{
+    GTEST_COUT << "Validating a copy of the vector that a call gives leaves no storage of that result behind." << std::endl;
+
+    const MAREA_ParityResult RESULT{ MAREA_run("function make(): " + MAREA_V + " return " + MAREA_V + "{ 1, 2 }; end function f(): uinteger64 local v: " + MAREA_V + " = copy make(); return v.size(); end") };
+
+    EXPECT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
+}
