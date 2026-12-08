@@ -3,7 +3,7 @@
 
 #include "marea/internal/lex/MAREALexInternal.h"
 
-static MAREA_LexExcept MAREA_CALL MAREA_G_LexCharacterError(MAREA_LexCursor *cursor, MAREA_TokenList *list, const MAREA_Character8 *text, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn, MAREA_Uinteger32 code, const MAREA_Character8 *message)
+static MAREA_LexExcept MAREA_CALL MAREA_G_LexCharacterError(MAREA_LexCursor *cursor, MAREA_TokenList *list, const MAREA_Character8 *text, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn, MAREA_LexDiagnosticCode code, const MAREA_Character8 *message)
 {
     const MAREA_SourcePosition POSITION = MAREA_LexCursorMakePosition(cursor, startOffset, startLine, startColumn);
 

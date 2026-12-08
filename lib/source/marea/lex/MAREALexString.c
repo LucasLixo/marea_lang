@@ -5,7 +5,7 @@
 
 MAREA_Boolean MAREA_CALL MAREA_LexIsBadLiteralByte(MAREA_Sinteger32 byte)
 {
-    return ((byte >= 0x80) || ((byte < 0x20) && (byte != '\t')) || (byte == 0x7F)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return ((byte >= MAREA_HEXADECIMAL(80)) || ((byte < MAREA_HEXADECIMAL(20)) && (byte != '\t')) || (byte == MAREA_HEXADECIMAL(7F))) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
 MAREA_LexExcept MAREA_CALL MAREA_LexScanEscape(MAREA_LexCursor *cursor, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn, MAREA_Boolean allowSingleQuote)

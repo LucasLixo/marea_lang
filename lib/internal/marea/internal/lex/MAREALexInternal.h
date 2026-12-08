@@ -15,14 +15,21 @@
 
 MAREA_BEGIN_EXTERN_C
 
+    /**
+     * @brief Body of the opaque MAREA_Token. text points into the lexed source and is not owned.
+     */
     struct MAREA_Token
     {
         MAREA_SourcePosition position;
         const MAREA_Character8 *text;
         MAREA_Uinteger32 length;
         MAREA_TokenKind kind;
+        MAREA_PADDING_32(4)
     };
 
+    /**
+     * @brief Body of the opaque MAREA_TokenList: a contiguous array of tokens that arena owns.
+     */
     struct MAREA_TokenList
     {
         MAREA_Arena *arena;
@@ -31,6 +38,9 @@ MAREA_BEGIN_EXTERN_C
         MAREA_IntegerSize capacity;
     };
 
+    /**
+     * @brief Body of the opaque MAREA_LexContext. It owns none of the three pointers.
+     */
     struct MAREA_LexContext
     {
         MAREA_Arena *arena;
@@ -58,7 +68,7 @@ MAREA_BEGIN_EXTERN_C
      * @param offsetFromCurrent How many bytes past the current position to read.
      * @return The byte value (0-255), or -1 when the position is at or past the end of source.
      */
-    MAREA_EXTERN_DECL MAREA_Sinteger32 MAREA_CALL MAREA_LexCursorPeek(const MAREA_LexCursor *cursor, MAREA_IntegerSize offsetFromCurrent);
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Sinteger32 MAREA_CALL MAREA_LexCursorPeek(const MAREA_LexCursor *cursor, MAREA_IntegerSize offsetFromCurrent);
 
     /**
      * @brief Returns whether the cursor has consumed every byte of source.
@@ -66,7 +76,7 @@ MAREA_BEGIN_EXTERN_C
      * @return MAREA_BOOLEAN_TRUE when the cursor is at or past the end of source, else
      * MAREA_BOOLEAN_FALSE.
      */
-    MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_LexCursorIsAtEnd(const MAREA_LexCursor *cursor);
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_LexCursorIsAtEnd(const MAREA_LexCursor *cursor);
 
     /**
      * @brief Consumes exactly one byte, updating offset, line and column: a line feed starts a new
@@ -84,7 +94,7 @@ MAREA_BEGIN_EXTERN_C
      * @param startColumn Column the span started at.
      * @return The resulting MAREA_SourcePosition, by value.
      */
-    MAREA_EXTERN_DECL MAREA_SourcePosition MAREA_CALL MAREA_LexCursorMakePosition(const MAREA_LexCursor *cursor, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn);
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_SourcePosition MAREA_CALL MAREA_LexCursorMakePosition(const MAREA_LexCursor *cursor, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn);
 
     /**
      * @brief Appends a diagnostic to the cursor's context sink at the given position.
@@ -108,7 +118,7 @@ MAREA_BEGIN_EXTERN_C
      * @return MAREA_LEX_EXCEPT_SUCCESS, or MAREA_LEX_EXCEPT_ERROR_OUT_OF_MEMORY when growing the
      * list fails.
      */
-    MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexTokenListAppend(MAREA_TokenList * list, MAREA_TokenKind kind, const MAREA_Character8 *text, MAREA_Uinteger32 length, MAREA_SourcePosition position);
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexTokenListAppend(MAREA_TokenList * list, MAREA_TokenKind kind, const MAREA_Character8 *text, MAREA_Uinteger32 length, MAREA_SourcePosition position);
 
     /**
      * @brief Returns whether byte is an ASCII hexadecimal digit (0-9, a-f or A-F). Shared by the
@@ -116,7 +126,7 @@ MAREA_BEGIN_EXTERN_C
      * @param byte Byte value to classify, as returned by MAREA_LexCursorPeek.
      * @return MAREA_BOOLEAN_TRUE when byte is a hexadecimal digit, else MAREA_BOOLEAN_FALSE.
      */
-    MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_LexIsHexDigit(MAREA_Sinteger32 byte);
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_LexIsHexDigit(MAREA_Sinteger32 byte);
 
     /**
      * @brief Returns whether byte may not appear unescaped in a string or character literal: a byte of 0x80
@@ -125,7 +135,7 @@ MAREA_BEGIN_EXTERN_C
      * @param byte Byte value to classify, as returned by MAREA_LexCursorPeek.
      * @return MAREA_BOOLEAN_TRUE when byte is a bad literal byte, else MAREA_BOOLEAN_FALSE.
      */
-    MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_LexIsBadLiteralByte(MAREA_Sinteger32 byte);
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_LexIsBadLiteralByte(MAREA_Sinteger32 byte);
 
     /**
      * @brief Reads the escape that follows a backslash the caller already consumed, and reports a bad one.
@@ -151,9 +161,10 @@ MAREA_BEGIN_EXTERN_C
      * MAREA_LEX_DIAGNOSTIC_CODE_MALFORMED_NUMBER and appends an MAREA_TOKEN_KIND_ERROR token instead.
      * @param cursor Cursor positioned at the first digit. Must not be null.
      * @param list List to append the resulting token to. Must not be null.
-     * @return MAREA_LEX_EXCEPT_SUCCESS, or MAREA_LEX_EXCEPT_ERROR_OUT_OF_MEMORY when appending fails.
+     * @return MAREA_LEX_EXCEPT_SUCCESS, or MAREA_LEX_EXCEPT_ERROR_OUT_OF_MEMORY when appending the token or
+     * storing a diagnostic fails.
      */
-    MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexScanNumber(MAREA_LexCursor * cursor, MAREA_TokenList * list);
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexScanNumber(MAREA_LexCursor * cursor, MAREA_TokenList * list);
 
     /**
      * @brief Scans a string literal starting at the cursor's opening quote, and appends the
@@ -163,9 +174,10 @@ MAREA_BEGIN_EXTERN_C
      * MAREA_TOKEN_KIND_ERROR token instead of MAREA_TOKEN_KIND_STRING_LITERAL.
      * @param cursor Cursor positioned at the opening quote. Must not be null.
      * @param list List to append the resulting token to. Must not be null.
-     * @return MAREA_LEX_EXCEPT_SUCCESS, or MAREA_LEX_EXCEPT_ERROR_OUT_OF_MEMORY when appending fails.
+     * @return MAREA_LEX_EXCEPT_SUCCESS, or MAREA_LEX_EXCEPT_ERROR_OUT_OF_MEMORY when appending the token or
+     * storing a diagnostic fails.
      */
-    MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexScanString(MAREA_LexCursor * cursor, MAREA_TokenList * list);
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexScanString(MAREA_LexCursor * cursor, MAREA_TokenList * list);
 
     /**
      * @brief Scans a character literal starting at the cursor's opening single quote, and appends the
@@ -177,9 +189,10 @@ MAREA_BEGIN_EXTERN_C
      * MAREA_TOKEN_KIND_ERROR token instead of MAREA_TOKEN_KIND_CHARACTER_LITERAL.
      * @param cursor Cursor positioned at the opening quote. Must not be null.
      * @param list List to append the resulting token to. Must not be null.
-     * @return MAREA_LEX_EXCEPT_SUCCESS, or MAREA_LEX_EXCEPT_ERROR_OUT_OF_MEMORY when appending fails.
+     * @return MAREA_LEX_EXCEPT_SUCCESS, or MAREA_LEX_EXCEPT_ERROR_OUT_OF_MEMORY when appending the token or
+     * storing a diagnostic fails.
      */
-    MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexScanCharacter(MAREA_LexCursor * cursor, MAREA_TokenList * list);
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexScanCharacter(MAREA_LexCursor * cursor, MAREA_TokenList * list);
 
 MAREA_END_EXTERN_C
 

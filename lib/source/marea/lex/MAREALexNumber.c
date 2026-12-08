@@ -26,7 +26,7 @@ static void MAREA_CALL MAREA_G_LexSkipDigitsAndUnderscores(MAREA_LexCursor *curs
         const MAREA_Sinteger32 BYTE = MAREA_LexCursorPeek(cursor, MAREA_INTEGER_SIZE(0));
 
         if (isDigit(BYTE)) {
-            digitCount = digitCount + MAREA_INTEGER_SIZE(1);
+            digitCount = (digitCount + MAREA_INTEGER_SIZE(1));
 
             MAREA_LexCursorAdvance(cursor);
         } else if (BYTE == '_') {
@@ -89,7 +89,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_LexTryScanExponent(MAREA_LexCursor *curs
     if ((afterMarker == '+') || (afterMarker == '-')) {
         hasSign = MAREA_BOOLEAN_TRUE;
 
-        lookahead = lookahead + MAREA_INTEGER_SIZE(1);
+        lookahead = (lookahead + MAREA_INTEGER_SIZE(1));
 
         afterMarker = MAREA_LexCursorPeek(cursor, lookahead);
     }
