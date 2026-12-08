@@ -613,3 +613,26 @@ TEST(MAREASemaTypedAstExpressions, IdentifierInADoWhileConditionOrADefaultValueH
 
     MAREA_expectIdentifierType("namespace main; constant LIMIT: sinteger32 = 4; enum E A(v: sinteger32 = LIMIT); end", "LIMIT", 1, "sinteger32");
 }
+
+TEST(MAREASemaTypedAstExpressions, CallThroughALocalDoesNotTakeTheClassOfTheHiddenFunction)
+{
+    GTEST_COUT << "Validating a call through a parameter is not classified with the file function of the same name." << std::endl;
+
+    MAREA_SemaFixture fixture;
+
+    ASSERT_EQ(fixture.MAREA_sema("namespace main; structure P x: sinteger32; end function make(p: P): P return copy p; end function f(make: function(): sinteger32): sinteger32 return make(); end"), MAREA_SEMA_EXCEPT_SUCCESS);
+
+    ASSERT_EQ(fixture.MAREA_errorCount(), MAREA_INTEGER_SIZE(0)) << ::testing::PrintToString(fixture.MAREA_semaCodes());
+
+    const MAREA_SemaTypedNode *root{ nullptr };
+
+    ASSERT_EQ(MAREA_SemaBuildTypedAst(fixture.context, fixture.parser.root, &root), MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS);
+
+    std::vector<const MAREA_SemaTypedNode *> calls;
+
+    MAREA_collectTypedNodesByKind(root, MAREA_AST_KIND_CALL_EXPRESSION, calls);
+
+    ASSERT_EQ(calls.size(), 1U);
+
+    EXPECT_EQ(MAREA_SemaTypedNodeGetTypeClass(calls[0]), MAREA_SEMA_TYPE_CLASS_PRIMITIVE) << "The parameter returns sinteger32.";
+}

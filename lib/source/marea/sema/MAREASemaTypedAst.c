@@ -292,6 +292,11 @@ static void MAREA_CALL MAREA_G_TypedAstClassifyCall(MAREA_SemaContext *context, 
         return;
     }
 
+    // INFO: a local hides a file declaration of the same name.
+    if (MAREA_SemaLocalFind(context, MAREA_AstNodeGetText(callee), MAREA_AstNodeGetTextLength(callee)) != MAREA_NULLPTR) {
+        return;
+    }
+
     const MAREA_SemaName *entry = MAREA_SemaNameTableFind(context, MAREA_AstNodeGetText(callee), MAREA_AstNodeGetTextLength(callee));
 
     if ((entry == MAREA_NULLPTR) || (entry->kind != MAREA_SEMA_NAME_KIND_DECLARATION) || (entry->declaration == MAREA_NULLPTR)) {
