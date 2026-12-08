@@ -292,8 +292,14 @@ static void MAREA_CALL MAREA_G_TypedAstClassifyCall(MAREA_SemaContext *context, 
         return;
     }
 
-    // INFO: a local hides a file declaration of the same name.
+    // INFO: a local hides a file declaration of the same name, and its function type gives the result.
     if (MAREA_SemaLocalFind(context, MAREA_AstNodeGetText(callee), MAREA_AstNodeGetTextLength(callee)) != MAREA_NULLPTR) {
+        const MAREA_AstNode *localResult = MAREA_SemaReturnType(MAREA_SemaInferType(context, callee));
+
+        if (localResult != MAREA_NULLPTR) {
+            MAREA_G_TypedAstApplyType(context, built, localResult);
+        }
+
         return;
     }
 
