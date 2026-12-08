@@ -21,9 +21,7 @@ MAREA_AstKind MAREA_CALL MAREA_AstNodeGetKind(const MAREA_AstNode *node)
 MAREA_SourcePosition MAREA_CALL MAREA_AstNodeGetPosition(const MAREA_AstNode *node)
 {
     if (node == MAREA_NULLPTR) {
-        const MAREA_SourcePosition empty = { MAREA_NULLPTR, MAREA_UINTEGER_32(0), MAREA_UINTEGER_32(0), MAREA_UINTEGER_32(0), MAREA_UINTEGER_32(0) };
-
-        return empty;
+        return (MAREA_SourcePosition){ 0 };
     }
 
     return node->position;
