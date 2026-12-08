@@ -52,6 +52,22 @@ namespace
 
         return values;
     }
+
+    const std::string MAREA_HOLDER{ "enum Holder Some(items: " + MAREA_V + "); None; end " };
+
+    // INFO: the vm does not lower an enum that holds a vector, so only the C program runs, under the sanitizers.
+    std::string MAREA_runGeneratedOnly(const std::string &body)
+    {
+        MAREA_IrFixture fixture(MAREA_parityLibraries());
+
+        if (fixture.MAREA_lower(MAREA_PRELUDE + body) != MAREA_IR_EXCEPT_SUCCESS) {
+            return "the program does not lower to the ir";
+        }
+
+        const MAREA_ParityModules MODULES{ MAREA_parityGenerate(fixture, nullptr) };
+
+        return MAREA_parityRunC(MODULES.cText, MAREA_parityCalls(fixture.module)).error;
+    }
 } // namespace
 
 TEST(MAREACgenVectorLibrary, AnEmptyVectorHoldsNothingAndALiteralHoldsItsValues)
@@ -415,4 +431,11 @@ TEST(MAREACgenVectorLibrary, AMovedOrCopiedValueThatNothingTakesIsDestroyed)
     const MAREA_ParityResult RESULT{ MAREA_run("function moved(): sinteger32 " + MAREA_THREE + "move v; return 1; end function copied(): sinteger32 " + MAREA_THREE + "copy v; return 1; end") };
 
     EXPECT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
+}
+
+TEST(MAREACgenVectorLibrary, AnAssignmentToTheDataOfAVariantDestroysTheOldValue)
+{
+    GTEST_COUT << "Validating a vector stored over the data of a variant gives the old storage back." << std::endl;
+
+    EXPECT_EQ(MAREA_runGeneratedOnly(MAREA_HOLDER + "function f(): sinteger32 local held: Holder = Holder.Some(" + MAREA_V + "{ 1 }); held.items = " + MAREA_V + "{ 2 }; " + MAREA_THREE + "held.items = move v; return 1; end"), "");
 }

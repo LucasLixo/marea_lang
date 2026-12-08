@@ -128,7 +128,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEnumAssignment(MAREA_CgenGenerat
     MAREA_CgenValue value = { 0 };
 
     if (OPERATOR == MAREA_TOKEN_KIND_EQUAL) {
-        MAREA_CGEN_TRY(MAREA_CgenWriteTyped(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(1)), TYPE, &value));
+        MAREA_CGEN_TRY(MAREA_CgenWriteOwned(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(1)), TYPE, &value));
     } else {
         MAREA_CGEN_TRY(MAREA_CgenWriteValue(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(1)), ((MAREA_G_IsShiftAssignment(OPERATOR) == MAREA_BOOLEAN_TRUE) ? (MAREA_Uinteger32)MAREA_CGEN_KIND_NONE : TYPE), &value));
     }
@@ -150,6 +150,19 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEnumAssignment(MAREA_CgenGenerat
         if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
             return MAREA_CGEN_EXCEPT_SUCCESS;
         }
+    }
+
+    // INFO: data that holds storage is reached through the tag, then the old value is destroyed as in a plain assignment.
+    if (MAREA_CgenNeedsDrop(generator, TYPE) == MAREA_BOOLEAN_TRUE) {
+        MAREA_CgenValue place = { 0 };
+
+        MAREA_CgenSnapshot(generator, &value);
+        MAREA_CGEN_TRY(MAREA_CgenWriteMember(generator, target, base, &place));
+        MAREA_CGEN_TRY(MAREA_CgenWriteDrop(generator, node, place.text, TYPE, MAREA_BOOLEAN_FALSE));
+
+        MAREA_CgenStore(generator, place.text, TYPE, value.text);
+
+        return MAREA_CGEN_EXCEPT_SUCCESS;
     }
 
     MAREA_G_WriteVariantStore(generator, base, member, TYPE, value.text);
