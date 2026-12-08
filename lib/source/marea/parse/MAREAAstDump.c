@@ -25,13 +25,13 @@ static void MAREA_CALL MAREA_G_DumpReserve(MAREA_G_DumpBuffer *buffer, MAREA_Int
     }
 
     // INFO: One extra byte is always kept free for the final NUL.
-    if ((buffer->length + extra + MAREA_INTEGER_SIZE(1)) <= buffer->capacity) {
+    if (((buffer->length + extra) + MAREA_INTEGER_SIZE(1)) <= buffer->capacity) {
         return;
     }
 
     MAREA_IntegerSize newCapacity = (buffer->capacity == MAREA_INTEGER_SIZE(0)) ? MAREA_PARSE_DUMP_INITIAL_CAPACITY : (buffer->capacity * MAREA_INTEGER_SIZE(2));
 
-    while ((buffer->length + extra + MAREA_INTEGER_SIZE(1)) > newCapacity) {
+    while (((buffer->length + extra) + MAREA_INTEGER_SIZE(1)) > newCapacity) {
         newCapacity = (newCapacity * MAREA_INTEGER_SIZE(2));
     }
 
@@ -71,7 +71,8 @@ static void MAREA_CALL MAREA_G_DumpWriteText(MAREA_G_DumpBuffer *buffer, const M
 
 static void MAREA_CALL MAREA_G_DumpWriteNumber(MAREA_G_DumpBuffer *buffer, MAREA_Uinteger32 value)
 {
-    MAREA_Character8 digits[16];
+    // INFO: A 32 bit value has at most 10 decimal digits.
+    MAREA_Character8 digits[10];
 
     MAREA_IntegerSize count = MAREA_INTEGER_SIZE(0);
 
@@ -99,10 +100,10 @@ static void MAREA_CALL MAREA_G_DumpWriteEscaped(MAREA_G_DumpBuffer *buffer, cons
             MAREA_G_DumpWriteText(buffer, "\\\"");
         } else if (byte == (MAREA_Uinteger8)'\\') {
             MAREA_G_DumpWriteText(buffer, "\\\\");
-        } else if ((byte < (MAREA_Uinteger8)0x20) || (byte > (MAREA_Uinteger8)0x7E)) {
-            const MAREA_Character8 escape[4] = { '\\', 'x', hexDigits[(byte >> 4)], hexDigits[(byte & 0x0F)] };
+        } else if ((byte < (MAREA_Uinteger8)MAREA_HEXADECIMAL(20)) || (byte > (MAREA_Uinteger8)MAREA_HEXADECIMAL(7E))) {
+            const MAREA_Character8 escape[4] = { '\\', 'x', hexDigits[(byte >> MAREA_UINTEGER_8(4))], hexDigits[(byte & MAREA_HEXADECIMAL(0F))] };
 
-            MAREA_G_DumpWrite(buffer, escape, MAREA_INTEGER_SIZE(4));
+            MAREA_G_DumpWrite(buffer, escape, MAREA_ARRAY_SIZE(escape));
         } else {
             MAREA_G_DumpWrite(buffer, &text[index], MAREA_INTEGER_SIZE(1));
         }

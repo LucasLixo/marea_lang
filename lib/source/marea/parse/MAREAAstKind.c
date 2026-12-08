@@ -82,7 +82,7 @@ static const MAREA_Character8 *const MAREA_G_AstKindNames[] = {
     "WHEN_COMBINATOR",
 };
 
-MAREA_STATIC_ASSERT((sizeof(MAREA_G_AstKindNames) / sizeof(MAREA_G_AstKindNames[0])) == MAREA_AST_KIND_COUNT, "MAREA_G_AstKindNames must have one entry per AST kind.");
+MAREA_STATIC_ASSERT(MAREA_ARRAY_SIZE(MAREA_G_AstKindNames) == MAREA_AST_KIND_COUNT, "MAREA_G_AstKindNames must have one entry per AST kind.");
 
 const MAREA_Character8 *MAREA_CALL MAREA_AstKindGetName(MAREA_AstKind kind)
 {
