@@ -639,3 +639,23 @@ TEST(MAREABytecodeGenerate, ALocalDoesNotHideTheConstantThatAConstantReads)
 
     EXPECT_EQ(MAREA_join(MAREA_lowerFunction("(): sinteger32", "local BASE: sinteger32 = 10; return LIMIT;", nullptr, CONSTANTS)), "load_imm 0 10 0; load_imm 1 4 0; load_imm 2 2 0; mul 1 2 2; return 1 0 0; trap 6 0 0; ") << "LIMIT reads the constant BASE, not the local.";
 }
+
+TEST(MAREABytecodeGenerate, AnOperandThatDoesNotFit16BitsIsADiagnostic)
+{
+    GTEST_COUT << "Validating an offset or a size past 65535 is refused, never cut to 16 bits." << std::endl;
+
+    const std::vector<std::string> SOURCES{
+        "function f(a: marea.array.Array<sinteger32, 20000>): sinteger32 return a.back(); end",
+        "function f(a: marea.array.Array<uinteger8, 70000>): marea.array.Array<uinteger8, 70000> return copy a; end",
+    };
+
+    for (const std::string &source : SOURCES) {
+        MAREA_GenerateFixture fixture([](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; });
+
+        ASSERT_EQ(MAREA_BytecodeContextSetTypeRegistry(fixture.context, MAREA_buildLibraryRegistry(fixture.ir.sema.parser.lexer.arena)), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The registry must be set.";
+
+        EXPECT_FALSE(fixture.MAREA_generate("namespace main; require marea.array; " + source)) << source;
+
+        EXPECT_EQ(fixture.MAREA_codes(), (std::vector<MAREA_Uinteger32>{ MAREA_BYTECODE_DIAGNOSTIC_CODE_OPERAND_OVERFLOW })) << source;
+    }
+}

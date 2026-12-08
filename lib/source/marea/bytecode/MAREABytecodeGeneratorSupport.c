@@ -72,6 +72,11 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorEmit(MAREA_BytecodeGenera
         return MAREA_BYTECODE_EXCEPT_SUCCESS;
     }
 
+    // INFO: an operand is 16 bits, so a larger offset, size or index is refused here and is never cut.
+    if ((a > MAREA_UINTEGER_32(65535)) || (b > MAREA_UINTEGER_32(65535)) || (c > MAREA_UINTEGER_32(65535))) {
+        return MAREA_BytecodeGeneratorFail(generator, generator->current->node, MAREA_BYTECODE_DIAGNOSTIC_CODE_OPERAND_OVERFLOW, "An offset, a size or an index does not fit the 16 bits of an operand.");
+    }
+
     MAREA_Null items = MAREA_NULLPTR;
 
     MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorGrow(generator, generator->code, &generator->codeCapacity, generator->codeCount, sizeof(MAREA_BytecodeInstruction), MAREA_ALIGNOF(MAREA_BytecodeInstruction), &items));
