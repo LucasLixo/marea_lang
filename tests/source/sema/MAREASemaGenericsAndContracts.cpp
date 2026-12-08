@@ -449,3 +449,14 @@ TEST(MAREASemaGenericsAndContracts, UnknownFunctionOfATypeOfAnotherNamespaceIsRe
     EXPECT_TRUE(CODES("import a.b as b; function f(p: b.Point) p.length(); b.Point.origin(); end").empty()) << "A declared function must raise nothing.";
     EXPECT_TRUE(CODES("import a.b; function f() a.b.Point.origin(); end").empty()) << "A declared function through a full path must raise nothing.";
 }
+
+TEST(MAREASemaGenericsAndContracts, TupleMeetsMovableAsAStructureDoes)
+{
+    GTEST_COUT << "Validating a tuple meets Movable by the same rule as a structure." << std::endl;
+
+    MAREA_SemaFixture fixture([](const std::string &text, const MAREA_AstNode **) { return (text.rfind("marea.", 0) == 0) ? MAREA_SEMA_IMPORT_RESULT_EXTERNAL : MAREA_SEMA_IMPORT_RESULT_NOT_FOUND; });
+
+    MAREA_IGNORE(fixture.MAREA_sema("namespace main; require marea.tuple; structure Point x: sinteger32; end function take<Item>(a: Item) where Item: Movable end function run(p: Point, t: marea.tuple.Tuple<sinteger32, boolean>) take<Point>(p); take<marea.tuple.Tuple<sinteger32, boolean>>(t); end"));
+
+    EXPECT_EQ(fixture.MAREA_semaCodes(), Codes{}) << "A structure and a tuple are Movable.";
+}
