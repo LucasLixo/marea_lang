@@ -36,6 +36,12 @@ TEST(MAREAMathVector2, Layout)
     EXPECT_EQ(offsetof(MAREA_MathVector2Boolean, x), 0 * sizeof(MAREA_Boolean)) << "x of Vector2Boolean is lane 0.";
 
     EXPECT_EQ(offsetof(MAREA_MathVector2Boolean, y), 1 * sizeof(MAREA_Boolean)) << "y of Vector2Boolean is lane 1.";
+
+    EXPECT_EQ(offsetof(MAREA_MathVector2Float32, padding), 8U) << "padding of Vector2Float32 is at 8.";
+
+    EXPECT_EQ(offsetof(MAREA_MathVector2Sinteger32, padding), 8U) << "padding of Vector2Sinteger32 is at 8.";
+
+    EXPECT_EQ(offsetof(MAREA_MathVector2Boolean, padding), 2U) << "padding of Vector2Boolean is at 2.";
 }
 
 TEST(MAREAMathVector2, Dot)

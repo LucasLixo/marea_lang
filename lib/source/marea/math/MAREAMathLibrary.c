@@ -6,6 +6,7 @@
 #include "marea/base/MAREACTypes.h"
 #include "marea/base/MAREAHostFunction.h"
 #include "marea/base/MAREAMacros.h"
+#include "marea/base/MAREATypeRegistry.h"
 #include "marea/math/MAREAMathMatrix2x2.h"
 #include "marea/math/MAREAMathMatrix3x3.h"
 #include "marea/math/MAREAMathMatrix4x4.h"
@@ -13,7 +14,6 @@
 #include "marea/math/MAREAMathVector2.h"
 #include "marea/math/MAREAMathVector3.h"
 #include "marea/math/MAREAMathVector4.h"
-#include "marea/base/MAREATypeRegistry.h"
 
 #include <string.h>
 
