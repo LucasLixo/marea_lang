@@ -138,6 +138,8 @@ TEST(MAREALexerOutOfMemory, SourceWithoutDiagnosticNeedsNoSinkMemory)
 
 TEST(MAREALexerOutOfMemory, NeedsAFailingMalloc)
 {
+    GTEST_COUT << "Validating nothing here: this platform cannot make malloc fail." << std::endl;
+
     GTEST_SKIP() << "A failing malloc is only available on glibc.";
 }
 
