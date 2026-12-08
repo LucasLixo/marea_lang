@@ -26,10 +26,10 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsChain(const MAREA_AstNode *node)
 
 static const MAREA_AstNode *MAREA_CALL MAREA_G_RootOf(const MAREA_AstNode *place)
 {
-    const MAREA_AstNode *root = place;
+    const MAREA_AstNode *root = MAREA_SemaUnparenthesize(place);
 
     while (MAREA_G_IsChain(root) == MAREA_BOOLEAN_TRUE) {
-        root = MAREA_SemaChildAt(root, 0);
+        root = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(root, 0));
     }
 
     return (MAREA_G_IsKind(root, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_TRUE) ? root : MAREA_NULLPTR;
@@ -41,12 +41,12 @@ static void MAREA_CALL MAREA_G_Flatten(const MAREA_AstNode *place, MAREA_G_Path 
 
     MAREA_IntegerSize chainCount = 0;
 
-    const MAREA_AstNode *node = place;
+    const MAREA_AstNode *node = MAREA_SemaUnparenthesize(place);
 
     while ((MAREA_G_IsChain(node) == MAREA_BOOLEAN_TRUE) && (chainCount < (MAREA_G_PATH_LIMIT * 4))) {
         chain[chainCount] = node;
         chainCount += 1;
-        node = MAREA_SemaChildAt(node, 0);
+        node = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(node, 0));
     }
 
     path->segments[0] = MAREA_G_RootOf(place);
@@ -381,6 +381,8 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ScanCall(MAREA_SemaContext *context, 
 // INFO: walks the code of the block itself. A spawn, a partition and a nested fork_join are not part of it: a spawn and a partition are workers, and a nested block compares its own statements when the visit reaches them.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_Scan(MAREA_SemaContext *context, const MAREA_AstNode *node, MAREA_Boolean write)
 {
+    node = MAREA_SemaUnparenthesize(node);
+
     if (node == MAREA_NULLPTR) {
         return MAREA_SEMA_EXCEPT_SUCCESS;
     }
@@ -415,7 +417,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_Scan(MAREA_SemaContext *context, cons
         }
 
         // INFO: the operands of the index accesses of the chain are plain reads.
-        for (const MAREA_AstNode *link = node; MAREA_G_IsChain(link) == MAREA_BOOLEAN_TRUE; link = MAREA_SemaChildAt(link, 0)) {
+        for (const MAREA_AstNode *link = node; MAREA_G_IsChain(link) == MAREA_BOOLEAN_TRUE; link = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(link, 0))) {
             if (MAREA_AstNodeGetKind(link) == MAREA_AST_KIND_INDEX_ACCESS) {
                 const MAREA_SemaExcept INDEX_RESULT = MAREA_G_ScanChildren(context, link, 1, MAREA_AstNodeGetChildCount(link));
 

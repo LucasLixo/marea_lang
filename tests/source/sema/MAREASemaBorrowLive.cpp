@@ -108,3 +108,19 @@ TEST(MAREASemaBorrowLive, ParenthesesDoNotHideAPlaceFromTheBorrowRules)
 
     EXPECT_EQ(MAREA_codesOf("function f(#[semantics = reference_mutable] v: vector<P>): sinteger32 for each item in v do (v).append(make()); end return 1; end"), Codes{ CHANGED }) << "An append through parentheses must raise 3073.";
 }
+
+namespace
+{
+    constexpr MAREA_Uinteger32 PARALLEL{ MAREA_SEMA_DIAGNOSTIC_CODE_CONFLICTING_PARALLEL_ACCESS };
+} // namespace
+
+TEST(MAREASemaBorrowLive, ParenthesesDoNotHideAPlaceFromTheForkJoinRule)
+{
+    GTEST_COUT << "Validating a parenthesized use in a fork_join block is the same use as the bare one." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); fork_join spawn r(p, p); (p) = make(); end end"), Codes{ PARALLEL }) << "A write of a parenthesized name that a worker reads must raise 3074.";
+
+    EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); fork_join spawn r(p, p); (p).x = 2; end end"), Codes{ PARALLEL }) << "A write of a field of a parenthesized name must raise 3074.";
+
+    EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); local q: P = make(); fork_join spawn r(p, p); w((p), q); end end"), Codes{ PARALLEL }) << "A parenthesized write borrow in the block must raise 3074.";
+}
