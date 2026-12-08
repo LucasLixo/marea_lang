@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
+// INFO: no public header declares the intrinsics functions, so this file declares them itself.
 
 #include "tests/dependencies.hpp"
 
@@ -12,11 +13,6 @@
 #include <cstring>
 #include <limits>
 
-// WARNING: these functions do not exist yet - this file is the red state of the intrinsics backend.
-// The declarations let the test compile; the call fails to link until a lib/source/marea/base file defines
-// each one, registered the same way the scalar function of the same operation is registered. Whether this
-// backend actually builds on this machine (needs sse2 on x86_64 or neon on aarch64) is decided by part 3/4,
-// not by this test file.
 extern "C" {
     MAREA_EXTERN_DECL void MAREA_CALL MAREA_MathAddVector2Float32Intrinsics(const MAREA_MathVector2Float32 *left, const MAREA_MathVector2Float32 *right, MAREA_MathVector2Float32 *result);
     MAREA_EXTERN_DECL MAREA_Float32 MAREA_CALL MAREA_MathDotVector3Float32Intrinsics(const MAREA_MathVector3Float32 *left, const MAREA_MathVector3Float32 *right);
@@ -25,8 +21,6 @@ extern "C" {
     MAREA_EXTERN_DECL void MAREA_CALL MAREA_MathMultiplyQuaternionFloat32Intrinsics(const MAREA_MathQuaternionFloat32 *left, const MAREA_MathQuaternionFloat32 *right, MAREA_MathQuaternionFloat32 *result);
 }
 
-// INFO: a bit-for-bit comparison, never '==' on the float, so a sign of zero or a NaN payload the two
-// backends must agree on is caught too (adapted from the reference suite's float edge-case checks).
 static bool MAREA_bitsEqual(const void *left, const void *right, std::size_t size)
 {
     return std::memcmp(left, right, size) == 0;
