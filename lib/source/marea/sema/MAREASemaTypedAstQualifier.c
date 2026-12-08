@@ -520,7 +520,8 @@ MAREA_SemaTypedAstExcept MAREA_CALL MAREA_SemaTypedAstExternalNameSignature(MARE
 
     *outSignature = MAREA_NULLPTR;
 
-    if (MAREA_G_IsKind(identifier, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_FALSE) {
+    // INFO: a local hides an imported name of the same name.
+    if ((MAREA_G_IsKind(identifier, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_FALSE) || (MAREA_SemaLocalFind(context, MAREA_AstNodeGetText(identifier), MAREA_AstNodeGetTextLength(identifier)) != MAREA_NULLPTR)) {
         return MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS;
     }
 
