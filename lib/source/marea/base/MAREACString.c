@@ -185,58 +185,43 @@ MAREA_HOST_FUNCTION(MAREA_CStringAppend, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_
 MAREA_HOST_FUNCTION(MAREA_CStringClear, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_BORROW_MUTABLE(MAREA_String));
 MAREA_HOST_FUNCTION(MAREA_CStringCompare, MAREA_HOST_RETURNS(sinteger32), MAREA_HOST_BORROW(MAREA_String), MAREA_HOST_BORROW(MAREA_String));
 
+#define MAREA_G_REGISTER(registry, name, function) MAREA_REGISTER_FUNCTION((registry), MAREA_LIBRARY_FLAG_C_STRING, "c.string", MAREA_INTEGER_SIZE(8), (name), strlen(name), function)
+
 MAREA_TypeRegistryExcept MAREA_CALL MAREA_CStringRegister(MAREA_TypeRegistry *registry)
 {
-    static const MAREA_Character8 NAMESPACE_TEXT[] = "c.string";
-    static const MAREA_IntegerSize NAMESPACE_LENGTH = MAREA_INTEGER_SIZE(8);
+    MAREA_TypeRegistryExcept except = MAREA_G_REGISTER(registry, "length", MAREA_CStringLength);
 
-    MAREA_TypeRegistryExcept except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "length", MAREA_INTEGER_SIZE(6), MAREA_CStringLength);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "length_bytes", MAREA_CStringLengthBytes);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "length_bytes", MAREA_INTEGER_SIZE(12), MAREA_CStringLengthBytes);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_empty", MAREA_CStringIsEmpty);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_empty", MAREA_INTEGER_SIZE(8), MAREA_CStringIsEmpty);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "contains", MAREA_CStringContains);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "contains", MAREA_INTEGER_SIZE(8), MAREA_CStringContains);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "to_lowercase", MAREA_CStringToLowercase);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "to_lowercase", MAREA_INTEGER_SIZE(12), MAREA_CStringToLowercase);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "to_uppercase", MAREA_CStringToUppercase);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "to_uppercase", MAREA_INTEGER_SIZE(12), MAREA_CStringToUppercase);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "append", MAREA_CStringAppend);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "append", MAREA_INTEGER_SIZE(6), MAREA_CStringAppend);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "clear", MAREA_CStringClear);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "clear", MAREA_INTEGER_SIZE(5), MAREA_CStringClear);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "compare", MAREA_CStringCompare);
     }
 
-    return MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "compare", MAREA_INTEGER_SIZE(7), MAREA_CStringCompare);
+    return except;
 }

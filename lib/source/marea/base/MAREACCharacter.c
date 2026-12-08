@@ -5,6 +5,8 @@
 
 #include "marea/base/MAREAHostFunction.h"
 
+#include <string.h>
+
 // INFO: every range below is an explicit ASCII byte range, never a <ctype.h> call, so the result is
 // the same whatever the C locale of the caller.
 
@@ -93,88 +95,63 @@ MAREA_HOST_FUNCTION(MAREA_CCharacterIsHexadecimal, MAREA_HOST_RETURNS(boolean), 
 MAREA_HOST_FUNCTION(MAREA_CCharacterToLowercase, MAREA_HOST_RETURNS(character), MAREA_HOST_VALUE(character));
 MAREA_HOST_FUNCTION(MAREA_CCharacterToUppercase, MAREA_HOST_RETURNS(character), MAREA_HOST_VALUE(character));
 
+#define MAREA_G_REGISTER(registry, name, function) MAREA_REGISTER_FUNCTION((registry), MAREA_LIBRARY_FLAG_C_CHARACTER, "c.character", MAREA_INTEGER_SIZE(11), (name), strlen(name), function)
+
 MAREA_TypeRegistryExcept MAREA_CALL MAREA_CCharacterRegister(MAREA_TypeRegistry *registry)
 {
-    static const MAREA_Character8 NAMESPACE_TEXT[] = "c.character";
-    static const MAREA_IntegerSize NAMESPACE_LENGTH = MAREA_INTEGER_SIZE(11);
+    MAREA_TypeRegistryExcept except = MAREA_G_REGISTER(registry, "is_alphanumeric", MAREA_CCharacterIsAlphanumeric);
 
-    MAREA_TypeRegistryExcept except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_alphanumeric", MAREA_INTEGER_SIZE(15), MAREA_CCharacterIsAlphanumeric);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_alphabetic", MAREA_CCharacterIsAlphabetic);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_alphabetic", MAREA_INTEGER_SIZE(13), MAREA_CCharacterIsAlphabetic);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_blank", MAREA_CCharacterIsBlank);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_blank", MAREA_INTEGER_SIZE(8), MAREA_CCharacterIsBlank);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_control", MAREA_CCharacterIsControl);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_control", MAREA_INTEGER_SIZE(10), MAREA_CCharacterIsControl);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_decimal", MAREA_CCharacterIsDecimal);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_decimal", MAREA_INTEGER_SIZE(10), MAREA_CCharacterIsDecimal);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_graphical", MAREA_CCharacterIsGraphical);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_graphical", MAREA_INTEGER_SIZE(12), MAREA_CCharacterIsGraphical);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_lowercase", MAREA_CCharacterIsLowercase);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_lowercase", MAREA_INTEGER_SIZE(12), MAREA_CCharacterIsLowercase);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_printable", MAREA_CCharacterIsPrintable);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_printable", MAREA_INTEGER_SIZE(12), MAREA_CCharacterIsPrintable);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_punctuation", MAREA_CCharacterIsPunctuation);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_punctuation", MAREA_INTEGER_SIZE(14), MAREA_CCharacterIsPunctuation);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_white_space", MAREA_CCharacterIsWhiteSpace);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_white_space", MAREA_INTEGER_SIZE(14), MAREA_CCharacterIsWhiteSpace);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_uppercase", MAREA_CCharacterIsUppercase);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_uppercase", MAREA_INTEGER_SIZE(12), MAREA_CCharacterIsUppercase);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_hexadecimal", MAREA_CCharacterIsHexadecimal);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_hexadecimal", MAREA_INTEGER_SIZE(14), MAREA_CCharacterIsHexadecimal);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "to_lowercase", MAREA_CCharacterToLowercase);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "to_lowercase", MAREA_INTEGER_SIZE(12), MAREA_CCharacterToLowercase);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "to_uppercase", MAREA_CCharacterToUppercase);
     }
 
-    return MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_CHARACTER, NAMESPACE_TEXT, NAMESPACE_LENGTH, "to_uppercase", MAREA_INTEGER_SIZE(12), MAREA_CCharacterToUppercase);
+    return except;
 }
