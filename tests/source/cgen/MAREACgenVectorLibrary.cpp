@@ -407,3 +407,12 @@ TEST(MAREACgenVectorLibrary, ALocalThatHidesAnotherKeepsTheStorageOfBoth)
 
     EXPECT_EQ(MAREA_parityValue(RESULT.MAREA_outcome("walked()")), 15) << "Each element took the value of the inner local.";
 }
+
+TEST(MAREACgenVectorLibrary, AMovedOrCopiedValueThatNothingTakesIsDestroyed)
+{
+    GTEST_COUT << "Validating a statement that only moves or copies a vector gives its storage back." << std::endl;
+
+    const MAREA_ParityResult RESULT{ MAREA_run("function moved(): sinteger32 " + MAREA_THREE + "move v; return 1; end function copied(): sinteger32 " + MAREA_THREE + "copy v; return 1; end") };
+
+    EXPECT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
+}

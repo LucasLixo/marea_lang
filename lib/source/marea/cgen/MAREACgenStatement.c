@@ -346,8 +346,13 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteExpressionStatement(MAREA_CgenGe
         MAREA_CGEN_TRY(MAREA_CgenWriteValue(generator, expression, MAREA_CGEN_KIND_NONE, &value));
     }
 
-    // INFO: a result that nothing takes over is destroyed at once.
-    if ((generator->functionFailed == MAREA_BOOLEAN_FALSE) && (MAREA_CgenNeedsDrop(generator, value.type) == MAREA_BOOLEAN_TRUE) && (MAREA_IrNodeGetKind(expression) == MAREA_IR_KIND_CALL_EXPRESSION)) {
+    const MAREA_IrKind KIND = MAREA_IrNodeGetKind(expression);
+
+    // INFO: these make a value of their own; a name, a field or an element still has its owner.
+    const MAREA_Boolean MADE = ((KIND == MAREA_IR_KIND_CALL_EXPRESSION) || (KIND == MAREA_IR_KIND_UNARY_EXPRESSION) || (KIND == MAREA_IR_KIND_CONSTRUCT_CALL) || (KIND == MAREA_IR_KIND_LITERAL_VALUE));
+
+    // INFO: a value that nothing takes over is destroyed at once.
+    if ((generator->functionFailed == MAREA_BOOLEAN_FALSE) && (MAREA_CgenNeedsDrop(generator, value.type) == MAREA_BOOLEAN_TRUE) && (MADE == MAREA_BOOLEAN_TRUE)) {
         MAREA_CGEN_TRY(MAREA_CgenWriteDrop(generator, node, value.text, value.type, MAREA_BOOLEAN_FALSE));
     }
 
