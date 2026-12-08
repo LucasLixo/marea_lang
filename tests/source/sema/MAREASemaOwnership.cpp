@@ -643,3 +643,14 @@ TEST(MAREASemaOwnership, MoveInAWhileConditionRunsAgainOnTheNextTurn)
 
     EXPECT_TRUE(MAREA_codesOf(SHAPE + TAKE + "function f(s: demo.owned<Shape>) while take(move s) do break; end end").empty()) << "A body that leaves the loop never runs the condition twice.";
 }
+
+TEST(MAREASemaOwnership, MoveInADoWhileConditionRunsAgainOnTheNextTurn)
+{
+    GTEST_COUT << "Validating a move in a do while condition is a second move on the next turn, reported once." << std::endl;
+
+    const std::string TAKE{ "function take(s: demo.owned<Shape>): boolean return true; end " };
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(s: demo.owned<Shape>) do while take(move s) end end"), Codes{ MOVED_AGAIN }) << "A move in a do while condition must raise 3071.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(s: demo.owned<Shape>, c: boolean) do local t: demo.owned<Shape> = move s; while c end end"), Codes{ MOVED_AGAIN }) << "A move in the body is reported one time only.";
+}

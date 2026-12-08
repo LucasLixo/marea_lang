@@ -644,8 +644,10 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveChildLeave(MAREA_SemaContext *context,
 
     // INFO: a condition, a scrutinee or a bound runs before every arm, so what it moves is part of the base of the arms.
     if (MAREA_G_IsArm(BRANCH, child) == MAREA_BOOLEAN_FALSE) {
-        // INFO: the condition of a while, its first child, runs again on each turn, as the body (its second child) does.
-        const MAREA_SemaExcept RESULT = (MAREA_AstNodeGetKind(node) == MAREA_AST_KIND_WHILE_STATEMENT) ? MAREA_G_ReportRepeatedMoves(context, frame, MAREA_SemaChildAt(node, 1)) : MAREA_SEMA_EXCEPT_SUCCESS;
+        const MAREA_AstKind LOOP = MAREA_AstNodeGetKind(node);
+
+        // INFO: a while is a condition and a body, a do while a body and a condition; in both the condition runs again on each turn.
+        const MAREA_SemaExcept RESULT = ((LOOP == MAREA_AST_KIND_WHILE_STATEMENT) || (LOOP == MAREA_AST_KIND_DO_WHILE_STATEMENT)) ? MAREA_G_ReportRepeatedMoves(context, frame, MAREA_SemaChildAt(node, (LOOP == MAREA_AST_KIND_WHILE_STATEMENT) ? 1 : 0)) : MAREA_SEMA_EXCEPT_SUCCESS;
 
         MAREA_G_Save(context, frame->base, frame->partBase, frame->count);
 
@@ -655,7 +657,14 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveChildLeave(MAREA_SemaContext *context,
     const MAREA_AstNode *block = MAREA_G_ArmBlock(child);
 
     if (BRANCH == MAREA_G_BRANCH_KIND_LOOP) {
-        return MAREA_G_ReportRepeatedMoves(context, frame, block);
+        const MAREA_SemaExcept RESULT = MAREA_G_ReportRepeatedMoves(context, frame, block);
+
+        // INFO: the body of a do while ran before its condition, so what it moved is no new move of the condition.
+        if (MAREA_AstNodeGetKind(node) == MAREA_AST_KIND_DO_WHILE_STATEMENT) {
+            MAREA_G_Save(context, frame->base, frame->partBase, frame->count);
+        }
+
+        return RESULT;
     }
 
     const MAREA_AstKind KIND = MAREA_AstNodeGetKind(child);
