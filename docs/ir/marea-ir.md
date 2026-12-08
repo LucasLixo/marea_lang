@@ -859,3 +859,12 @@ Each diagnostic carries the position of the construct that raised it. The messag
   the resolved type for the type and the type name for the path, and must match them by the end of the name.
 - A generic function or structure (B7) is still not instantiated and raises 4004, as decided; a generic call across
   namespaces needs it first.
+- A parameter default that calls its own function (`function f(a: sinteger32 = f())`) is not refused by sema, and the
+  IR fills it with no end: the lowering overflows the stack and the process stops. The IR has no diagnostic code for
+  this case.
+- The IR names a local by its source text and holds no scope, and sema lets a nested block declare a name again. A
+  `DESTROY_CALL` that an early exit places inside such a block then reads the inner local. A `continue` of a
+  `do ... while` places the test inside the body, so a body local with a name that the condition reads takes its place.
+  By reading the code only: a `move` of the inner local also stops the destroy of the outer one.
+- A default that writes `Self` keeps that name when it is filled at a call outside the implementation, so a backend
+  reads `Self` in the scope of the caller. The IR does not replace it with the name of the type.
