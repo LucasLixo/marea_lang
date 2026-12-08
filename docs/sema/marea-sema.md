@@ -469,7 +469,8 @@ a user generic takes as many arguments as it has parameters. A number fills a va
 registered type of the copy class, a function type and an enum; the enum case is a documented, intentional exception to "a non-primitive is never a copy contract" (no attribute exempts any
 other user type - the retired `#[value]` key does not exist). A type of the move class is never `Copyable`. `Movable` is met by every type of the move class, a `#[move_only]` type, a plain
 user type and a tuple. Any other contract is met when the `implementation` blocks of the type hold every contract
-function with the same parameters and result, `Self` replaced by the type. A generic parameter meets a
+function with the same parameters and result, `Self` replaced by the type (a parameter or a result whose type
+text is 512 bytes or more matches none). A generic parameter meets a
 contract only when its own `where` clause lists it. The check runs at a call of a function of the file,
 with the types written in `f<T>(...)` or taken from the arguments (a name with a declared type, or a
 struct literal). A built-in type is not searched for contract functions.

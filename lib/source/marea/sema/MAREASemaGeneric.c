@@ -317,9 +317,12 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckWhereClause(MAREA_SemaContext *contex
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }
 
+// INFO: a text that does not fit sets the position to the limit, which tells the reader that the buffer holds no whole text.
 static void MAREA_CALL MAREA_G_Append(MAREA_Character8 *buffer, MAREA_IntegerSize *position, const MAREA_Character8 *text, MAREA_IntegerSize length)
 {
     if ((*position + length) >= MAREA_G_RENDER_LIMIT) {
+        *position = MAREA_G_RENDER_LIMIT;
+
         return;
     }
 
@@ -458,6 +461,10 @@ static MAREA_Boolean MAREA_CALL MAREA_G_SameType(const MAREA_SemaContext *contex
 
     MAREA_G_Render(context, left, leftBindings, selfName, selfLength, 0, leftText, &leftLength);
     MAREA_G_Render(context, right, MAREA_NULLPTR, selfName, selfLength, 0, rightText, &rightLength);
+
+    if ((leftLength == MAREA_G_RENDER_LIMIT) || (rightLength == MAREA_G_RENDER_LIMIT)) {
+        return MAREA_BOOLEAN_FALSE;
+    }
 
     return MAREA_SemaTextEquals(leftText, leftLength, rightText, rightLength);
 }
@@ -1162,7 +1169,7 @@ static void MAREA_CALL MAREA_G_Unify(const MAREA_AstNode *genericParameters, con
         MAREA_G_Append(argumentText, &argumentPosition, MAREA_AstNodeGetText(segment), MAREA_AstNodeGetTextLength(segment));
     }
 
-    if (MAREA_SemaTextEquals(parameterText, parameterPosition, argumentText, argumentPosition) == MAREA_BOOLEAN_FALSE) {
+    if ((parameterPosition == MAREA_G_RENDER_LIMIT) || (argumentPosition == MAREA_G_RENDER_LIMIT) || (MAREA_SemaTextEquals(parameterText, parameterPosition, argumentText, argumentPosition) == MAREA_BOOLEAN_FALSE)) {
         return;
     }
 

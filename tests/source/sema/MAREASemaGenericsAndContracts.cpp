@@ -460,3 +460,15 @@ TEST(MAREASemaGenericsAndContracts, TupleMeetsMovableAsAStructureDoes)
 
     EXPECT_EQ(fixture.MAREA_semaCodes(), Codes{}) << "A structure and a tuple are Movable.";
 }
+
+TEST(MAREASemaGenericsAndContracts, ContractTypesLongerThanTheRenderBufferAreNotTakenAsEqual)
+{
+    GTEST_COUT << "Validating two different types with very long names do not satisfy one contract signature." << std::endl;
+
+    const std::string FIRST(600, 'A');
+    const std::string SECOND(600, 'B');
+
+    const std::string SOURCE{ "structure " + FIRST + " x: sinteger32; end structure " + SECOND + " x: sinteger32; end contract Taker function take(self: Self, value: " + FIRST + "); end structure S x: sinteger32; end implementation S function take(self: Self, value: " + SECOND + ") end end function need<Item>(a: Item) where Item: Taker end function run(s: S) need<S>(s); end" };
+
+    EXPECT_EQ(MAREA_codesOf(SOURCE), Codes{ NOT_SATISFIED }) << "The parameter types of the contract and of the implementation differ.";
+}
