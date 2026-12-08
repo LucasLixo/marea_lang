@@ -95,6 +95,37 @@ TEST(MAREAParserRecovery, DeepNestingOfBlocksAndTypes)
     }
 }
 
+TEST(MAREAParserRecovery, DeepPowerChainIsLimited)
+{
+    GTEST_COUT << "Validating a chain of 300 powers gives RECURSION_TOO_DEEP and a chain of 100 does not." << std::endl;
+
+    std::string shortChain{ "a" };
+
+    for (int index{ 0 }; index < 100; ++index) {
+        shortChain += " ** a";
+    }
+
+    MAREA_ParseFixture shortFixture;
+
+    ASSERT_EQ(shortFixture.MAREA_parse("namespace main; constant x: sinteger32 = " + shortChain + ";"), MAREA_PARSE_EXCEPT_SUCCESS) << "The short chain must parse.";
+
+    EXPECT_TRUE(shortFixture.MAREA_codes().empty()) << "A chain under the limit must give no diagnostic.";
+
+    std::string longChain{ shortChain };
+
+    for (int index{ 0 }; index < 200; ++index) {
+        longChain += " ** a";
+    }
+
+    MAREA_ParseFixture longFixture;
+
+    ASSERT_EQ(longFixture.MAREA_parse("namespace main; constant x: sinteger32 = " + longChain + ";"), MAREA_PARSE_EXCEPT_SUCCESS) << "The long chain must parse.";
+
+    const std::vector<MAREA_Uinteger32> CODES{ longFixture.MAREA_codes() };
+
+    EXPECT_NE(std::find(CODES.begin(), CODES.end(), static_cast<MAREA_Uinteger32>(MAREA_PARSE_DIAGNOSTIC_CODE_RECURSION_TOO_DEEP)), CODES.end()) << "RECURSION_TOO_DEEP must be reported.";
+}
+
 TEST(MAREAParserRecovery, LongFlatChainsDoNotCrash)
 {
     GTEST_COUT << "Validating a chain of 5000 additions and a block of 5000 statements parse and dump." << std::endl;

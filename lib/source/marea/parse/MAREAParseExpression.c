@@ -442,7 +442,14 @@ static MAREA_AstNode *MAREA_CALL MAREA_G_ParsePower(MAREA_ParseState *state)
 
     MAREA_ParseNodeAdd(state, power, base);
 
-    MAREA_ParseNodeAdd(state, power, MAREA_G_ParseUnary(state));
+    // INFO: The power is right to left, so a chain of powers recurses here and must count against the depth limit.
+    if (MAREA_ParseEnter(state) == MAREA_BOOLEAN_TRUE) {
+        MAREA_ParseNodeAdd(state, power, MAREA_G_ParseUnary(state));
+
+        MAREA_ParseLeave(state);
+    } else {
+        MAREA_ParseNodeAdd(state, power, MAREA_ParseErrorNode(state));
+    }
 
     MAREA_ParseNodeEnd(state, power);
 
