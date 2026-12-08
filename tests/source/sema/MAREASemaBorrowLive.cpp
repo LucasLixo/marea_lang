@@ -89,3 +89,22 @@ TEST(MAREASemaBorrowLive, BorrowThatHasEndedOrOtherValuesAreAccepted)
 
     EXPECT_TRUE(MAREA_codesOf("function f(): sinteger32 with make() as view do view.x = 2; end return 1; end").empty()) << "A with over a call result may write its own name.";
 }
+
+TEST(MAREASemaBorrowLive, ParenthesesDoNotHideAPlaceFromTheBorrowRules)
+{
+    GTEST_COUT << "Validating a place in parentheses overlaps like the bare place, in one call and in a borrowed source." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("function f() local b: B = B{ inner = make(), other = make() }; w((b.inner), b.inner); end"), Codes{ EXCLUSIVE }) << "A parenthesized field passed twice to write borrows must raise 3019.";
+
+    EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); wt(p, move (p)); end"), Codes{ EXCLUSIVE }) << "A move of a parenthesized value next to its write borrow must raise 3019.";
+
+    EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); w((p), (p)); end"), Codes{ EXCLUSIVE }) << "One name passed twice in parentheses must raise 3019 once.";
+
+    EXPECT_EQ(MAREA_codesOf("function f(): sinteger32 local p: P = make(); with (p) as view do p.x = 2; end return 1; end"), Codes{ CHANGED }) << "A write of a parenthesized with source must raise 3073.";
+
+    EXPECT_EQ(MAREA_codesOf("function f(): sinteger32 local p: P = make(); with p as view do (p).x = 2; end return 1; end"), Codes{ CHANGED }) << "A write through parentheses must raise 3073.";
+
+    EXPECT_EQ(MAREA_codesOf("function f(): sinteger32 local p: P = make(); with p as view do local o: P = move (p); end return 1; end"), Codes{ CHANGED }) << "A move of the parenthesized source must raise 3073.";
+
+    EXPECT_EQ(MAREA_codesOf("function f(#[semantics = reference_mutable] v: vector<P>): sinteger32 for each item in v do (v).append(make()); end return 1; end"), Codes{ CHANGED }) << "An append through parentheses must raise 3073.";
+}
