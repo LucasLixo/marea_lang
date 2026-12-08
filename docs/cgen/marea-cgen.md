@@ -48,7 +48,7 @@ A function is `R f_name(parameters, marea_rt_trap *marea_trap)`. The caller sets
 |---|---|
 | function `name` | `f_name` |
 | function `name` of a type `Type` | `f_<length of Type>_Type_name`, for example `f_5_Point_sum` |
-| parameter or local `name` | `v_name` |
+| parameter or local `name` | `v_name`; one that hides a visible name is `marea_tN_v_name` |
 | hidden local `$name` of the ir | `h_name` |
 | structure `Name`, enum `Name`, array | `marea_s_Name`, `marea_e_Name`, `marea_a<number>` |
 | field `name` | `f_name` |

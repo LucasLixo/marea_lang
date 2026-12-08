@@ -5,11 +5,21 @@
 
 #include "marea/parse/MAREAAst.h"
 
-#include <string.h>
 
 static MAREA_Boolean MAREA_CALL MAREA_G_IsShiftAssignment(MAREA_TokenKind token)
 {
     return ((token == MAREA_TOKEN_KIND_SHIFT_LEFT_EQUAL) || (token == MAREA_TOKEN_KIND_SHIFT_RIGHT_EQUAL));
+}
+
+// INFO: a name that hides a visible one gets a C name of its own, since the destroys and the elements of a loop are written with the C name of the outer one.
+static const MAREA_Character8 *MAREA_CALL MAREA_G_DeclaredName(MAREA_CgenGenerator *generator, const MAREA_IrNode *node)
+{
+    const MAREA_Character8 *text = MAREA_IrNodeGetText(node);
+    const MAREA_IntegerSize LENGTH = MAREA_IrNodeGetTextLength(node);
+
+    const MAREA_Character8 *name = MAREA_CgenLocalName(generator, text, LENGTH);
+
+    return (MAREA_CgenFindSymbol(generator, text, LENGTH) == MAREA_NULLPTR) ? name : MAREA_CGEN_JOIN(generator, MAREA_CgenTemporaryName(generator), "_", name);
 }
 
 static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteLocal(MAREA_CgenGenerator *generator, const MAREA_IrNode *node)
@@ -36,12 +46,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteLocal(MAREA_CgenGenerator *gener
         return MAREA_CGEN_EXCEPT_SUCCESS;
     }
 
-    const MAREA_Character8 *name = MAREA_CgenLocalName(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node));
-
-    // INFO: the value is computed before the name is declared, so it reads the local that the new one hides.
-    if (strstr(value.text, name) != MAREA_NULLPTR) {
-        MAREA_CgenSnapshot(generator, &value);
-    }
+    const MAREA_Character8 *name = MAREA_G_DeclaredName(generator, node);
 
     MAREA_CGEN_WRITE(generator->buffer, MAREA_CgenTypeName(generator, type), " ", name, " = ", value.text, ";\n(void)", name, ";\n");
 
@@ -500,7 +505,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteForEachBody(MAREA_CgenGenerator 
             return MAREA_CgenGeneratorFail(generator, key, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "The key of an element is an integer.");
         }
 
-        const MAREA_Character8 *name = MAREA_CgenLocalName(generator, MAREA_IrNodeGetText(key), MAREA_IrNodeGetTextLength(key));
+        const MAREA_Character8 *name = MAREA_G_DeclaredName(generator, key);
 
         MAREA_CGEN_WRITE(generator->buffer, MAREA_CgenTypeName(generator, type), " ", name, " = (", MAREA_CgenTypeName(generator, type), ")", index, ";\n(void)", name, ";\n");
         MAREA_CGEN_TRY(MAREA_CgenPushSymbol(generator, MAREA_IrNodeGetText(key), MAREA_IrNodeGetTextLength(key), name, type, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE));
@@ -510,7 +515,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteForEachBody(MAREA_CgenGenerator 
     if (((MAREA_IrNodeGetFlags(node) & (MAREA_Uinteger32)MAREA_AST_FLAG_MUTABLE) != MAREA_UINTEGER_32(0)) || (MAREA_CgenNeedsDrop(generator, ELEMENT) == MAREA_BOOLEAN_TRUE)) {
         MAREA_CGEN_TRY(MAREA_CgenPushSymbol(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node), element, ELEMENT, MAREA_BOOLEAN_FALSE, collection->unaligned));
     } else {
-        const MAREA_Character8 *name = MAREA_CgenLocalName(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node));
+        const MAREA_Character8 *name = MAREA_G_DeclaredName(generator, node);
 
         MAREA_CGEN_WRITE(generator->buffer, MAREA_CgenTypeName(generator, ELEMENT), " ", name, " = ", element, ";\n(void)", name, ";\n");
         MAREA_CGEN_TRY(MAREA_CgenPushSymbol(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node), name, ELEMENT, (MAREA_CgenIsAggregate(generator, ELEMENT) == MAREA_BOOLEAN_FALSE), MAREA_BOOLEAN_FALSE));

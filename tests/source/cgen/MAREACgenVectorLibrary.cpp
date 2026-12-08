@@ -396,3 +396,14 @@ TEST(MAREACgenVectorLibrary, ATrapGivesStorageBackAndRunsNoDestroyOperator)
 
     EXPECT_EQ(RESULT.MAREA_outcome("trapped()").trap, MAREA_TRAP_INDEX_OUT_OF_BOUNDS) << "The trap of the index.";
 }
+
+TEST(MAREACgenVectorLibrary, ALocalThatHidesAnotherKeepsTheStorageOfBoth)
+{
+    GTEST_COUT << "Validating an inner local with the name of an outer one gets a C name of its own, so an early exit destroys each one." << std::endl;
+
+    const MAREA_ParityResult RESULT{ MAREA_run("function number(): uinteger64 " + MAREA_THREE + "if v.size() > 0 then local v: sinteger32 = 1; return 7; end return v.size(); end function vector(): uinteger64 " + MAREA_THREE + "if v.size() > 0 then local v: " + MAREA_V + " = " + MAREA_V + "{ 1 }; return v.size(); end return v.size(); end function walked(): sinteger32 " + MAREA_THREE + "for each value in mutable v do local v: sinteger32 = 5; value = v; end local total: sinteger32 = 0; for each value in v do total += value; end return total; end") };
+
+    ASSERT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
+
+    EXPECT_EQ(MAREA_parityValue(RESULT.MAREA_outcome("walked()")), 15) << "Each element took the value of the inner local.";
+}
