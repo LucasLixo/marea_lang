@@ -73,3 +73,14 @@ TEST(MAREASemaTupleLibrary, TupleLayoutOfAnUndecidedElementIsUndecided)
 
     EXPECT_TRUE(MAREA_layoutOf("marea.tuple.Tuple<sinteger32, boolean>").measured) << "The same shape with measured elements is measured.";
 }
+
+TEST(MAREASemaTupleLibrary, TupleMeetsMovableAsAStructureDoes)
+{
+    GTEST_COUT << "Validating a tuple meets Movable by the same rule as a structure." << std::endl;
+
+    MAREA_SemaFixture fixture(MAREA_containerResolver());
+
+    MAREA_IGNORE(fixture.MAREA_sema(MAREA_PRELUDE + "function take<Item>(a: Item) where Item: Movable end function run(p: Point, t: marea.tuple.Tuple<sinteger32, boolean>) take<Point>(p); take<marea.tuple.Tuple<sinteger32, boolean>>(t); end"));
+
+    EXPECT_EQ(fixture.MAREA_semaCodes(), Codes{}) << "A structure and a tuple are Movable.";
+}

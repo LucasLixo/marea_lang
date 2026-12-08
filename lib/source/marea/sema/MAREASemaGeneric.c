@@ -761,16 +761,8 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsSatisfied(const MAREA_SemaContext *con
     }
 
     if (MAREA_G_TextIs(contractName, CONTRACT_LENGTH, "Movable") == MAREA_BOOLEAN_TRUE) {
-        if (CLASS == MAREA_SEMA_TYPE_CLASS_MOVE_BUILTIN) {
-            return MAREA_BOOLEAN_TRUE;
-        }
-
-        if (CLASS != MAREA_SEMA_TYPE_CLASS_USER) {
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        // INFO: the retired "value" key is gone, so every user type is Movable now that none can claim a copy contract instead.
-        return MAREA_BOOLEAN_TRUE;
+        // INFO: every user type is Movable, because none can claim a copy contract instead, and a tuple follows the rules of a structure.
+        return ((CLASS == MAREA_SEMA_TYPE_CLASS_MOVE_BUILTIN) || (CLASS == MAREA_SEMA_TYPE_CLASS_USER) || (CLASS == MAREA_SEMA_TYPE_CLASS_TUPLE)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
     }
 
     const MAREA_SemaName *entry = MAREA_SemaNameTableFind(context, contractName, CONTRACT_LENGTH);
