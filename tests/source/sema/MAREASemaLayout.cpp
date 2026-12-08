@@ -578,3 +578,41 @@ TEST(MAREASemaLayout, ConvertDiagnosticsStayTheSame)
 
     EXPECT_TRUE(codesOf("namespace main; #[layout = c] structure P a: uinteger8; b: uinteger32; end #[layout = c] structure Q c: uinteger8; d: uinteger32; end function f(p: P) local q: Q = convert<Q>(p); end").empty()) << "Two c structures with the same shape are still compatible.";
 }
+
+TEST(MAREASemaLayout, ConvertDoesNotCompareAGrowableRun)
+{
+    GTEST_COUT << "Validating convert is refused between structures that hold a growable run, as for every inline run." << std::endl;
+
+    MAREA_SemaFixture fixture;
+
+    MAREA_IGNORE(fixture.MAREA_sema("namespace main; require demo.vector; structure P v: demo.vector<sinteger32>; end structure Q v: demo.vector<float64>; end function f(p: P) local q: Q = convert<Q>(p); end"));
+
+    EXPECT_EQ(fixture.MAREA_semaCodes(), std::vector<MAREA_Uinteger32>{ 3011 }) << "The elements of the two runs differ, so the layouts are not the same.";
+}
+
+TEST(MAREASemaLayout, ConvertComparesThePack)
+{
+    GTEST_COUT << "Validating convert is refused when a pack moves a field while the size and the alignment stay equal." << std::endl;
+
+    for (const std::string layout : { "c", "marea" }) {
+        MAREA_SemaFixture fixture;
+
+        MAREA_IGNORE(fixture.MAREA_sema("namespace main; #[layout = " + layout + ", pack = 2] structure P a: uinteger8; b: uinteger32; #[align = 4] c: uinteger8; end #[layout = " + layout + "] structure Q a: uinteger8; b: uinteger32; #[align = 4] c: uinteger8; end function f(p: P) local q: Q = convert<Q>(p); end"));
+
+        EXPECT_EQ(fixture.MAREA_semaCodes(), std::vector<MAREA_Uinteger32>{ 3011 }) << "The second field is at offset 2 in P and at offset 4 in Q: " << layout;
+    }
+}
+
+TEST(MAREASemaLayout, SizeThatDoesNotFitIsUndecided)
+{
+    GTEST_COUT << "Validating a size above the limit is undecided and never wraps to a small number." << std::endl;
+
+    // 2^61 elements of 8 bytes are 2^64 bytes.
+    MAREA_expectUndecided("namespace main; structure S a: demo.array<uinteger64, 2305843009213693952>; end", MAREA_AST_KIND_STRUCTURE_DECLARATION, 0, MAREA_SEMA_MEASURE_REASON_UNRESOLVED, 1);
+
+    // The two counts multiply to 2^64.
+    MAREA_expectUndecided("namespace main; structure S a: demo.array<demo.array<uinteger8, 4294967296>, 4294967296>; end", MAREA_AST_KIND_STRUCTURE_DECLARATION, 0, MAREA_SEMA_MEASURE_REASON_UNRESOLVED, 1);
+
+    // Each field fits and the two together do not.
+    MAREA_expectUndecided("namespace main; structure S a: demo.array<uinteger8, 9223372036854775807>; b: demo.array<uinteger8, 9223372036854775807>; c: uinteger32; end", MAREA_AST_KIND_STRUCTURE_DECLARATION, 0, MAREA_SEMA_MEASURE_REASON_UNRESOLVED, 3);
+}

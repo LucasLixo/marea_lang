@@ -6,44 +6,6 @@
 #include <string.h>
 
 // INFO: the core types the language itself defines. Every other type is a library or a user type.
-static const MAREA_Character8 *const MAREA_G_BuiltinTypes[] = {
-    "boolean",
-    "sinteger8",
-    "sinteger16",
-    "sinteger32",
-    "sinteger64",
-    "uinteger8",
-    "uinteger16",
-    "uinteger32",
-    "uinteger64",
-    "float32",
-    "float64",
-    "character",
-    "string",
-};
-
-static MAREA_Boolean MAREA_CALL MAREA_G_TextEquals(const MAREA_Character8 *left, MAREA_IntegerSize leftLength, const MAREA_Character8 *right)
-{
-    const MAREA_IntegerSize RIGHT_LENGTH = strlen(right);
-
-    if (leftLength != RIGHT_LENGTH) {
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    return (memcmp(left, right, leftLength) == 0) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
-}
-
-static MAREA_Boolean MAREA_CALL MAREA_G_IsBuiltin(const MAREA_Character8 *text, MAREA_IntegerSize length)
-{
-    for (MAREA_IntegerSize index = 0; index < MAREA_ARRAY_SIZE(MAREA_G_BuiltinTypes); ++index) {
-        if (MAREA_G_TextEquals(text, length, MAREA_G_BuiltinTypes[index]) == MAREA_BOOLEAN_TRUE) {
-            return MAREA_BOOLEAN_TRUE;
-        }
-    }
-
-    return MAREA_BOOLEAN_FALSE;
-}
-
 // INFO: the registry entry of a full path: the text before the last dot is the namespace, the rest is the name.
 static const MAREA_TypeDescriptor *MAREA_CALL MAREA_G_DescriptorOfPath(const MAREA_SemaContext *context, const MAREA_Character8 *path, MAREA_IntegerSize length)
 {
@@ -127,8 +89,7 @@ MAREA_Boolean MAREA_CALL MAREA_SemaDescriptorPathOfType(const MAREA_SemaContext 
 
     MAREA_IntegerSize joinedLength = 0;
 
-    // INFO: the join only reads the written segments and allocates from the context's own arena; it never
-    // changes the context's own state, so the cast is safe for a query function that takes it const.
+    // INFO: the join only reads the written segments and allocates from the context's own arena; it never changes the context's own state, so the cast is safe for a query function that takes it const.
     if (MAREA_SemaQualifiedNameJoin((MAREA_SemaContext *)context, qualifiedName, &joined, &joinedLength) != MAREA_SEMA_EXCEPT_SUCCESS) {
         return MAREA_BOOLEAN_FALSE;
     }
@@ -512,12 +473,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_FindTypeArguments(const MAREA_Ast
     return MAREA_NULLPTR;
 }
 
-// INFO: whether sema knows the type has a measured layout at this shallow level: a primitive always
-// does, a user structure or enum always does (its own layout record decides the detail), and a generic
-// parameter is trusted until it is filled with a concrete argument (checked again then, at the call or
-// the instantiation that fills it, not here). A registered type has the shape its descriptor gives (a
-// handle for a task, an owner or a pointer, an inline run for an array), and its own type arguments are
-// checked when its own node is visited. A function type is rejected.
+// INFO: whether sema knows the type has a measured layout at this shallow level: a primitive always does, a user structure or enum always does (its own layout record decides the detail), and a generic parameter is trusted until it is filled with a concrete argument (checked again then, at the call or the instantiation that fills it, not here). A registered type has the shape its descriptor gives (a handle for a task, an owner or a pointer, an inline run for an array), and its own type arguments are checked when its own node is visited. A function type is rejected.
 MAREA_Boolean MAREA_CALL MAREA_SemaHasKnownLayout(const MAREA_SemaContext *context, const MAREA_AstNode *type, MAREA_TypeRole holderRoles)
 {
     const MAREA_AstNode *declaration = MAREA_NULLPTR;
@@ -532,9 +488,7 @@ MAREA_Boolean MAREA_CALL MAREA_SemaHasKnownLayout(const MAREA_SemaContext *conte
         return MAREA_BOOLEAN_TRUE;
     }
 
-    // INFO: a type sema cannot see (an external one, or an unknown name that its own check reports) is not
-    // guessed here; a function type, and an opaque structure in a holder that stores it (not a view, which only
-    // refers to it), are the shapes that are known to have no layout.
+    // INFO: a type sema cannot see (an external one, or an unknown name that its own check reports) is not guessed here; a function type, and an opaque structure in a holder that stores it (not a view, which only refers to it), are the shapes that are known to have no layout.
     const MAREA_SemaTypeClass CLASS = MAREA_SemaClassifyType(context, type, &declaration, &name, &length);
 
     if ((holderRoles == MAREA_TYPE_ROLE_NONE) && (CLASS == MAREA_SEMA_TYPE_CLASS_USER) && (declaration != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(declaration) == MAREA_AST_KIND_OPAQUE_DECLARATION)) {
@@ -544,9 +498,7 @@ MAREA_Boolean MAREA_CALL MAREA_SemaHasKnownLayout(const MAREA_SemaContext *conte
     return (CLASS == MAREA_SEMA_TYPE_CLASS_COPY_BUILTIN) ? MAREA_BOOLEAN_FALSE : MAREA_BOOLEAN_TRUE;
 }
 
-// INFO: an element type with no measured layout cannot be held by value (decision 28 of the
-// 2026-11-24 plan): a registered type whose descriptor holds its first type argument inline
-// (hasIndexProtocol) needs that argument to have a known layout.
+// INFO: an element type with no measured layout cannot be held by value (decision 28 of the 2026-11-24 plan): a registered type whose descriptor holds its first type argument inline (hasIndexProtocol) needs that argument to have a known layout.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckElementLayout(MAREA_SemaContext *context, const MAREA_AstNode *node)
 {
     const MAREA_TypeDescriptor *descriptor = MAREA_NULLPTR;
@@ -568,11 +520,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckElementLayout(MAREA_SemaContext 
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }
 
-// INFO: a raw pointer exists only inside an unsafe block, in every place a type is written (issue
-// #190, decision 30 of the 2026-11-24 plan): a parameter, a result, a field, an alias, and nested
-// inside another written type's own type arguments. MAREA_SemaCheckNamedType runs once for every
-// written NAMED_TYPE, so this one hook covers all of them; a local's own check (MAREASemaRawPointer.c)
-// stays the one place still reporting with the local's own name in the message.
+// INFO: a raw pointer exists only inside an unsafe block, in every place a type is written (issue #190, decision 30 of the 2026-11-24 plan): a parameter, a result, a field, an alias, and nested inside another written type's own type arguments. MAREA_SemaCheckNamedType runs once for every written NAMED_TYPE, so this one hook covers all of them; a local's own check (MAREASemaRawPointer.c) stays the one place still reporting with the local's own name in the message.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckRawPointerPlacement(MAREA_SemaContext *context, const MAREA_AstNode *node)
 {
     if (context->unsafeDepth > 0) {
@@ -619,8 +567,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckNamedType(MAREA_SemaContext *context,
         return RAW_POINTER_RESULT;
     }
 
-    // INFO: a registered type takes no more type arguments than its descriptor declares; a library may also
-    // be written with fewer, so a missing argument is the library's own business.
+    // INFO: a registered type takes no more type arguments than its descriptor declares; a library may also be written with fewer, so a missing argument is the library's own business.
     const MAREA_TypeDescriptor *registered = MAREA_NULLPTR;
 
     const MAREA_AstNode *writtenArguments = MAREA_G_FindTypeArguments(node);
@@ -665,11 +612,11 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckNamedType(MAREA_SemaContext *context,
             return MAREA_SEMA_EXCEPT_SUCCESS;
         }
 
-        if (MAREA_G_IsBuiltin(firstText, FIRST_LENGTH) == MAREA_BOOLEAN_TRUE) {
+        if (MAREA_SemaIsPrimitiveTypeName(firstText, FIRST_LENGTH) == MAREA_BOOLEAN_TRUE) {
             return MAREA_G_CheckArity(context, node, MAREA_NULLPTR, firstText, FIRST_LENGTH);
         }
 
-        if ((context->selfDepth > 0) && (MAREA_G_TextEquals(firstText, FIRST_LENGTH, "Self") == MAREA_BOOLEAN_TRUE)) {
+        if ((context->selfDepth > 0) && (MAREA_SemaTextEquals(firstText, FIRST_LENGTH, "Self", MAREA_INTEGER_SIZE(4)) == MAREA_BOOLEAN_TRUE)) {
             return MAREA_SEMA_EXCEPT_SUCCESS;
         }
 

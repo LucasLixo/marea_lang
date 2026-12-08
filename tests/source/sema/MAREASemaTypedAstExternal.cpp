@@ -403,3 +403,18 @@ TEST(MAREASemaTypedAstExternal, MemberTheHostDoesNotKnowStaysOpaque)
 
     EXPECT_EQ(MAREA_typeOf(call), "<none>") << "A member the signature function does not know must stay untyped, with no diagnostic.";
 }
+
+TEST(MAREASemaTypedAstExternal, ParameterThatHidesAnImportedNameIsCalledByItsOwnType)
+{
+    GTEST_COUT << "Validating a parameter named like an imported host function is not checked or typed with the host signature." << std::endl;
+
+    MAREA_ExternalFixture fixture(MAREA_externalCNamespace(), MAREA_powOnly());
+
+    ASSERT_TRUE(fixture.MAREA_build("namespace main;\nimport c.math.pow as power;\nfunction f(power: function(x: sinteger32): sinteger32): sinteger32 return power(1); end\n")) << "The source must check with zero errors and build: " << ::testing::PrintToString(fixture.MAREA_codes());
+
+    const MAREA_SemaTypedNode *call{ MAREA_nth(fixture, MAREA_AST_KIND_CALL_EXPRESSION, 0) };
+
+    ASSERT_NE(call, nullptr);
+
+    EXPECT_EQ(MAREA_typeOf(call), "sinteger32") << "The result of the parameter, not of the host function.";
+}

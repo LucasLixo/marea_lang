@@ -467,9 +467,10 @@ a user generic takes as many arguments as it has parameters. A number fills a va
 
 **Contracts.** `Copyable` is met by a primitive, an inline run (an index protocol, a copy class, no role) whose element is `Copyable`, any other
 registered type of the copy class, a function type and an enum; the enum case is a documented, intentional exception to "a non-primitive is never a copy contract" (no attribute exempts any
-other user type - the retired `#[value]` key does not exist). A type of the move class is never `Copyable`. `Movable` is met by every type of the move class, a `#[move_only]` type and a plain
-user type. Any other contract is met when the `implementation` blocks of the type hold every contract
-function with the same parameters and result, `Self` replaced by the type. A generic parameter meets a
+other user type - the retired `#[value]` key does not exist). A type of the move class is never `Copyable`. `Movable` is met by every type of the move class, a `#[move_only]` type, a plain
+user type and a tuple. Any other contract is met when the `implementation` blocks of the type hold every contract
+function with the same parameters and result, `Self` replaced by the type (a parameter or a result whose type
+text is 512 bytes or more matches none). A generic parameter meets a
 contract only when its own `where` clause lists it. The check runs at a call of a function of the file,
 with the types written in `f<T>(...)` or taken from the arguments (a name with a declared type, or a
 struct literal). A built-in type is not searched for contract functions.
@@ -995,13 +996,14 @@ way, a structure to a primitive, a primitive to a structure, and a structure to 
 
 Two structures have the same layout when every field has the same primitive type, by exact name, or a structure of
 the same layout (below), at the same place (an alias of a primitive is the primitive, the names of the fields do not
-count), the same field `align`, they have the same alignment and, when both are `#[layout = c]`, the same size.
+count), the same field `align`, they have the same alignment, the same `pack` where a `pack` lowers the alignment
+of a field and, when both are `#[layout = c]`, the same size.
 Sema computes the alignment and the size by the rules of C: each field at the next multiple of its own alignment
 (the size of a primitive, the alignment of a nested structure), `pack = N` caps that alignment, a field
 `align = N` raises the alignment of the field, `align = N` on the structure raises the alignment of the structure,
 and the size is rounded up to the alignment. The layout may come from a file attribute. A structure held by value
 is measured too, up to 8 levels deep, and only inside a `c` structure when it is `c` itself. Two `marea` structures
-(the default layout) with the same fields, `pack` and `align` have the same layout, because the backend gives the
+(the default layout) with the same fields, capping `pack` and `align` have the same layout, because the backend gives the
 same input the same layout. A pair that sema cannot measure is a `TYPE_MISMATCH` (3011): a generic structure, a
 field that is not a fixed-width primitive (a `character` is one byte) or a structure of the file (`string`, `pointer`, `array`, `vector`, an enum, a
 library type), a `pack` or `align` value that is not an integer from 1 to 4294967296, a `marea` structure inside a
@@ -1346,7 +1348,7 @@ that is undecided today without a change of format. The reasons are:
   measure visits more than 1048576 declarations.
 - `UNRESOLVED`: a type that sema cannot trace to a declaration (an alias loop), an enum bound by an import (it belongs
   to another file, whose names and file attributes this run cannot see), and an enum tag that is not an integer
-  primitive, which `INVALID_ENUM_TAG_TYPE` (3031) rejects already.
+  primitive, which `INVALID_ENUM_TAG_TYPE` (3031) rejects already, and a size above 2^62 bytes.
 
 A structure or an enum that holds an undecided type is undecided too, with the reason of that type.
 
