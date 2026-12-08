@@ -121,6 +121,21 @@ MAREA_BEGIN_EXTERN_C
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexTokenListAppend(MAREA_TokenList * list, MAREA_TokenKind kind, const MAREA_Character8 *text, MAREA_Uinteger32 length, MAREA_SourcePosition position);
 
     /**
+     * @brief Reports a diagnostic and appends an MAREA_TOKEN_KIND_ERROR token, both over the span that
+     * starts at startOffset and ends at the cursor.
+     * @param cursor Cursor positioned after the last byte of the span. Must not be null.
+     * @param list List to append the token to. Must not be null.
+     * @param startOffset Byte offset where the span started.
+     * @param startLine Line where the span started.
+     * @param startColumn Column where the span started.
+     * @param code Lexer diagnostic code.
+     * @param message NUL-terminated message of the diagnostic. Must not be null.
+     * @return MAREA_LEX_EXCEPT_SUCCESS, or MAREA_LEX_EXCEPT_ERROR_OUT_OF_MEMORY when appending the token or
+     * storing the diagnostic fails.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexAppendError(MAREA_LexCursor * cursor, MAREA_TokenList * list, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn, MAREA_LexDiagnosticCode code, const MAREA_Character8 *message);
+
+    /**
      * @brief Returns whether byte is an ASCII hexadecimal digit (0-9, a-f or A-F). Shared by the
      * number and string scanners.
      * @param byte Byte value to classify, as returned by MAREA_LexCursorPeek.
@@ -136,6 +151,17 @@ MAREA_BEGIN_EXTERN_C
      * @return MAREA_BOOLEAN_TRUE when byte is a bad literal byte, else MAREA_BOOLEAN_FALSE.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_LexIsBadLiteralByte(MAREA_Sinteger32 byte);
+
+    /**
+     * @brief Consumes one bad byte inside a literal and reports MAREA_LEX_DIAGNOSTIC_CODE_UNKNOWN_BYTE at
+     * it. The literal goes on. Shared by the string and character scanners.
+     * @param cursor Cursor positioned at the bad byte. Must not be null, and must not be at the end of
+     * the source.
+     * @param message NUL-terminated message of the diagnostic. Must not be null.
+     * @return MAREA_LEX_EXCEPT_SUCCESS, or MAREA_LEX_EXCEPT_ERROR_OUT_OF_MEMORY when the sink cannot store
+     * the diagnostic.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexSkipBadLiteralByte(MAREA_LexCursor * cursor, const MAREA_Character8 *message);
 
     /**
      * @brief Reads the escape that follows a backslash the caller already consumed, and reports a bad one.

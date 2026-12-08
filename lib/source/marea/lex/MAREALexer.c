@@ -59,6 +59,19 @@ MAREA_LexExcept MAREA_CALL MAREA_LexCursorReportDiagnostic(const MAREA_LexCursor
     return MAREA_LEX_EXCEPT_SUCCESS;
 }
 
+MAREA_LexExcept MAREA_CALL MAREA_LexAppendError(MAREA_LexCursor *cursor, MAREA_TokenList *list, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn, MAREA_LexDiagnosticCode code, const MAREA_Character8 *message)
+{
+    const MAREA_SourcePosition POSITION = MAREA_LexCursorMakePosition(cursor, startOffset, startLine, startColumn);
+
+    const MAREA_LexExcept reportResult = MAREA_LexCursorReportDiagnostic(cursor, code, POSITION, message);
+
+    if (reportResult != MAREA_LEX_EXCEPT_SUCCESS) {
+        return reportResult;
+    }
+
+    return MAREA_LexTokenListAppend(list, MAREA_TOKEN_KIND_ERROR, &cursor->source[startOffset], POSITION.length, POSITION);
+}
+
 static MAREA_LexExcept MAREA_CALL MAREA_G_LexTokenListGrow(MAREA_TokenList *list)
 {
     if (list->capacity > (MAREA_INTEGER_SIZE_MAXIMUM / (MAREA_INTEGER_SIZE(2) * sizeof(MAREA_Token)))) {
@@ -137,15 +150,7 @@ MAREA_Uinteger32 MAREA_CALL MAREA_TokenGetLength(const MAREA_Token *token)
 MAREA_SourcePosition MAREA_CALL MAREA_TokenGetPosition(const MAREA_Token *token)
 {
     if (token == MAREA_NULLPTR) {
-        MAREA_SourcePosition zeroed = {
-            .file = MAREA_NULLPTR,
-            .offset = MAREA_UINTEGER_32(0),
-            .line = MAREA_UINTEGER_32(0),
-            .column = MAREA_UINTEGER_32(0),
-            .length = MAREA_UINTEGER_32(0),
-        };
-
-        return zeroed;
+        return (MAREA_SourcePosition){ 0 };
     }
 
     return token->position;
@@ -466,18 +471,10 @@ MAREA_LexExcept MAREA_CALL MAREA_LexTokenize(MAREA_LexContext *context, const MA
 
         MAREA_LexCursorAdvance(&cursor);
 
-        const MAREA_SourcePosition BAD_BYTE_POSITION = MAREA_LexCursorMakePosition(&cursor, START_OFFSET, START_LINE, START_COLUMN);
+        const MAREA_LexExcept errorResult = MAREA_LexAppendError(&cursor, list, START_OFFSET, START_LINE, START_COLUMN, MAREA_LEX_DIAGNOSTIC_CODE_UNKNOWN_BYTE, "unexpected byte in source");
 
-        const MAREA_LexExcept reportResult = MAREA_LexCursorReportDiagnostic(&cursor, MAREA_LEX_DIAGNOSTIC_CODE_UNKNOWN_BYTE, BAD_BYTE_POSITION, "unexpected byte in source");
-
-        if (reportResult != MAREA_LEX_EXCEPT_SUCCESS) {
-            return reportResult;
-        }
-
-        const MAREA_LexExcept appendResult = MAREA_LexTokenListAppend(list, MAREA_TOKEN_KIND_ERROR, &source[START_OFFSET], MAREA_UINTEGER_32(1), BAD_BYTE_POSITION);
-
-        if (appendResult != MAREA_LEX_EXCEPT_SUCCESS) {
-            return appendResult;
+        if (errorResult != MAREA_LEX_EXCEPT_SUCCESS) {
+            return errorResult;
         }
     }
 
