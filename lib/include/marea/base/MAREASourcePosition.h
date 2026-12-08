@@ -10,8 +10,8 @@
 MAREA_BEGIN_EXTERN_C
 
     /**
-     * @brief Position of a span of source text, passed by value. The only public struct of base and
-     * lex: later stages pass it into a diagnostic sink and read it back by value.
+     * @brief Position of a span of source text, passed by value. The struct is open because later
+     * stages pass it into a diagnostic sink and read it back by value.
      */
     typedef struct MAREA_ALIGNED(8) MAREA_SourcePosition
     {
