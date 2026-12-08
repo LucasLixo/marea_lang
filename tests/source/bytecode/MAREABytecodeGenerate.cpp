@@ -680,3 +680,20 @@ TEST(MAREABytecodeGenerate, AFloatLiteralDoesNotDependOnTheLocaleOfTheHost)
 
     EXPECT_TRUE(GENERATED) << "The literal must parse.";
 }
+
+TEST(MAREABytecodeGenerate, ALocalDoesNotHideTheConstantThatAConstantArrayReads)
+{
+    GTEST_COUT << "Validating the value of a constant array is built with no local of the function in sight." << std::endl;
+
+    MAREA_GenerateFixture fixture([](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; });
+
+    ASSERT_EQ(MAREA_BytecodeContextSetTypeRegistry(fixture.context, MAREA_buildLibraryRegistry(fixture.ir.sema.parser.lexer.arena)), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The registry must be set.";
+
+    ASSERT_TRUE(fixture.MAREA_generate("namespace main; require marea.array; constant BASE: sinteger32 = 4; constant ALL: marea.array.Array<sinteger32, 1> = marea.array.Array<sinteger32, 1>{ BASE }; function f(): sinteger32 local BASE: sinteger32 = 10; return ALL[0]; end")) << "The unit must generate.";
+
+    const std::vector<std::string> LINES{ fixture.MAREA_instructions(0) };
+
+    ASSERT_GT(LINES.size(), 5U) << "The array is built.";
+
+    EXPECT_EQ(LINES[4], "load_imm 5 4 0") << "The element reads the constant BASE, not the local.";
+}
