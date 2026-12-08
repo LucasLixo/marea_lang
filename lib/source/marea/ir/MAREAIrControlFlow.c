@@ -1482,14 +1482,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_WrapWithDestroys(MAREA_IrContext *conte
     return MAREA_IR_EXCEPT_SUCCESS;
 }
 
-// INFO: recurses through the whole subtree of slot, wrapping every matched exit with a fresh copy of plan's destroys.
-// INFO: matchReturn finds RETURN_STATEMENT and descends into a nested loop too (a return unwinds the whole
-// INFO: function); matchReturn false finds BREAK_STATEMENT and CONTINUE_STATEMENT but stops at a nested
-// INFO: WHILE_STATEMENT or FOR_EACH_STATEMENT, whose own break or continue targets that loop instead (the same
-// INFO: stopping rule MAREA_G_PrefixContinues already uses for the for-range step). Recursing generically into
-// INFO: every child, rather than matching a bare kind only at the top, is what makes repeated calls at nested
-// INFO: block levels compose correctly: an inner block's own wrap becomes this pass's new subtree to walk, so
-// INFO: an outer block's destroys end up nested inside it, and so run after the inner ones, innermost first.
+// INFO: a return leaves every enclosing block, but a break or continue stops at a nested loop, which it targets; every child is walked, so the destroys of an outer block stand inside the inner wraps and run after them.
 static MAREA_IrExcept MAREA_CALL MAREA_G_PrefixExits(MAREA_IrContext *context, const MAREA_AstNode *positionAst, MAREA_IrNode **slot, const MAREA_G_DestroyPlanEntry *plan, MAREA_IntegerSize planCount, MAREA_Boolean matchReturn)
 {
     MAREA_IrNode *node = *slot;
@@ -1594,11 +1587,7 @@ static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindDestroyOperator(MAREA_I
     return MAREA_IrFindLifecycleFunction(context, outEntry->typeName, outEntry->typeNameLength, MAREA_BOOLEAN_FALSE);
 }
 
-// INFO: inserts the destroy calls for every destructible local block declares directly, at every exit after it:
-// INFO: a RETURN, BREAK or CONTINUE reachable in a later statement, and the fallthrough end when block does not
-// INFO: already end in a jump. Reverse declaration order; a local moved anywhere in block is skipped everywhere
-// INFO: (see MAREA_G_ContainsMoveOf). A block with no destructible local, by far the common case, costs one
-// INFO: pass over its own direct children and nothing else.
+// INFO: an exit destroys only the destructible locals that the block declared before it, in reverse order, and a local that is moved anywhere in the block is destroyed at no exit.
 static MAREA_IrExcept MAREA_CALL MAREA_G_InsertDestroys(MAREA_IrContext *context, const MAREA_SemaTypedNode *typed, MAREA_IrNode *block)
 {
     if (block->childCount == MAREA_INTEGER_SIZE(0)) {
