@@ -602,3 +602,14 @@ TEST(MAREASemaTypedAstExpressions, BuildingTheTypedTreeAddsNoDiagnostic)
 
     EXPECT_EQ(MAREA_DiagnosticSinkGetCount(fixture.parser.lexer.sink), BEFORE) << "Building the typed tree must add no diagnostic.";
 }
+
+TEST(MAREASemaTypedAstExpressions, IdentifierInADoWhileConditionOrADefaultValueHasItsType)
+{
+    GTEST_COUT << "Validating a name read as the condition of a do while, or as a default value, is typed as a value." << std::endl;
+
+    MAREA_expectIdentifierType("namespace main; function f(go: boolean) do while go end end", "go", 1, "boolean");
+
+    MAREA_expectIdentifierType("namespace main; constant LIMIT: sinteger32 = 4; function f(a: sinteger32 = LIMIT) end", "LIMIT", 1, "sinteger32");
+
+    MAREA_expectIdentifierType("namespace main; constant LIMIT: sinteger32 = 4; enum E A(v: sinteger32 = LIMIT); end", "LIMIT", 1, "sinteger32");
+}
