@@ -133,6 +133,8 @@ static MAREA_BytecodeExcept MAREA_CALL MAREA_G_LowerIdentifier(MAREA_BytecodeGen
     const MAREA_IrNode *value = MAREA_BytecodeGeneratorChildAt(constant, MAREA_INTEGER_SIZE(0));
     const MAREA_Uinteger8 KIND = MAREA_BytecodeGeneratorKindOfNode(constant);
 
+    const MAREA_IntegerSize SYMBOLS = generator->symbolCount;
+
     MAREA_Uinteger32 run = MAREA_BYTECODE_NONE;
 
     MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorRunKind(generator, constant, MAREA_IrNodeGetResolvedType(constant), MAREA_IrNodeGetResolvedTypeLength(constant), &run));
@@ -143,7 +145,12 @@ static MAREA_BytecodeExcept MAREA_CALL MAREA_G_LowerIdentifier(MAREA_BytecodeGen
 
         *outKind = MAREA_BYTECODE_GENERATOR_KIND_AGGREGATE;
 
+        // INFO: the value of a constant sees no local, so a local cannot hide a constant that it reads.
+        generator->symbolCount = MAREA_INTEGER_SIZE(0);
+
         MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorMaterialize(generator, value, run, &address));
+
+        generator->symbolCount = SYMBOLS;
 
         return MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_MOVE, destination, address, MAREA_UINTEGER_32(0), MAREA_NULLPTR);
     }
@@ -157,9 +164,11 @@ static MAREA_BytecodeExcept MAREA_CALL MAREA_G_LowerIdentifier(MAREA_BytecodeGen
     }
 
     generator->constantDepth += MAREA_UINTEGER_32(1);
+    generator->symbolCount = MAREA_INTEGER_SIZE(0);
 
     const MAREA_BytecodeExcept EXCEPT = MAREA_BytecodeGeneratorLowerInto(generator, value, destination, KIND, outKind);
 
+    generator->symbolCount = SYMBOLS;
     generator->constantDepth -= MAREA_UINTEGER_32(1);
 
     return EXCEPT;

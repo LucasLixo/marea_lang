@@ -630,3 +630,12 @@ TEST(MAREABytecodeGenerate, JumpOverTheLimitOfSixteenBitsIsADiagnostic)
 
     EXPECT_EQ(fixture.MAREA_codes()[0], MAREA_BYTECODE_DIAGNOSTIC_CODE_OPERAND_OVERFLOW) << "The code must be 5032.";
 }
+
+TEST(MAREABytecodeGenerate, ALocalDoesNotHideTheConstantThatAConstantReads)
+{
+    GTEST_COUT << "Validating the value of a constant is lowered with no local of the function in sight." << std::endl;
+
+    const std::string CONSTANTS{ "constant BASE: sinteger32 = 4; constant LIMIT: sinteger32 = BASE * 2;" };
+
+    EXPECT_EQ(MAREA_join(MAREA_lowerFunction("(): sinteger32", "local BASE: sinteger32 = 10; return LIMIT;", nullptr, CONSTANTS)), "load_imm 0 10 0; load_imm 1 4 0; load_imm 2 2 0; mul 1 2 2; return 1 0 0; trap 6 0 0; ") << "LIMIT reads the constant BASE, not the local.";
+}
