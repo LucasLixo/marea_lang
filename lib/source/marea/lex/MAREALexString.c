@@ -5,7 +5,7 @@
 
 MAREA_Boolean MAREA_CALL MAREA_LexIsBadLiteralByte(MAREA_Sinteger32 byte)
 {
-    return ((byte >= 0x80) || ((byte < 0x20) && (byte != '\t')) || (byte == 0x7F)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return ((byte >= MAREA_HEXADECIMAL(80)) || ((byte < MAREA_HEXADECIMAL(20)) && (byte != '\t')) || (byte == MAREA_HEXADECIMAL(7F))) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
 MAREA_LexExcept MAREA_CALL MAREA_LexScanEscape(MAREA_LexCursor *cursor, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn, MAREA_Boolean allowSingleQuote)
@@ -45,17 +45,20 @@ MAREA_LexExcept MAREA_CALL MAREA_LexScanEscape(MAREA_LexCursor *cursor, MAREA_In
     return MAREA_LEX_EXCEPT_SUCCESS;
 }
 
-static MAREA_LexExcept MAREA_CALL MAREA_G_LexStringUnterminated(MAREA_LexCursor *cursor, MAREA_TokenList *list, const MAREA_Character8 *text, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn)
+MAREA_LexExcept MAREA_CALL MAREA_LexSkipBadLiteralByte(MAREA_LexCursor *cursor, const MAREA_Character8 *message)
 {
-    const MAREA_SourcePosition POSITION = MAREA_LexCursorMakePosition(cursor, startOffset, startLine, startColumn);
+    const MAREA_IntegerSize START_OFFSET = cursor->offset;
+    const MAREA_Uinteger32 START_LINE = cursor->line;
+    const MAREA_Uinteger32 START_COLUMN = cursor->column;
 
-    const MAREA_LexExcept reportResult = MAREA_LexCursorReportDiagnostic(cursor, MAREA_LEX_DIAGNOSTIC_CODE_UNTERMINATED_STRING, POSITION, "unterminated string literal");
+    MAREA_LexCursorAdvance(cursor);
 
-    if (reportResult != MAREA_LEX_EXCEPT_SUCCESS) {
-        return reportResult;
-    }
+    return MAREA_LexCursorReportDiagnostic(cursor, MAREA_LEX_DIAGNOSTIC_CODE_UNKNOWN_BYTE, MAREA_LexCursorMakePosition(cursor, START_OFFSET, START_LINE, START_COLUMN), message);
+}
 
-    return MAREA_LexTokenListAppend(list, MAREA_TOKEN_KIND_ERROR, text, POSITION.length, POSITION);
+static MAREA_LexExcept MAREA_CALL MAREA_G_LexStringUnterminated(MAREA_LexCursor *cursor, MAREA_TokenList *list, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn)
+{
+    return MAREA_LexAppendError(cursor, list, startOffset, startLine, startColumn, MAREA_LEX_DIAGNOSTIC_CODE_UNTERMINATED_STRING, "unterminated string literal");
 }
 
 MAREA_LexExcept MAREA_CALL MAREA_LexScanString(MAREA_LexCursor *cursor, MAREA_TokenList *list)
@@ -69,13 +72,13 @@ MAREA_LexExcept MAREA_CALL MAREA_LexScanString(MAREA_LexCursor *cursor, MAREA_To
 
     for (;;) {
         if (MAREA_LexCursorIsAtEnd(cursor)) {
-            return MAREA_G_LexStringUnterminated(cursor, list, text, START_OFFSET, START_LINE, START_COLUMN);
+            return MAREA_G_LexStringUnterminated(cursor, list, START_OFFSET, START_LINE, START_COLUMN);
         }
 
         const MAREA_Sinteger32 CURRENT = MAREA_LexCursorPeek(cursor, MAREA_INTEGER_SIZE(0));
 
         if ((CURRENT == '\n') || (CURRENT == '\r')) {
-            return MAREA_G_LexStringUnterminated(cursor, list, text, START_OFFSET, START_LINE, START_COLUMN);
+            return MAREA_G_LexStringUnterminated(cursor, list, START_OFFSET, START_LINE, START_COLUMN);
         }
 
         if (CURRENT == '"') {
@@ -90,7 +93,7 @@ MAREA_LexExcept MAREA_CALL MAREA_LexScanString(MAREA_LexCursor *cursor, MAREA_To
             MAREA_LexCursorAdvance(cursor);
 
             if (MAREA_LexCursorIsAtEnd(cursor)) {
-                return MAREA_G_LexStringUnterminated(cursor, list, text, START_OFFSET, START_LINE, START_COLUMN);
+                return MAREA_G_LexStringUnterminated(cursor, list, START_OFFSET, START_LINE, START_COLUMN);
             }
 
             const MAREA_LexExcept escapeResult = MAREA_LexScanEscape(cursor, START_OFFSET, START_LINE, START_COLUMN, MAREA_BOOLEAN_FALSE);
@@ -103,15 +106,7 @@ MAREA_LexExcept MAREA_CALL MAREA_LexScanString(MAREA_LexCursor *cursor, MAREA_To
         }
 
         if (MAREA_LexIsBadLiteralByte(CURRENT)) {
-            const MAREA_IntegerSize BAD_START_OFFSET = cursor->offset;
-            const MAREA_Uinteger32 BAD_START_LINE = cursor->line;
-            const MAREA_Uinteger32 BAD_START_COLUMN = cursor->column;
-
-            MAREA_LexCursorAdvance(cursor);
-
-            const MAREA_SourcePosition BAD_POSITION = MAREA_LexCursorMakePosition(cursor, BAD_START_OFFSET, BAD_START_LINE, BAD_START_COLUMN);
-
-            const MAREA_LexExcept reportResult = MAREA_LexCursorReportDiagnostic(cursor, MAREA_LEX_DIAGNOSTIC_CODE_UNKNOWN_BYTE, BAD_POSITION, "unexpected byte in string literal");
+            const MAREA_LexExcept reportResult = MAREA_LexSkipBadLiteralByte(cursor, "unexpected byte in string literal");
 
             if (reportResult != MAREA_LEX_EXCEPT_SUCCESS) {
                 return reportResult;

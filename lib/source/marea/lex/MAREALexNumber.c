@@ -26,7 +26,7 @@ static void MAREA_CALL MAREA_G_LexSkipDigitsAndUnderscores(MAREA_LexCursor *curs
         const MAREA_Sinteger32 BYTE = MAREA_LexCursorPeek(cursor, MAREA_INTEGER_SIZE(0));
 
         if (isDigit(BYTE)) {
-            digitCount = digitCount + MAREA_INTEGER_SIZE(1);
+            digitCount = (digitCount + MAREA_INTEGER_SIZE(1));
 
             MAREA_LexCursorAdvance(cursor);
         } else if (BYTE == '_') {
@@ -57,17 +57,11 @@ static MAREA_LexExcept MAREA_CALL MAREA_G_LexScanPrefixedInteger(MAREA_LexCursor
         MAREA_G_LexSkipDigitsAndUnderscores(cursor, isDigit, &digitCount);
     }
 
-    const MAREA_SourcePosition POSITION = MAREA_LexCursorMakePosition(cursor, startOffset, startLine, startColumn);
-
     if (digitCount == MAREA_INTEGER_SIZE(0)) {
-        const MAREA_LexExcept reportResult = MAREA_LexCursorReportDiagnostic(cursor, MAREA_LEX_DIAGNOSTIC_CODE_MALFORMED_NUMBER, POSITION, isHex ? "malformed hexadecimal integer literal prefix" : "malformed binary integer literal prefix");
-
-        if (reportResult != MAREA_LEX_EXCEPT_SUCCESS) {
-            return reportResult;
-        }
-
-        return MAREA_LexTokenListAppend(list, MAREA_TOKEN_KIND_ERROR, text, POSITION.length, POSITION);
+        return MAREA_LexAppendError(cursor, list, startOffset, startLine, startColumn, MAREA_LEX_DIAGNOSTIC_CODE_MALFORMED_NUMBER, isHex ? "malformed hexadecimal integer literal prefix" : "malformed binary integer literal prefix");
     }
+
+    const MAREA_SourcePosition POSITION = MAREA_LexCursorMakePosition(cursor, startOffset, startLine, startColumn);
 
     return MAREA_LexTokenListAppend(list, MAREA_TOKEN_KIND_INTEGER_LITERAL, text, POSITION.length, POSITION);
 }
@@ -89,7 +83,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_LexTryScanExponent(MAREA_LexCursor *curs
     if ((afterMarker == '+') || (afterMarker == '-')) {
         hasSign = MAREA_BOOLEAN_TRUE;
 
-        lookahead = lookahead + MAREA_INTEGER_SIZE(1);
+        lookahead = (lookahead + MAREA_INTEGER_SIZE(1));
 
         afterMarker = MAREA_LexCursorPeek(cursor, lookahead);
     }
