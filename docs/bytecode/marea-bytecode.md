@@ -384,4 +384,6 @@ The range 5000 to 5999 is reserved for this stage. The messages are fixed texts 
 - A module is limited by the format to 2^32 - 1 strings, types, functions, blobs and instructions, and the writer
   returns `MAREA_BYTECODE_EXCEPT_ERROR_OUT_OF_MEMORY` above that. This limit is not tested, because no test can build a
   module that large.
+- `MAREA_BytecodeDisassemble` does not validate: a module that a caller builds with an unknown opcode or type kind is
+  written as `nop` or `primitive`, and no error is given. Both binary and text readers refuse such input.
 - The string pool lookup in `AddString` is linear, so building a pool of n strings costs n squared comparisons.
