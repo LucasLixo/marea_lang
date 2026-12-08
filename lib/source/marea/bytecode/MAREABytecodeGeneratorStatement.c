@@ -432,56 +432,52 @@ static MAREA_BytecodeExcept MAREA_CALL MAREA_G_LowerArmTest(MAREA_BytecodeGenera
 static MAREA_BytecodeExcept MAREA_CALL MAREA_G_LowerIf(MAREA_BytecodeGenerator *generator, const MAREA_IrNode *node)
 {
     const MAREA_IntegerSize COUNT = MAREA_IrNodeGetChildCount(node);
-    const MAREA_IntegerSize
-END_MARK
-= generator->endPatchCount;
+    const MAREA_IntegerSize IF_MARK = generator->endPatchCount;
 
-const MAREA_IrNode *arm = node;
-MAREA_IntegerSize position = MAREA_INTEGER_SIZE(2);
+    const MAREA_IrNode *arm = node;
+    MAREA_IntegerSize position = MAREA_INTEGER_SIZE(2);
 
-for (;;) {
-    MAREA_Uinteger32 testJump = MAREA_UINTEGER_32(0);
+    for (;;) {
+        MAREA_Uinteger32 testJump = MAREA_UINTEGER_32(0);
 
-    MAREA_BYTECODE_TRY(MAREA_G_LowerArmTest(generator, MAREA_BytecodeGeneratorChildAt(arm, MAREA_INTEGER_SIZE(0)), &testJump));
+        MAREA_BYTECODE_TRY(MAREA_G_LowerArmTest(generator, MAREA_BytecodeGeneratorChildAt(arm, MAREA_INTEGER_SIZE(0)), &testJump));
 
-    MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorLowerBlock(generator, MAREA_BytecodeGeneratorChildAt(arm, MAREA_INTEGER_SIZE(1))));
+        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorLowerBlock(generator, MAREA_BytecodeGeneratorChildAt(arm, MAREA_INTEGER_SIZE(1))));
 
-    if (position < COUNT) {
-        MAREA_Uinteger32 endJump = MAREA_UINTEGER_32(0);
+        if (position < COUNT) {
+            MAREA_Uinteger32 endJump = MAREA_UINTEGER_32(0);
 
-        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_JUMP, MAREA_UINTEGER_32(0), MAREA_UINTEGER_32(0), MAREA_UINTEGER_32(0), &endJump));
+            MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_JUMP, MAREA_UINTEGER_32(0), MAREA_UINTEGER_32(0), MAREA_UINTEGER_32(0), &endJump));
 
-        MAREA_BYTECODE_TRY(MAREA_G_PushPatch(generator, MAREA_BOOLEAN_FALSE, endJump));
+            MAREA_BYTECODE_TRY(MAREA_G_PushPatch(generator, MAREA_BOOLEAN_FALSE, endJump));
+        }
+
+        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorPatchJump(generator, node, testJump, (MAREA_Uinteger32)generator->codeCount));
+
+        if (position >= COUNT) {
+            break;
+        }
+
+        const MAREA_IrNode *clause = MAREA_BytecodeGeneratorChildAt(node, position);
+
+        position += MAREA_INTEGER_SIZE(1);
+
+        if (MAREA_IrNodeGetKind(clause) == MAREA_IR_KIND_ELSE_CLAUSE) {
+            MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorLowerBlock(generator, MAREA_BytecodeGeneratorChildAt(clause, MAREA_INTEGER_SIZE(0))));
+
+            break;
+        }
+
+        arm = clause;
     }
 
-    MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorPatchJump(generator, node, testJump, (MAREA_Uinteger32)generator->codeCount));
-
-    if (position >= COUNT) {
-        break;
+    for (MAREA_IntegerSize index = IF_MARK; index < generator->endPatchCount; index += MAREA_INTEGER_SIZE(1)) {
+        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorPatchJump(generator, node, generator->endPatches[index], (MAREA_Uinteger32)generator->codeCount));
     }
 
-    const MAREA_IrNode *clause = MAREA_BytecodeGeneratorChildAt(node, position);
+    generator->endPatchCount = IF_MARK;
 
-    position += MAREA_INTEGER_SIZE(1);
-
-    if (MAREA_IrNodeGetKind(clause) == MAREA_IR_KIND_ELSE_CLAUSE) {
-        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorLowerBlock(generator, MAREA_BytecodeGeneratorChildAt(clause, MAREA_INTEGER_SIZE(0))));
-
-        break;
-    }
-
-    arm = clause;
-}
-
-for (MAREA_IntegerSize index = END_MARK; index < generator->endPatchCount; index += MAREA_INTEGER_SIZE(1)) {
-    MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorPatchJump(generator, node, generator->endPatches[index], (MAREA_Uinteger32)generator->codeCount));
-}
-
-generator->endPatchCount =
-END_MARK
-;
-
-return MAREA_BYTECODE_EXCEPT_SUCCESS;
+    return MAREA_BYTECODE_EXCEPT_SUCCESS;
 }
 
 static MAREA_BytecodeExcept MAREA_CALL MAREA_G_LowerWhile(MAREA_BytecodeGenerator *generator, const MAREA_IrNode *node)
@@ -490,17 +486,15 @@ static MAREA_BytecodeExcept MAREA_CALL MAREA_G_LowerWhile(MAREA_BytecodeGenerato
     const MAREA_Uinteger32 START = (MAREA_Uinteger32)generator->codeCount;
 
     // INFO: the do while of the IR is a while true, so a loop with a true test needs no test at all.
-    const MAREA_Boolean
-ENDLESS
-= ((MAREA_IrNodeGetKind(condition) == MAREA_IR_KIND_BOOLEAN_LITERAL) && (MAREA_IrNodeGetTextLength(condition) == MAREA_INTEGER_SIZE(4)));
+    const MAREA_Boolean ALWAYS_TRUE = ((MAREA_IrNodeGetKind(condition) == MAREA_IR_KIND_BOOLEAN_LITERAL) && (MAREA_IrNodeGetTextLength(condition) == MAREA_INTEGER_SIZE(4)));
 
-MAREA_Uinteger32 exitJump = MAREA_UINTEGER_32(0);
+    MAREA_Uinteger32 exitJump = MAREA_UINTEGER_32(0);
 
-if (!ENDLESS) {
-    MAREA_BYTECODE_TRY(MAREA_G_LowerArmTest(generator, condition, &exitJump));
-}
+    if (!ALWAYS_TRUE) {
+        MAREA_BYTECODE_TRY(MAREA_G_LowerArmTest(generator, condition, &exitJump));
+    }
 
-return MAREA_BytecodeGeneratorLowerLoopBody(generator, node, MAREA_BytecodeGeneratorChildAt(node, MAREA_INTEGER_SIZE(1)), START, (ENDLESS ? MAREA_BYTECODE_NONE : exitJump), generator->symbolCount, generator->nextRegister);
+    return MAREA_BytecodeGeneratorLowerLoopBody(generator, node, MAREA_BytecodeGeneratorChildAt(node, MAREA_INTEGER_SIZE(1)), START, (ALWAYS_TRUE ? MAREA_BYTECODE_NONE : exitJump), generator->symbolCount, generator->nextRegister);
 }
 
 MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorLowerLoopBody(MAREA_BytecodeGenerator *generator, const MAREA_IrNode *node, const MAREA_IrNode *body, MAREA_Uinteger32 start, MAREA_Uinteger32 exitJump, MAREA_IntegerSize symbolMark, MAREA_Uinteger32 registerMark)

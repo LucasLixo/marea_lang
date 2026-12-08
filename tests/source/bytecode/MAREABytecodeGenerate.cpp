@@ -5,6 +5,8 @@
 
 #include "tests/MAREABytecodeGenerateHelpers.hpp"
 
+#include <clocale>
+
 namespace
 {
     using Lines = std::vector<std::string>;
@@ -629,4 +631,69 @@ TEST(MAREABytecodeGenerate, JumpOverTheLimitOfSixteenBitsIsADiagnostic)
     ASSERT_EQ(fixture.MAREA_codes().size(), 1U) << "One diagnostic.";
 
     EXPECT_EQ(fixture.MAREA_codes()[0], MAREA_BYTECODE_DIAGNOSTIC_CODE_OPERAND_OVERFLOW) << "The code must be 5032.";
+}
+
+TEST(MAREABytecodeGenerate, ALocalDoesNotHideTheConstantThatAConstantReads)
+{
+    GTEST_COUT << "Validating the value of a constant is lowered with no local of the function in sight." << std::endl;
+
+    const std::string CONSTANTS{ "constant BASE: sinteger32 = 4; constant LIMIT: sinteger32 = BASE * 2;" };
+
+    EXPECT_EQ(MAREA_join(MAREA_lowerFunction("(): sinteger32", "local BASE: sinteger32 = 10; return LIMIT;", nullptr, CONSTANTS)), "load_imm 0 10 0; load_imm 1 4 0; load_imm 2 2 0; mul 1 2 2; return 1 0 0; trap 6 0 0; ") << "LIMIT reads the constant BASE, not the local.";
+}
+
+TEST(MAREABytecodeGenerate, AnOperandThatDoesNotFit16BitsIsADiagnostic)
+{
+    GTEST_COUT << "Validating an offset or a size past 65535 is refused, never cut to 16 bits." << std::endl;
+
+    const std::vector<std::string> SOURCES{
+        "function f(a: marea.array.Array<sinteger32, 20000>): sinteger32 return a.back(); end",
+        "function f(a: marea.array.Array<uinteger8, 70000>): marea.array.Array<uinteger8, 70000> return copy a; end",
+    };
+
+    for (const std::string &source : SOURCES) {
+        MAREA_GenerateFixture fixture([](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; });
+
+        ASSERT_EQ(MAREA_BytecodeContextSetTypeRegistry(fixture.context, MAREA_buildLibraryRegistry(fixture.ir.sema.parser.lexer.arena)), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The registry must be set.";
+
+        EXPECT_FALSE(fixture.MAREA_generate("namespace main; require marea.array; " + source)) << source;
+
+        EXPECT_EQ(fixture.MAREA_codes(), (std::vector<MAREA_Uinteger32>{ MAREA_BYTECODE_DIAGNOSTIC_CODE_OPERAND_OVERFLOW })) << source;
+    }
+}
+
+TEST(MAREABytecodeGenerate, AFloatLiteralDoesNotDependOnTheLocaleOfTheHost)
+{
+    GTEST_COUT << "Validating a float literal lowers the same when the host uses a comma as the decimal point." << std::endl;
+
+    const std::string BEFORE{ std::setlocale(LC_NUMERIC, nullptr) };
+
+    if (std::setlocale(LC_NUMERIC, "pt_BR.UTF-8") == nullptr) {
+        GTEST_SKIP() << "This host has no pt_BR.UTF-8 locale.";
+    }
+
+    MAREA_GenerateFixture fixture;
+
+    const bool GENERATED{ fixture.MAREA_generate("namespace main; function f(): float64 return 1.5; end") };
+
+    MAREA_IGNORE(std::setlocale(LC_NUMERIC, BEFORE.c_str()));
+
+    EXPECT_TRUE(GENERATED) << "The literal must parse.";
+}
+
+TEST(MAREABytecodeGenerate, ALocalDoesNotHideTheConstantThatAConstantArrayReads)
+{
+    GTEST_COUT << "Validating the value of a constant array is built with no local of the function in sight." << std::endl;
+
+    MAREA_GenerateFixture fixture([](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; });
+
+    ASSERT_EQ(MAREA_BytecodeContextSetTypeRegistry(fixture.context, MAREA_buildLibraryRegistry(fixture.ir.sema.parser.lexer.arena)), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The registry must be set.";
+
+    ASSERT_TRUE(fixture.MAREA_generate("namespace main; require marea.array; constant BASE: sinteger32 = 4; constant ALL: marea.array.Array<sinteger32, 1> = marea.array.Array<sinteger32, 1>{ BASE }; function f(): sinteger32 local BASE: sinteger32 = 10; return ALL[0]; end")) << "The unit must generate.";
+
+    const std::vector<std::string> LINES{ fixture.MAREA_instructions(0) };
+
+    ASSERT_GT(LINES.size(), 5U) << "The array is built.";
+
+    EXPECT_EQ(LINES[4], "load_imm 5 4 0") << "The element reads the constant BASE, not the local.";
 }

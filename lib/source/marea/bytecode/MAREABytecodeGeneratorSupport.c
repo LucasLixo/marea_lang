@@ -4,6 +4,7 @@
 #include "marea/internal/bytecode/MAREABytecodeGeneratorInternal.h"
 #include "marea/internal/bytecode/MAREABytecodeInternal.h"
 
+#include <locale.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -70,6 +71,11 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorEmit(MAREA_BytecodeGenera
 
     if (generator->functionFailed) {
         return MAREA_BYTECODE_EXCEPT_SUCCESS;
+    }
+
+    // INFO: an operand is 16 bits, so a larger offset, size or index is refused here and is never cut.
+    if ((a > MAREA_UINTEGER_32(65535)) || (b > MAREA_UINTEGER_32(65535)) || (c > MAREA_UINTEGER_32(65535))) {
+        return MAREA_BytecodeGeneratorFail(generator, generator->current->node, MAREA_BYTECODE_DIAGNOSTIC_CODE_OPERAND_OVERFLOW, "An offset, a size or an index does not fit the 16 bits of an operand.");
     }
 
     MAREA_Null items = MAREA_NULLPTR;
@@ -357,17 +363,24 @@ MAREA_Boolean MAREA_CALL MAREA_BytecodeGeneratorParseFloat(const MAREA_Character
     MAREA_Character8 buffer[MAREA_BYTECODE_GENERATOR_LITERAL_LIMIT];
     MAREA_IntegerSize used = MAREA_INTEGER_SIZE(0);
 
+    // INFO: strtod reads the decimal point of the host locale, so the point of the source is written in that form.
+    const MAREA_Character8 *point = localeconv()->decimal_point;
+    const MAREA_IntegerSize POINT_LENGTH = strlen(point);
+
     for (MAREA_IntegerSize position = MAREA_INTEGER_SIZE(0); position < length; position += MAREA_INTEGER_SIZE(1)) {
         if (text[position] == '_') {
             continue;
         }
 
-        if (used >= (MAREA_BYTECODE_GENERATOR_LITERAL_LIMIT - MAREA_INTEGER_SIZE(1))) {
+        const MAREA_Boolean IS_POINT = (text[position] == '.');
+        const MAREA_IntegerSize COUNT = (IS_POINT ? POINT_LENGTH : MAREA_INTEGER_SIZE(1));
+
+        if ((used + COUNT) >= MAREA_BYTECODE_GENERATOR_LITERAL_LIMIT) {
             return MAREA_BOOLEAN_FALSE;
         }
 
-        buffer[used] = text[position];
-        used += MAREA_INTEGER_SIZE(1);
+        memcpy(&buffer[used], (IS_POINT ? point : &text[position]), COUNT);
+        used += COUNT;
     }
 
     buffer[used] = '\0';

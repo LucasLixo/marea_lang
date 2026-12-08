@@ -6,6 +6,7 @@
 #include "tests/MAREABytecodeHelpers.hpp"
 #include "tests/MAREAHostSignatureHelpers.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
@@ -329,4 +330,27 @@ TEST(MAREABytecodeHostCalls, AModuleWithImportsAndAllocationSurvivesBothForms)
     ASSERT_EQ(MAREA_BytecodeAssemble(fixture.context, text, length, &assembled), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The text must be read.";
 
     EXPECT_TRUE(MAREA_BytecodeModuleEquals(fixture.module, assembled)) << "The text form keeps the module.";
+}
+
+TEST(MAREABytecodeHostCalls, AnElementArgumentIsBorrowedWhereItStands)
+{
+    GTEST_COUT << "Validating a host call takes the address of an element, so a write of the host reaches the array." << std::endl;
+
+    MAREA_HostGenerateFixture fixture;
+
+    ASSERT_EQ(MAREA_BytecodeContextSetTypeRegistry(fixture.context, MAREA_buildLibraryRegistry(fixture.ir.sema.parser.lexer.arena)), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The registry must be set.";
+
+    ASSERT_TRUE(fixture.MAREA_generate("namespace main; require demo.host as host; require marea.array; structure Pair x: sinteger32; y: sinteger32; end function f() local a: marea.array.Array<Pair, 2> = marea.array.Array<Pair, 2>{ Pair{ x = 1, y = 2 }, Pair{ x = 3, y = 4 } }; host.bump(a[1]); end")) << "The unit must generate.";
+
+    const std::vector<std::string> NAMES{ MAREA_names(fixture.MAREA_instructions(0)) };
+
+    const auto CALL{ std::find(NAMES.begin(), NAMES.end(), "call") };
+
+    ASSERT_NE(CALL, NAMES.end()) << "The host call is there.";
+
+    ASSERT_GE(CALL - NAMES.begin(), 2) << "The argument comes before the call.";
+
+    EXPECT_EQ(*(CALL - 1), "move") << "The address of the element goes to the argument register.";
+
+    EXPECT_NE(*(CALL - 2), "copy_bytes") << "The element is not copied to bytes of its own.";
 }
