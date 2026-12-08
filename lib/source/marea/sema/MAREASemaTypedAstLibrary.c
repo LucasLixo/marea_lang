@@ -5,11 +5,7 @@
 
 #include <string.h>
 
-// INFO: one library type this rule reads: its canonical namespace, the full written path of the type, which is
-// what the signature function of the resolver is asked with, and the generic parameter names sema recognizes
-// inside a signature's result text: a result spelled with one of them stands for the receiver's own type
-// argument at that place, read in the receiver's frame. A registered type takes its facts from its descriptor,
-// never from its name: the names are positional, Item then Count.
+// INFO: one library type this rule reads: its canonical namespace, the full written path of the type, which is what the signature function of the resolver is asked with, and the generic parameter names sema recognizes inside a signature's result text: a result spelled with one of them stands for the receiver's own type argument at that place, read in the receiver's frame. A registered type takes its facts from its descriptor, never from its name: the names are positional, Item then Count.
 typedef struct MAREA_G_LibraryShape
 {
     const MAREA_Character8 *name;
@@ -52,8 +48,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_FindChild(const MAREA_AstNode *no
     return MAREA_NULLPTR;
 }
 
-// INFO: a NAMED_TYPE or a GENERIC_NAME names a registered type when the registry knows its full path, aliases replaced.
-// Gives the shape and the TYPE_ARGUMENTS node of the receiver, or false when the registry does not know it.
+// INFO: a NAMED_TYPE or a GENERIC_NAME names a registered type when the registry knows its full path, aliases replaced. Gives the shape and the TYPE_ARGUMENTS node of the receiver, or false when the registry does not know it.
 static MAREA_Boolean MAREA_CALL MAREA_G_LibraryHeadOf(MAREA_SemaContext *context, const MAREA_AstNode *typeExpression, MAREA_G_LibraryShape *outShape, const MAREA_AstNode **outArguments)
 {
     *outArguments = MAREA_NULLPTR;
@@ -80,8 +75,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_LibraryHeadOf(MAREA_SemaContext *context
     return MAREA_BOOLEAN_TRUE;
 }
 
-// INFO: asks the resolver's optional signature function for one member of the library's own canonical namespace; a
-// resolver with none, or an answer other than FOUND, gives null, exactly as an EXTERNAL call reads it.
+// INFO: asks the resolver's optional signature function for one member of the library's own canonical namespace; a resolver with none, or an answer other than FOUND, gives null, exactly as an EXTERNAL call reads it.
 static const MAREA_SemaSignature *MAREA_CALL MAREA_G_QuerySignature(const MAREA_SemaContext *context, const MAREA_G_LibraryShape *shape, const MAREA_AstNode *member)
 {
     const MAREA_SemaImportResolver *owner = MAREA_SemaResolverOf(context, shape->namespaceText, shape->namespaceLength);
@@ -118,8 +112,7 @@ static MAREA_SemaExprType MAREA_CALL MAREA_G_TypeNone(void)
     return MAREA_G_TypeOfText(MAREA_NULLPTR, 0);
 }
 
-// INFO: "Self" gives the receiver's own type; one of the library's own generic parameter names gives the receiver's
-// type argument at that place, read in the receiver's frame; any other spelling is the literal result text.
+// INFO: "Self" gives the receiver's own type; one of the library's own generic parameter names gives the receiver's type argument at that place, read in the receiver's frame; any other spelling is the literal result text.
 static MAREA_SemaExprType MAREA_CALL MAREA_G_SubstituteResult(const MAREA_G_LibraryShape *shape, const MAREA_AstNode *receiver, const MAREA_AstNode *arguments, const MAREA_SemaTypeFrame *frame, const MAREA_SemaSignature *signature)
 {
     if (MAREA_G_TextIs(signature->resultTypeText, signature->resultTypeTextLength, "Self") == MAREA_BOOLEAN_TRUE) {
@@ -170,9 +163,7 @@ MAREA_SemaExprType MAREA_CALL MAREA_SemaTypedAstLibraryCallType(MAREA_SemaContex
     MAREA_G_LibraryShape shape;
 
     if (MAREA_G_LibraryHeadOf(context, base, &shape, &arguments) == MAREA_BOOLEAN_FALSE) {
-        // INFO: not a static call on the type itself; read the already-typed base value of the member access and
-        // peel it down to a plain NAMED_TYPE, the way an array's element is read before MAREA_SemaTypedAstElementOf
-        // looks at the type arguments.
+        // INFO: not a static call on the type itself; read the already-typed base value of the member access and peel it down to a plain NAMED_TYPE, the way an array's element is read before MAREA_SemaTypedAstElementOf looks at the type arguments.
         MAREA_SemaTypedNode *memberNode = ((built->children == MAREA_NULLPTR) || (built->childCount == 0)) ? MAREA_NULLPTR : built->children[0];
 
         if (memberNode == MAREA_NULLPTR) {
@@ -250,8 +241,7 @@ MAREA_Boolean MAREA_CALL MAREA_SemaTypedAstTableValueOf(const MAREA_SemaContext 
         return MAREA_BOOLEAN_FALSE;
     }
 
-    // INFO: a keyed table is a registered type with two type parameters and no index protocol: the second
-    // argument is the value.
+    // INFO: a keyed table is a registered type with two type parameters and no index protocol: the second argument is the value.
     const MAREA_TypeDescriptor *descriptor = MAREA_NULLPTR;
 
     if ((MAREA_SemaDescriptorOfType(context, peeled.node, &descriptor) == MAREA_BOOLEAN_FALSE) || (descriptor->typeParameterCount != MAREA_INTEGER_SIZE(2)) || (descriptor->hasIndexProtocol == MAREA_BOOLEAN_TRUE)) {

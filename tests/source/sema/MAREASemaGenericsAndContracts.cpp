@@ -449,3 +449,26 @@ TEST(MAREASemaGenericsAndContracts, UnknownFunctionOfATypeOfAnotherNamespaceIsRe
     EXPECT_TRUE(CODES("import a.b as b; function f(p: b.Point) p.length(); b.Point.origin(); end").empty()) << "A declared function must raise nothing.";
     EXPECT_TRUE(CODES("import a.b; function f() a.b.Point.origin(); end").empty()) << "A declared function through a full path must raise nothing.";
 }
+
+TEST(MAREASemaGenericsAndContracts, TupleMeetsMovableAsAStructureDoes)
+{
+    GTEST_COUT << "Validating a tuple meets Movable by the same rule as a structure." << std::endl;
+
+    MAREA_SemaFixture fixture([](const std::string &text, const MAREA_AstNode **) { return (text.rfind("marea.", 0) == 0) ? MAREA_SEMA_IMPORT_RESULT_EXTERNAL : MAREA_SEMA_IMPORT_RESULT_NOT_FOUND; });
+
+    MAREA_IGNORE(fixture.MAREA_sema("namespace main; require marea.tuple; structure Point x: sinteger32; end function take<Item>(a: Item) where Item: Movable end function run(p: Point, t: marea.tuple.Tuple<sinteger32, boolean>) take<Point>(p); take<marea.tuple.Tuple<sinteger32, boolean>>(t); end"));
+
+    EXPECT_EQ(fixture.MAREA_semaCodes(), Codes{}) << "A structure and a tuple are Movable.";
+}
+
+TEST(MAREASemaGenericsAndContracts, ContractTypesLongerThanTheRenderBufferAreNotTakenAsEqual)
+{
+    GTEST_COUT << "Validating two different types with very long names do not satisfy one contract signature." << std::endl;
+
+    const std::string FIRST(600, 'A');
+    const std::string SECOND(600, 'B');
+
+    const std::string SOURCE{ "structure " + FIRST + " x: sinteger32; end structure " + SECOND + " x: sinteger32; end contract Taker function take(self: Self, value: " + FIRST + "); end structure S x: sinteger32; end implementation S function take(self: Self, value: " + SECOND + ") end end function need<Item>(a: Item) where Item: Taker end function run(s: S) need<S>(s); end" };
+
+    EXPECT_EQ(MAREA_codesOf(SOURCE), Codes{ NOT_SATISFIED }) << "The parameter types of the contract and of the implementation differ.";
+}
