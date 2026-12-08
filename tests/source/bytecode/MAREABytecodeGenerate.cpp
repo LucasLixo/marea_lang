@@ -5,6 +5,8 @@
 
 #include "tests/MAREABytecodeGenerateHelpers.hpp"
 
+#include <clocale>
+
 namespace
 {
     using Lines = std::vector<std::string>;
@@ -658,4 +660,23 @@ TEST(MAREABytecodeGenerate, AnOperandThatDoesNotFit16BitsIsADiagnostic)
 
         EXPECT_EQ(fixture.MAREA_codes(), (std::vector<MAREA_Uinteger32>{ MAREA_BYTECODE_DIAGNOSTIC_CODE_OPERAND_OVERFLOW })) << source;
     }
+}
+
+TEST(MAREABytecodeGenerate, AFloatLiteralDoesNotDependOnTheLocaleOfTheHost)
+{
+    GTEST_COUT << "Validating a float literal lowers the same when the host uses a comma as the decimal point." << std::endl;
+
+    const std::string BEFORE{ std::setlocale(LC_NUMERIC, nullptr) };
+
+    if (std::setlocale(LC_NUMERIC, "pt_BR.UTF-8") == nullptr) {
+        GTEST_SKIP() << "This host has no pt_BR.UTF-8 locale.";
+    }
+
+    MAREA_GenerateFixture fixture;
+
+    const bool GENERATED{ fixture.MAREA_generate("namespace main; function f(): float64 return 1.5; end") };
+
+    MAREA_IGNORE(std::setlocale(LC_NUMERIC, BEFORE.c_str()));
+
+    EXPECT_TRUE(GENERATED) << "The literal must parse.";
 }

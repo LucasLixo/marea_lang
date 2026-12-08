@@ -4,6 +4,7 @@
 #include "marea/internal/bytecode/MAREABytecodeGeneratorInternal.h"
 #include "marea/internal/bytecode/MAREABytecodeInternal.h"
 
+#include <locale.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -362,17 +363,24 @@ MAREA_Boolean MAREA_CALL MAREA_BytecodeGeneratorParseFloat(const MAREA_Character
     MAREA_Character8 buffer[MAREA_BYTECODE_GENERATOR_LITERAL_LIMIT];
     MAREA_IntegerSize used = MAREA_INTEGER_SIZE(0);
 
+    // INFO: strtod reads the decimal point of the host locale, so the point of the source is written in that form.
+    const MAREA_Character8 *point = localeconv()->decimal_point;
+    const MAREA_IntegerSize POINT_LENGTH = strlen(point);
+
     for (MAREA_IntegerSize position = MAREA_INTEGER_SIZE(0); position < length; position += MAREA_INTEGER_SIZE(1)) {
         if (text[position] == '_') {
             continue;
         }
 
-        if (used >= (MAREA_BYTECODE_GENERATOR_LITERAL_LIMIT - MAREA_INTEGER_SIZE(1))) {
+        const MAREA_Boolean IS_POINT = (text[position] == '.');
+        const MAREA_IntegerSize COUNT = (IS_POINT ? POINT_LENGTH : MAREA_INTEGER_SIZE(1));
+
+        if ((used + COUNT) >= MAREA_BYTECODE_GENERATOR_LITERAL_LIMIT) {
             return MAREA_BOOLEAN_FALSE;
         }
 
-        buffer[used] = text[position];
-        used += MAREA_INTEGER_SIZE(1);
+        memcpy(&buffer[used], (IS_POINT ? point : &text[position]), COUNT);
+        used += COUNT;
     }
 
     buffer[used] = '\0';
