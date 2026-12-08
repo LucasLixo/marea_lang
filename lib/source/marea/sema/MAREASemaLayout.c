@@ -185,9 +185,7 @@ static void MAREA_CALL MAREA_G_ClassifyType(const MAREA_SemaContext *context, co
         return;
     }
 
-    // INFO: a registered inline run with a measured element and a literal count is measured from its descriptor: the
-    // size is the count times the element size and the alignment is the element's. A run of runs multiplies the
-    // counts. Any other registered type has the layout its library gives, which sema does not see.
+    // INFO: a registered inline run with a measured element and a literal count is measured from its descriptor: the size is the count times the element size and the alignment is the element's. A run of runs multiplies the counts. Any other registered type has the layout its library gives, which sema does not see.
     const MAREA_TypeDescriptor *descriptor = MAREA_NULLPTR;
 
     if (MAREA_SemaDescriptorOfType(context, type, &descriptor) == MAREA_BOOLEAN_TRUE) {

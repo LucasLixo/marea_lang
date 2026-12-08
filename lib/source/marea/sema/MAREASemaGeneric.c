@@ -638,8 +638,7 @@ static MAREA_SemaTypeClass MAREA_CALL MAREA_G_Classify(const MAREA_SemaContext *
         return MAREA_SEMA_TYPE_CLASS_COPY_BUILTIN;
     }
 
-    // INFO: a library registers roles and an ownership class, never a name: a registered type is sorted
-    // by its descriptor before a bare single name is even looked for.
+    // INFO: a library registers roles and an ownership class, never a name: a registered type is sorted by its descriptor before a bare single name is even looked for.
     const MAREA_TypeDescriptor *descriptor = MAREA_NULLPTR;
 
     if (MAREA_SemaDescriptorOfType(context, type, &descriptor) == MAREA_BOOLEAN_TRUE) {
@@ -846,8 +845,7 @@ const MAREA_AstNode *MAREA_CALL MAREA_SemaInferType(const MAREA_SemaContext *con
             return (MAREA_G_IsType(part) == MAREA_BOOLEAN_TRUE) ? part : MAREA_NULLPTR;
         }
 
-        // INFO: a registered type with the index protocol (an array, a vector or a view) has an element at
-        // index 0; a raw pointer is index-worthy too.
+        // INFO: a registered type with the index protocol (an array, a vector or a view) has an element at index 0; a raw pointer is index-worthy too.
         const MAREA_Boolean HAS_ELEMENT = (MAREA_SemaDescriptorOfType(context, base, &descriptor) == MAREA_BOOLEAN_TRUE) ? (((descriptor->hasIndexProtocol == MAREA_BOOLEAN_TRUE) || ((descriptor->roles & MAREA_TYPE_ROLE_RAW_POINTER) != MAREA_TYPE_ROLE_NONE)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE) : MAREA_BOOLEAN_FALSE;
 
         if (HAS_ELEMENT == MAREA_BOOLEAN_FALSE) {
@@ -1021,8 +1019,7 @@ const MAREA_AstNode *MAREA_CALL MAREA_SemaElementType(const MAREA_SemaContext *c
 {
     const MAREA_AstNode *type = MAREA_SemaInferType(context, collection);
 
-    // INFO: one owner-role wrapper is peeled, then the first type argument of a registered type with the
-    // index protocol is the element.
+    // INFO: one owner-role wrapper is peeled, then the first type argument of a registered type with the index protocol is the element.
     for (MAREA_Uinteger32 step = 0; step < 2; ++step) {
         const MAREA_TypeDescriptor *descriptor = MAREA_NULLPTR;
 
@@ -1688,9 +1685,7 @@ MAREA_Boolean MAREA_CALL MAREA_SemaWrittenTypeOf(const MAREA_SemaContext *contex
     return MAREA_G_WrittenTypeOf(context, expression, 0, outType);
 }
 
-// INFO: shared by a plain function call and a Type(args) construction call: the required count ends at the last
-// parameter with no default, so a call may omit only the defaulted tail, then each argument is checked against
-// the borrow rule and, when the parameter type is a primitive, against its literal fit.
+// INFO: shared by a plain function call and a Type(args) construction call: the required count ends at the last parameter with no default, so a call may omit only the defaulted tail, then each argument is checked against the borrow rule and, when the parameter type is a primitive, against its literal fit.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckArguments(MAREA_SemaContext *context, const MAREA_AstNode *node, const MAREA_AstNode *generics, const MAREA_AstNode *parameters, const MAREA_AstNode *arguments, const MAREA_Character8 *calleeName, MAREA_IntegerSize calleeLength)
 {
     const MAREA_IntegerSize PARAMETER_COUNT = (parameters == MAREA_NULLPTR) ? 0 : MAREA_AstNodeGetChildCount(parameters);
@@ -1763,10 +1758,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckArguments(MAREA_SemaContext *con
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }
 
-// INFO: a call whose callee names a structure or an enum resolves to its construct operator: the argument list is
-// checked against construct's own parameters (defaults allowed), and a type with no construct operator accepts
-// only a call with no argument. This never raises a new diagnostic: a wrong count or type reuses
-// ARGUMENT_COUNT_MISMATCH (3010) and TYPE_MISMATCH (3011), the same codes an ordinary call reuses.
+// INFO: a call whose callee names a structure or an enum resolves to its construct operator: the argument list is checked against construct's own parameters (defaults allowed), and a type with no construct operator accepts only a call with no argument. This never raises a new diagnostic: a wrong count or type reuses ARGUMENT_COUNT_MISMATCH (3010) and TYPE_MISMATCH (3011), the same codes an ordinary call reuses.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckConstruction(MAREA_SemaContext *context, const MAREA_AstNode *node, const MAREA_AstNode *typeDeclaration, const MAREA_Character8 *calleeName, MAREA_IntegerSize calleeLength)
 {
     const MAREA_AstNode *arguments = MAREA_G_FindChild(node, MAREA_AST_KIND_ARGUMENT_LIST);
@@ -1809,9 +1801,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_DropOwnNamespace(MAREA_SemaContext *c
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }
 
-// INFO: a call checked against the signature the host gave for one member of an EXTERNAL namespace: the
-// argument count must match exactly (no default, the host describes none) and each argument must fit the
-// parameter's primitive spelling, the same two diagnostics an ordinary call of a file function reuses.
+// INFO: a call checked against the signature the host gave for one member of an EXTERNAL namespace: the argument count must match exactly (no default, the host describes none) and each argument must fit the parameter's primitive spelling, the same two diagnostics an ordinary call of a file function reuses.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckExternalCall(MAREA_SemaContext *context, const MAREA_AstNode *node, const MAREA_SemaSignature *signature, const MAREA_Character8 *calleeName, MAREA_IntegerSize calleeLength)
 {
     const MAREA_AstNode *arguments = MAREA_G_FindChild(node, MAREA_AST_KIND_ARGUMENT_LIST);
@@ -1851,9 +1841,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckExternalCall(MAREA_SemaContext *
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }
 
-// INFO: a local or parameter whose declared type is a primitive, a structure or an enum is not a function, so a call
-// through it is a type mismatch. A function type, a generic parameter, an external type and a name with no
-// declared type (a loop name) are not decided here.
+// INFO: a local or parameter whose declared type is a primitive, a structure or an enum is not a function, so a call through it is a type mismatch. A function type, a generic parameter, an external type and a name with no declared type (a loop name) are not decided here.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckCalleeIsFunction(MAREA_SemaContext *context, const MAREA_AstNode *node, const MAREA_SemaName *local, const MAREA_Character8 *calleeName, MAREA_IntegerSize calleeLength)
 {
     if ((local == MAREA_NULLPTR) || (local->declaration == MAREA_NULLPTR)) {
@@ -1873,9 +1861,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckCalleeIsFunction(MAREA_SemaConte
     return (IS_VALUE_TYPE == MAREA_BOOLEAN_FALSE) ? MAREA_SEMA_EXCEPT_SUCCESS : MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_TYPE_MISMATCH, MAREA_AstNodeGetPosition(node), "a value that is not a function is called:", calleeName, calleeLength);
 }
 
-// INFO: a call through a parameter or a local whose declared type is a function type is checked against the
-// parameters of that function type: the same count and argument rules an ordinary call uses, so it reuses
-// ARGUMENT_COUNT_MISMATCH (3010) and TYPE_MISMATCH (3011). Any other local is not a call of a function value.
+// INFO: a call through a parameter or a local whose declared type is a function type is checked against the parameters of that function type: the same count and argument rules an ordinary call uses, so it reuses ARGUMENT_COUNT_MISMATCH (3010) and TYPE_MISMATCH (3011). Any other local is not a call of a function value.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckFunctionValueCall(MAREA_SemaContext *context, const MAREA_AstNode *node, const MAREA_Character8 *calleeName, MAREA_IntegerSize calleeLength)
 {
     const MAREA_SemaName *local = MAREA_SemaLocalFind(context, calleeName, calleeLength);
@@ -2192,14 +2178,14 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckCall(MAREA_SemaContext *context, cons
 
     const MAREA_IntegerSize CALLEE_LENGTH = MAREA_AstNodeGetTextLength(callee);
 
+    // INFO: a parameter, a local or a loop name of the same name hides the declaration, so the call is never a call of it.
     if (MAREA_SemaLocalFind(context, calleeName, CALLEE_LENGTH) != MAREA_NULLPTR) {
         return MAREA_G_CheckFunctionValueCall(context, node, calleeName, CALLEE_LENGTH);
     }
 
     const MAREA_SemaName *entry = MAREA_SemaNameTableFind(context, calleeName, CALLEE_LENGTH);
 
-    // INFO: a parameter, a local or a loop name of the same name hides the declaration, so the call is never a call of it.
-    if ((entry == MAREA_NULLPTR) || (entry->kind != MAREA_SEMA_NAME_KIND_DECLARATION) || (entry->declaration == MAREA_NULLPTR) || (MAREA_SemaLocalFind(context, calleeName, CALLEE_LENGTH) != MAREA_NULLPTR)) {
+    if ((entry == MAREA_NULLPTR) || (entry->kind != MAREA_SEMA_NAME_KIND_DECLARATION) || (entry->declaration == MAREA_NULLPTR)) {
         return MAREA_SEMA_EXCEPT_SUCCESS;
     }
 

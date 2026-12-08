@@ -395,8 +395,7 @@ static MAREA_G_Peeled MAREA_CALL MAREA_G_Peel(const MAREA_SemaContext *context, 
     return MAREA_G_PEELED_NONE;
 }
 
-// INFO: a member or an element is read through an owner-role wrapper, because the owner of a value is
-// named as the value itself. A registered type is read by its role, never by its name.
+// INFO: a member or an element is read through an owner-role wrapper, because the owner of a value is named as the value itself. A registered type is read by its role, never by its name.
 static MAREA_G_Peeled MAREA_CALL MAREA_G_PeelOwned(const MAREA_SemaContext *context, MAREA_SemaExprType *type, MAREA_G_Nominal *outNominal)
 {
     for (MAREA_IntegerSize step = 0; step < MAREA_G_EXPRESSION_PEEL_LIMIT; ++step) {
@@ -654,9 +653,7 @@ static MAREA_SemaExprType MAREA_CALL MAREA_G_TypeOfIdentifier(MAREA_G_Resolver *
     return MAREA_G_TypeOfFound(resolver, identifier, MAREA_NULLPTR, callTypeArguments);
 }
 
-// INFO: a receiver whose type is a bare generic parameter in scope (no frame bound it to anything concrete) has its
-// member looked up through the contracts its where clause lists: the function or implementation block that holds
-// the current expression. Any other shape (a frame-bound name, a compound, a name that is not generic) gives none.
+// INFO: a receiver whose type is a bare generic parameter in scope (no frame bound it to anything concrete) has its member looked up through the contracts its where clause lists: the function or implementation block that holds the current expression. Any other shape (a frame-bound name, a compound, a name that is not generic) gives none.
 static MAREA_SemaExprType MAREA_CALL MAREA_G_ContractMemberType(MAREA_G_Resolver *resolver, const MAREA_SemaExprType *baseType, const MAREA_AstNode *member, const MAREA_AstNode *callTypeArguments)
 {
     const MAREA_SemaContext *context = resolver->context;
@@ -711,8 +708,7 @@ static MAREA_SemaExprType MAREA_CALL MAREA_G_TypeOfMemberAccess(MAREA_G_Resolver
             return MAREA_G_MemberType(resolver, &receiver, member, callTypeArguments);
         }
 
-        // INFO: a receiver whose type is a generic parameter in scope has no structure or enum to read a member on;
-        // the only members it can have are the ones its own where clause promises through a contract.
+        // INFO: a receiver whose type is a generic parameter in scope has no structure or enum to read a member on; the only members it can have are the ones its own where clause promises through a contract.
         return MAREA_G_ContractMemberType(resolver, &baseType, member, callTypeArguments);
     }
 
@@ -908,11 +904,7 @@ static MAREA_SemaExprType MAREA_CALL MAREA_G_TypeOfCall(MAREA_G_Resolver *resolv
         return MAREA_SemaTypedAstVoidType();
     }
 
-    // INFO: a generic function of this file, called by its bare name with no written type arguments, gets its type
-    // arguments inferred from its arguments. An explicit call (CALLEE.frame->arguments already set), a non-generic
-    // callee (CALLEE.frame null here, since MAREA_G_FunctionFrame only wraps a frame for a callee with its own
-    // generic parameters) and a function reached through a FOUND namespace (callee is a member access, not a bare
-    // name of this file) are untouched, matching the documented behavior of a FOUND namespace member.
+    // INFO: a generic function of this file, called by its bare name with no written type arguments, gets its type arguments inferred from its arguments. An explicit call (CALLEE.frame->arguments already set), a non-generic callee (CALLEE.frame null here, since MAREA_G_FunctionFrame only wraps a frame for a callee with its own generic parameters) and a function reached through a FOUND namespace (callee is a member access, not a bare name of this file) are untouched, matching the documented behavior of a FOUND namespace member.
     if ((MAREA_G_IsKind(CALLEE.node, MAREA_AST_KIND_FUNCTION_DECLARATION) == MAREA_BOOLEAN_TRUE) && (CALLEE.frame != MAREA_NULLPTR) && (CALLEE.frame->arguments == MAREA_NULLPTR) && (MAREA_G_IsKind(callee, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_TRUE) && (MAREA_G_FindFileDeclaration(resolver->context, MAREA_AstNodeGetText(callee), MAREA_AstNodeGetTextLength(callee)) == CALLEE.node)) {
         const MAREA_SemaExprType INFERRED = MAREA_SemaTypedAstInferCallResult(resolver->context, CALLEE.node, result, built);
 
