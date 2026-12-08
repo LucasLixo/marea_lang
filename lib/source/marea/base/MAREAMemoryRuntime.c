@@ -45,18 +45,18 @@ void MAREA_CALL MAREA_MemoryArenaCreate(MAREA_HostContext *context, MAREA_Memory
 MAREA_Uinteger64 MAREA_CALL MAREA_MemoryArenaAllocate(MAREA_HostContext *context, MAREA_MemoryArenaHeader *arena, MAREA_Uinteger64 size, MAREA_Uinteger64 alignment)
 {
     if ((arena->data != MAREA_UINTEGER_64(0)) && (alignment != MAREA_UINTEGER_64(0)) && ((alignment & (alignment - MAREA_UINTEGER_64(1))) == MAREA_UINTEGER_64(0))) {
-        const MAREA_Uinteger64 NEXT = arena->data + arena->used;
+        const MAREA_Uinteger64 NEXT = (arena->data + arena->used);
 
         // INFO: the bytes up to the next multiple of a power of two, with unsigned wraparound.
-        const MAREA_Uinteger64 PADDING = (MAREA_UINTEGER_64(0) - NEXT) & (alignment - MAREA_UINTEGER_64(1));
+        const MAREA_Uinteger64 PADDING = ((MAREA_UINTEGER_64(0) - NEXT) & (alignment - MAREA_UINTEGER_64(1)));
 
-        const MAREA_Uinteger64 LEFT = arena->capacity - arena->used;
+        const MAREA_Uinteger64 LEFT = (arena->capacity - arena->used);
 
         // INFO: both tests subtract from what is left, so no sum can wrap.
         if ((PADDING <= LEFT) && (size <= (LEFT - PADDING))) {
-            const MAREA_Uinteger64 ADDRESS = NEXT + PADDING;
+            const MAREA_Uinteger64 ADDRESS = (NEXT + PADDING);
 
-            arena->used += PADDING + size;
+            arena->used += (PADDING + size);
 
             MAREA_CMemoryFillBytes(ADDRESS, MAREA_UINTEGER_8(0), size);
 

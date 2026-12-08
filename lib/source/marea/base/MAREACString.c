@@ -53,7 +53,7 @@ MAREA_Boolean MAREA_CALL MAREA_CStringContains(const MAREA_String *haystack, con
     const MAREA_IntegerSize LAST_START = (haystack->lengthInBytes - needle->lengthInBytes);
 
     for (MAREA_IntegerSize start = MAREA_INTEGER_SIZE(0); start <= LAST_START; start = (start + MAREA_INTEGER_SIZE(1))) {
-        if (memcmp((haystack->data + start), needle->data, (size_t)needle->lengthInBytes) == 0) {
+        if (memcmp((haystack->data + start), needle->data, needle->lengthInBytes) == 0) {
             return MAREA_BOOLEAN_TRUE;
         }
     }
@@ -127,8 +127,8 @@ void MAREA_CALL MAREA_CStringAppend(MAREA_HostContext *context, MAREA_String *ta
             return;
         }
 
-        if (target->lengthInBytes > 0) {
-            memcpy(newBlock, target->data, (size_t)target->lengthInBytes);
+        if (target->lengthInBytes > MAREA_INTEGER_SIZE(0)) {
+            memcpy(newBlock, target->data, target->lengthInBytes);
         }
 
         MAREA_HostContextFree(context, target->data);
@@ -138,8 +138,8 @@ void MAREA_CALL MAREA_CStringAppend(MAREA_HostContext *context, MAREA_String *ta
         target->capacityInBytes = newCapacity;
     }
 
-    if (suffix->lengthInBytes > 0) {
-        memcpy((target->data + target->lengthInBytes), suffix->data, (size_t)suffix->lengthInBytes);
+    if (suffix->lengthInBytes > MAREA_INTEGER_SIZE(0)) {
+        memcpy((target->data + target->lengthInBytes), suffix->data, suffix->lengthInBytes);
     }
 
     target->lengthInBytes = REQUIRED_LENGTH;
@@ -156,8 +156,8 @@ MAREA_Sinteger32 MAREA_CALL MAREA_CStringCompare(const MAREA_String *left, const
 
     MAREA_Sinteger32 result = MAREA_SINTEGER_32(0);
 
-    if (MINIMUM_LENGTH > 0) {
-        result = (MAREA_Sinteger32)memcmp(left->data, right->data, (size_t)MINIMUM_LENGTH);
+    if (MINIMUM_LENGTH > MAREA_INTEGER_SIZE(0)) {
+        result = (MAREA_Sinteger32)memcmp(left->data, right->data, MINIMUM_LENGTH);
     }
 
     if (result != MAREA_SINTEGER_32(0)) {

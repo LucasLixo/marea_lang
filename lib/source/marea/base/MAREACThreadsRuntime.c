@@ -26,7 +26,7 @@ typedef struct MAREA_G_ThreadBridge
     MAREA_Null argument;
 } MAREA_G_ThreadBridge;
 
-static int MAREA_CALL MAREA_G_ThreadTrampoline(void *argument)
+static int MAREA_CALL MAREA_G_ThreadTrampoline(MAREA_Null argument)
 {
     MAREA_G_ThreadBridge *const BRIDGE = (MAREA_G_ThreadBridge *)argument;
 
@@ -40,7 +40,7 @@ static int MAREA_CALL MAREA_G_ThreadTrampoline(void *argument)
 
 static mtx_t *MAREA_CALL MAREA_G_MutexNative(MAREA_CThreadsMutex *mutex)
 {
-    return (mtx_t *)(void *)mutex->storage;
+    return (mtx_t *)(MAREA_Null)mutex->storage;
 }
 
 MAREA_HostContextExcept MAREA_CALL MAREA_CThreadsCreate(MAREA_HostContext *context, MAREA_CThreadsEntryFunction entry, MAREA_Null argument, MAREA_CThreadsThread *outThread)
