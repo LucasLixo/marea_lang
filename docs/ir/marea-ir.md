@@ -178,7 +178,9 @@ Other shapes:
 - A `CALL_EXPRESSION` whose callee is the bare name of a function of the same unit fills every
   parameter the call omitted: the `ARGUMENT_LIST` holds the lowered written arguments first, then, for
   each trailing parameter the call did not supply, the lowered default read fresh from that parameter in
-  the callee's own typed parameter list. The ir materializes every default, so a backend never looks at
+  the callee's own typed parameter list. The default is lowered in the scope of the callee: a name of the caller
+  hides nothing in it, and `Self` there finds the implementation of the callee. The ir materializes every default, so a
+  backend never looks at
   the callee's declaration to find one (see Gaps for what callee shape this does not cover). A parameter
   or a local of the enclosing function that hides the module name (`MAREA_IrFunctionDeclares`, the same
   check an import alias uses) is never matched to the module function, so a call of the local fills

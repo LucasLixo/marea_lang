@@ -419,7 +419,12 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerArgumentsAgainst(MAREA_IrContext *
                 continue;
             }
 
+            // INFO: a default is written in the scope of its own function, so no name of the caller hides a name in it.
+            const MAREA_SemaTypedNode *caller = context->function;
+
+            context->function = function;
             result = MAREA_G_LowerAndAppend(context, defaultExpression, node, outComplete);
+            context->function = caller;
 
             if ((result != MAREA_IR_EXCEPT_SUCCESS) || (*outComplete == MAREA_BOOLEAN_FALSE)) {
                 return result;
