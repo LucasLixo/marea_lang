@@ -77,6 +77,20 @@ TEST(MAREAMathMatrix4x4, Layout)
     EXPECT_EQ(offsetof(MAREA_MathMatrix4x4Sinteger32, column3), 48U) << "column3 of Matrix4x4Sinteger32 is at 48.";
 
     EXPECT_EQ(offsetof(MAREA_MathMatrix4x4Boolean, column3), 12U) << "column3 of Matrix4x4Boolean is at 12.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix4x4Float32, column0), 0U) << "column0 of Matrix4x4Float32 is at 0.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix4x4Sinteger32, column0), 0U) << "column0 of Matrix4x4Sinteger32 is at 0.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix4x4Sinteger32, column1), 16U) << "column1 of Matrix4x4Sinteger32 is at 16.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix4x4Sinteger32, column2), 32U) << "column2 of Matrix4x4Sinteger32 is at 32.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix4x4Boolean, column0), 0U) << "column0 of Matrix4x4Boolean is at 0.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix4x4Boolean, column1), 4U) << "column1 of Matrix4x4Boolean is at 4.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix4x4Boolean, column2), 8U) << "column2 of Matrix4x4Boolean is at 8.";
 }
 
 TEST(MAREAMathMatrix4x4, IdentityFloat32)

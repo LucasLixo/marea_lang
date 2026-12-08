@@ -160,17 +160,15 @@ void MAREA_CALL MAREA_MathSphericalMixQuaternionFloat32(const MAREA_MathQuaterni
 
     const MAREA_Float32 ANGLE = acosf(cosine);
     const MAREA_Float32 SINE = sinf(ANGLE);
-    const MAREA_Float32 START_WEIGHT = (sinf((MAREA_FLOAT_32(1.0) - amount) * ANGLE) / SINE);
-    const MAREA_Float32
-END_WEIGHT
-= (sinf(amount * ANGLE) / SINE);
+    const MAREA_Float32 LEFT_WEIGHT = (sinf((MAREA_FLOAT_32(1.0) - amount) * ANGLE) / SINE);
+    const MAREA_Float32 RIGHT_WEIGHT = (sinf(amount * ANGLE) / SINE);
 
-*result = (MAREA_MathQuaternionFloat32){
-    .x = ((START.x * START_WEIGHT) + (end.x * END_WEIGHT)),
-    .y = ((START.y * START_WEIGHT) + (end.y * END_WEIGHT)),
-    .z = ((START.z * START_WEIGHT) + (end.z * END_WEIGHT)),
-    .w = ((START.w * START_WEIGHT) + (end.w * END_WEIGHT)),
-};
+    *result = (MAREA_MathQuaternionFloat32){
+        .x = ((START.x * LEFT_WEIGHT) + (end.x * RIGHT_WEIGHT)),
+        .y = ((START.y * LEFT_WEIGHT) + (end.y * RIGHT_WEIGHT)),
+        .z = ((START.z * LEFT_WEIGHT) + (end.z * RIGHT_WEIGHT)),
+        .w = ((START.w * LEFT_WEIGHT) + (end.w * RIGHT_WEIGHT)),
+    };
 }
 
 // INFO: value + 2 * cross(q, cross(q, value) + value * w), with q the vector part of the quaternion.
