@@ -623,6 +623,17 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ArmBreaks(const MAREA_AstNode *block)
     return MAREA_BOOLEAN_FALSE;
 }
 
+static void MAREA_CALL MAREA_G_RecordMoves(MAREA_SemaContext *context, const MAREA_AstNode *node)
+{
+    for (MAREA_IntegerSize index = 0; (node != MAREA_NULLPTR) && (index < MAREA_AstNodeGetChildCount(node)); ++index) {
+        MAREA_G_RecordMoves(context, MAREA_SemaChildAt(node, index));
+    }
+
+    if (MAREA_G_IsMove(node) == MAREA_BOOLEAN_TRUE) {
+        MAREA_SemaMoveRecord(context, node);
+    }
+}
+
 MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveChildLeave(MAREA_SemaContext *context, const MAREA_AstNode *node, const MAREA_AstNode *child, MAREA_SemaMoveFrame *frame)
 {
     if (frame->base == MAREA_NULLPTR) {
@@ -651,32 +662,37 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveChildLeave(MAREA_SemaContext *context,
     }
 
     // INFO: an arm that ends the function never reaches the code after the branch, so it takes no part in the merge.
-    if ((block != MAREA_NULLPTR) && ((MAREA_SemaBlockTerminates(context, block) == MAREA_BOOLEAN_TRUE) || (MAREA_G_ArmBreaks(block) == MAREA_BOOLEAN_TRUE))) {
-        return MAREA_SEMA_EXCEPT_SUCCESS;
-    }
+    if ((block == MAREA_NULLPTR) || ((MAREA_SemaBlockTerminates(context, block) == MAREA_BOOLEAN_FALSE) && (MAREA_G_ArmBreaks(block) == MAREA_BOOLEAN_FALSE))) {
+        for (MAREA_IntegerSize index = 0; index < frame->count; ++index) {
+            const MAREA_Boolean MOVED = context->locals.entries[index].moved;
 
-    for (MAREA_IntegerSize index = 0; index < frame->count; ++index) {
-        const MAREA_Boolean MOVED = context->locals.entries[index].moved;
+            const MAREA_AstNode *part = context->locals.entries[index].partAt;
 
-        const MAREA_AstNode *part = context->locals.entries[index].partAt;
+            if (frame->armSeen == MAREA_BOOLEAN_FALSE) {
+                frame->merged[index] = MOVED;
+                frame->partMerged[index] = part;
+            } else {
+                // INFO: the moved bit joins with OR, so a local that any arm moved is maybe moved after the branch.
+                if (MOVED == MAREA_BOOLEAN_TRUE) {
+                    frame->merged[index] = MAREA_BOOLEAN_TRUE;
+                }
 
-        if (frame->armSeen == MAREA_BOOLEAN_FALSE) {
-            frame->merged[index] = MOVED;
-            frame->partMerged[index] = part;
-        } else {
-            // INFO: the moved bit joins with OR, so a local that any arm moved is maybe moved after the branch.
-            if (MOVED == MAREA_BOOLEAN_TRUE) {
-                frame->merged[index] = MAREA_BOOLEAN_TRUE;
-            }
-
-            // INFO: a part counts after the branch only when every arm that reaches the end moved the same part.
-            if (MAREA_G_PartsAgree(frame->partMerged[index], part) == MAREA_BOOLEAN_FALSE) {
-                frame->partMerged[index] = MAREA_NULLPTR;
+                // INFO: a part counts after the branch only when every arm that reaches the end moved the same part.
+                if (MAREA_G_PartsAgree(frame->partMerged[index], part) == MAREA_BOOLEAN_FALSE) {
+                    frame->partMerged[index] = MAREA_NULLPTR;
+                }
             }
         }
+
+        frame->armSeen = MAREA_BOOLEAN_TRUE;
     }
 
-    frame->armSeen = MAREA_BOOLEAN_TRUE;
+    // INFO: the condition of an elseif also ran on the way to every later arm, so what it moves joins the base of those arms.
+    if (KIND == MAREA_AST_KIND_ELSEIF_CLAUSE) {
+        MAREA_G_Load(context, frame->base, frame->partBase, frame->count);
+        MAREA_G_RecordMoves(context, MAREA_SemaChildAt(child, 0));
+        MAREA_G_Save(context, frame->base, frame->partBase, frame->count);
+    }
 
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }

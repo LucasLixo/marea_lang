@@ -617,3 +617,18 @@ TEST(MAREASemaOwnership, ParenthesesDoNotHideAMoveFromTheMoveState)
 
     EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f() local s: Shape = make(); local t: Shape = move s; (s) = make(); local x: float32 = s.x; end").empty()) << "A plain assignment to a parenthesized name makes it live again.";
 }
+
+TEST(MAREASemaOwnership, MoveInAnElseifConditionCountsInTheLaterArms)
+{
+    GTEST_COUT << "Validating the arms after an elseif condition see what that condition moved." << std::endl;
+
+    const std::string TAKE{ "function take(s: demo.owned<Shape>): boolean return true; end " };
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(c: boolean, s: demo.owned<Shape>) if c then elseif take(move s) then else local x: float32 = s.x; end end"), Codes{ USE_MOVED }) << "A use in the else after a move in the elseif condition must raise 3070.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(c: boolean, s: demo.owned<Shape>) if c then elseif take(move s) then end local x: float32 = s.x; end"), Codes{ USE_MOVED }) << "A use after the statement must raise 3070 when no arm holds the move.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(c: boolean, s: demo.owned<Shape>) if c then elseif take(move s) then return; else end local x: float32 = s.x; end"), Codes{ USE_MOVED }) << "The move counts although the elseif arm ends the function.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + TAKE + "function f(c: boolean, s: demo.owned<Shape>) if c then local x: float32 = s.x; elseif take(move s) then end end").empty()) << "An arm before the condition does not see its move.";
+}

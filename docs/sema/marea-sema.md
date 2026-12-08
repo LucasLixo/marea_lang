@@ -624,7 +624,8 @@ a member name, a field key and a case label are not reads. A plain assignment `x
 its right side was read; `x.field = value;` and `x += 1;` are reads. A new local of the same name is a new, live local. The moved bit is
 a field of the entry of the `locals` table (`MAREA_SemaName`), so it pushes and pops with the scope of the local, and it is read and
 written in the one `MAREA_SemaVisit` pass (`MAREASemaMoveState.c`). A branch follows the merge rule of the design in `## Gaps`: every
-arm of an `if`/`elseif`/`else` or `switch` starts from the state the statement started with, an arm that ends the function
+arm of an `if`/`elseif`/`else` or `switch` starts from the state the statement started with (plus what the conditions of the
+earlier `elseif` clauses moved, which also counts after the statement), an arm that ends the function
 (`MAREA_SemaBlockTerminates`), or has a `break` among its own statements, takes no part, a local is moved after the statement when any arm that
 reaches the end moved it (OR over the arms), or when it was moved before a statement that has no `else` or `default`, and a local that every
 arm of a statement with an `else` or `default` made live again is live; a `do` block is not a branch. The body of a loop (`while`, `for`, `for each`,
