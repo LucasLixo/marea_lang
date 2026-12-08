@@ -7,8 +7,9 @@
 // owns it, the same lifetime rule as every other arena-backed value of this language.
 struct MAREA_TasksTask
 {
-    MAREA_TasksTaskState state;
     MAREA_Null result;
+    MAREA_TasksTaskState state;
+    MAREA_PADDING_64(4)
 };
 
 MAREA_TasksExcept MAREA_CALL MAREA_TasksTaskCreate(MAREA_Arena *arena, MAREA_TasksTask **outTask)
@@ -19,7 +20,7 @@ MAREA_TasksExcept MAREA_CALL MAREA_TasksTaskCreate(MAREA_Arena *arena, MAREA_Tas
 
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(arena, MAREA_INTEGER_SIZE(sizeof(MAREA_TasksTask)), MAREA_INTEGER_SIZE(8), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(arena, sizeof(MAREA_TasksTask), MAREA_ALIGNOF(MAREA_TasksTask), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_TASKS_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 

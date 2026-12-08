@@ -176,8 +176,8 @@ MAREA_BEGIN_EXTERN_C
 
     /**
      * @brief A parameter of MAREA_HOST_FUNCTION: a primitive by value. scalar is the language name: boolean,
-     * sinteger8 to sinteger64, uinteger8 to uinteger64, float32 or float64. The C parameter has the type of that
-     * name (MAREA_Boolean, MAREA_Sinteger8, ... MAREA_Float64).
+     * sinteger8 to sinteger64, uinteger8 to uinteger64, float32, float64 or character. The C parameter has the type
+     * of that name (MAREA_Boolean, MAREA_Sinteger8, ... MAREA_Float64, MAREA_Character8).
      */
     #if !defined(MAREA_HOST_VALUE)
         #define MAREA_HOST_VALUE(scalar) (mareaValue, scalar)

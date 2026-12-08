@@ -100,7 +100,7 @@ void MAREA_CALL MAREA_VectorOpen(MAREA_HostContext *context, MAREA_VectorHeader 
 
 void MAREA_CALL MAREA_VectorClose(MAREA_VectorHeader *header, MAREA_Uinteger64 index, MAREA_Uinteger64 stride)
 {
-    const MAREA_Uinteger64 TAIL = ((header->size - index - MAREA_UINTEGER_64(1)) * stride);
+    const MAREA_Uinteger64 TAIL = (((header->size - index) - MAREA_UINTEGER_64(1)) * stride);
 
     if (TAIL > MAREA_UINTEGER_64(0)) {
         MAREA_Byte *slot = (MAREA_G_BytesOf(header) + (index * stride));

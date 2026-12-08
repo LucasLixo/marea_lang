@@ -17,7 +17,7 @@
 // resource the platform could not give. atomic32_load, atomic32_store and atomic32_add bind their raw
 // function directly: none of the three ever fails, so none needs this adapter.
 
-static void MAREA_CALL MAREA_CThreadsHostThreadCreate(MAREA_HostContext *context, MAREA_Uinteger64 entryAddress, MAREA_Uinteger64 argumentAddress, MAREA_CThreadsThread *outThread)
+static void MAREA_CALL MAREA_G_CThreadsHostThreadCreate(MAREA_HostContext *context, MAREA_Uinteger64 entryAddress, MAREA_Uinteger64 argumentAddress, MAREA_CThreadsThread *outThread)
 {
     // INFO: an address the caller itself built from a real entry function, the same address-as-integer
     // representation c.memory already uses for a raw pointer.
@@ -29,13 +29,14 @@ static void MAREA_CALL MAREA_CThreadsHostThreadCreate(MAREA_HostContext *context
     }
 }
 
-MAREA_HOST_FUNCTION(MAREA_CThreadsHostThreadCreate, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_CONTEXT, MAREA_HOST_VALUE(uinteger64), MAREA_HOST_VALUE(uinteger64), MAREA_HOST_BORROW_MUTABLE(MAREA_CThreadsThread));
+MAREA_HOST_FUNCTION(MAREA_G_CThreadsHostThreadCreate, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_CONTEXT, MAREA_HOST_VALUE(uinteger64), MAREA_HOST_VALUE(uinteger64), MAREA_HOST_BORROW_MUTABLE(MAREA_CThreadsThread));
 
-static MAREA_Sinteger32 MAREA_CALL MAREA_CThreadsHostThreadJoin(MAREA_HostContext *context, const MAREA_CThreadsThread *thread)
+static MAREA_Sinteger32 MAREA_CALL MAREA_G_CThreadsHostThreadJoin(MAREA_HostContext *context, const MAREA_CThreadsThread *thread)
 {
     MAREA_Sinteger32 result = MAREA_SINTEGER_32(0);
 
-    if (MAREA_CThreadsJoin(context, *thread, &result) != MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) {
+    // INFO: a header of zeros names no thread, and the platform join of such a handle can crash.
+    if ((thread->handle == MAREA_UINTEGER_64(0)) || (MAREA_CThreadsJoin(context, *thread, &result) != MAREA_HOST_CONTEXT_EXCEPT_SUCCESS)) {
         MAREA_HostContextRaiseTrap(context, MAREA_HOST_TRAP_OUT_OF_MEMORY);
 
         return MAREA_SINTEGER_32(0);
@@ -44,34 +45,34 @@ static MAREA_Sinteger32 MAREA_CALL MAREA_CThreadsHostThreadJoin(MAREA_HostContex
     return result;
 }
 
-MAREA_HOST_FUNCTION(MAREA_CThreadsHostThreadJoin, MAREA_HOST_RETURNS(sinteger32), MAREA_HOST_CONTEXT, MAREA_HOST_BORROW(MAREA_CThreadsThread));
+MAREA_HOST_FUNCTION(MAREA_G_CThreadsHostThreadJoin, MAREA_HOST_RETURNS(sinteger32), MAREA_HOST_CONTEXT, MAREA_HOST_BORROW(MAREA_CThreadsThread));
 
-static void MAREA_CALL MAREA_CThreadsHostMutexInit(MAREA_HostContext *context, MAREA_CThreadsMutex *mutex)
+static void MAREA_CALL MAREA_G_CThreadsHostMutexInit(MAREA_HostContext *context, MAREA_CThreadsMutex *mutex)
 {
     if (MAREA_CThreadsMutexInit(context, mutex) != MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) {
         MAREA_HostContextRaiseTrap(context, MAREA_HOST_TRAP_OUT_OF_MEMORY);
     }
 }
 
-MAREA_HOST_FUNCTION(MAREA_CThreadsHostMutexInit, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_CONTEXT, MAREA_HOST_BORROW_MUTABLE(MAREA_CThreadsMutex));
+MAREA_HOST_FUNCTION(MAREA_G_CThreadsHostMutexInit, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_CONTEXT, MAREA_HOST_BORROW_MUTABLE(MAREA_CThreadsMutex));
 
-static void MAREA_CALL MAREA_CThreadsHostMutexLock(MAREA_HostContext *context, MAREA_CThreadsMutex *mutex)
+static void MAREA_CALL MAREA_G_CThreadsHostMutexLock(MAREA_HostContext *context, MAREA_CThreadsMutex *mutex)
 {
     if (MAREA_CThreadsMutexLock(context, mutex) != MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) {
         MAREA_HostContextRaiseTrap(context, MAREA_HOST_TRAP_OUT_OF_MEMORY);
     }
 }
 
-MAREA_HOST_FUNCTION(MAREA_CThreadsHostMutexLock, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_CONTEXT, MAREA_HOST_BORROW_MUTABLE(MAREA_CThreadsMutex));
+MAREA_HOST_FUNCTION(MAREA_G_CThreadsHostMutexLock, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_CONTEXT, MAREA_HOST_BORROW_MUTABLE(MAREA_CThreadsMutex));
 
-static void MAREA_CALL MAREA_CThreadsHostMutexUnlock(MAREA_HostContext *context, MAREA_CThreadsMutex *mutex)
+static void MAREA_CALL MAREA_G_CThreadsHostMutexUnlock(MAREA_HostContext *context, MAREA_CThreadsMutex *mutex)
 {
     if (MAREA_CThreadsMutexUnlock(context, mutex) != MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) {
         MAREA_HostContextRaiseTrap(context, MAREA_HOST_TRAP_OUT_OF_MEMORY);
     }
 }
 
-MAREA_HOST_FUNCTION(MAREA_CThreadsHostMutexUnlock, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_CONTEXT, MAREA_HOST_BORROW_MUTABLE(MAREA_CThreadsMutex));
+MAREA_HOST_FUNCTION(MAREA_G_CThreadsHostMutexUnlock, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_CONTEXT, MAREA_HOST_BORROW_MUTABLE(MAREA_CThreadsMutex));
 
 MAREA_HOST_FUNCTION(MAREA_CThreadsAtomic32Load, MAREA_HOST_RETURNS(sinteger32), MAREA_HOST_BORROW(MAREA_CThreadsAtomic32));
 MAREA_HOST_FUNCTION(MAREA_CThreadsAtomic32Store, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_BORROW_MUTABLE(MAREA_CThreadsAtomic32), MAREA_HOST_VALUE(sinteger32));
@@ -81,22 +82,22 @@ MAREA_HOST_FUNCTION(MAREA_CThreadsAtomic32Add, MAREA_HOST_RETURNS(sinteger32), M
 
 MAREA_TypeRegistryExcept MAREA_CALL MAREA_CThreadsLibraryRegister(MAREA_TypeRegistry *registry)
 {
-    MAREA_TypeRegistryExcept except = MAREA_G_REGISTER(registry, "thread_create", MAREA_CThreadsHostThreadCreate);
+    MAREA_TypeRegistryExcept except = MAREA_G_REGISTER(registry, "thread_create", MAREA_G_CThreadsHostThreadCreate);
 
     if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        except = MAREA_G_REGISTER(registry, "thread_join", MAREA_CThreadsHostThreadJoin);
+        except = MAREA_G_REGISTER(registry, "thread_join", MAREA_G_CThreadsHostThreadJoin);
     }
 
     if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        except = MAREA_G_REGISTER(registry, "mutex_init", MAREA_CThreadsHostMutexInit);
+        except = MAREA_G_REGISTER(registry, "mutex_init", MAREA_G_CThreadsHostMutexInit);
     }
 
     if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        except = MAREA_G_REGISTER(registry, "mutex_lock", MAREA_CThreadsHostMutexLock);
+        except = MAREA_G_REGISTER(registry, "mutex_lock", MAREA_G_CThreadsHostMutexLock);
     }
 
     if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        except = MAREA_G_REGISTER(registry, "mutex_unlock", MAREA_CThreadsHostMutexUnlock);
+        except = MAREA_G_REGISTER(registry, "mutex_unlock", MAREA_G_CThreadsHostMutexUnlock);
     }
 
     if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {

@@ -71,7 +71,7 @@ TEST(MAREAVectorRuntime, OpenGrowsToTheLargerOfFourAndTwiceTheCapacity)
         capacities.push_back(run.header.capacity);
     }
 
-    EXPECT_EQ(capacities, (std::vector<std::uint64_t>{ 4, 4, 4, 4, 8, 8, 8, 8, 16 }));
+    EXPECT_EQ(capacities, (std::vector<std::uint64_t>{ 4, 4, 4, 4, 8, 8, 8, 8, 16 })) << "The capacity must follow the growth rule.";
 }
 
 TEST(MAREAVectorRuntime, OpenAndCloseShiftTheTail)
@@ -85,11 +85,11 @@ TEST(MAREAVectorRuntime, OpenAndCloseShiftTheTail)
     run.MAREA_insert(1, 2);
     run.MAREA_insert(0, 0);
 
-    EXPECT_EQ(run.MAREA_values(), (std::vector<std::uint32_t>{ 0, 1, 2, 3 }));
+    EXPECT_EQ(run.MAREA_values(), (std::vector<std::uint32_t>{ 0, 1, 2, 3 })) << "The gap must take the new element and keep the order of the others.";
 
     MAREA_VectorClose(&run.header, 1, 4U);
 
-    EXPECT_EQ(run.MAREA_values(), (std::vector<std::uint32_t>{ 0, 2, 3 }));
+    EXPECT_EQ(run.MAREA_values(), (std::vector<std::uint32_t>{ 0, 2, 3 })) << "The close must remove one slot and keep the order of the others.";
 }
 
 TEST(MAREAVectorRuntime, ReserveShrinkAndGrowSetTheCapacity)
@@ -99,7 +99,7 @@ TEST(MAREAVectorRuntime, ReserveShrinkAndGrowSetTheCapacity)
     MAREA_Run run;
 
     MAREA_VectorReserve(&run.context, &run.header, 10, 4U, 4U);
-    EXPECT_EQ(run.header.capacity, 10U);
+    EXPECT_EQ(run.header.capacity, 10U) << "A reserve must give exactly the count.";
 
     MAREA_VectorReserve(&run.context, &run.header, 2, 4U, 4U);
     EXPECT_EQ(run.header.capacity, 10U) << "A smaller request does nothing.";
@@ -108,11 +108,11 @@ TEST(MAREAVectorRuntime, ReserveShrinkAndGrowSetTheCapacity)
     EXPECT_EQ(run.header.capacity, 50U) << "The need is larger than twice the capacity.";
 
     MAREA_VectorGrow(&run.context, &run.header, 51, 4U, 4U);
-    EXPECT_EQ(run.header.capacity, 100U);
+    EXPECT_EQ(run.header.capacity, 100U) << "The growth rule must double the capacity.";
 
     MAREA_VectorShrink(&run.context, &run.header, 4U, 4U);
     EXPECT_EQ(run.header.capacity, 0U) << "An empty vector holds no storage.";
-    EXPECT_EQ(run.header.data, 0U);
+    EXPECT_EQ(run.header.data, 0U) << "The storage must be given back.";
 }
 
 TEST(MAREAVectorRuntime, ARequestPastTheLargestSizeOrAFailedAllocationIsOutOfMemory)
@@ -121,20 +121,20 @@ TEST(MAREAVectorRuntime, ARequestPastTheLargestSizeOrAFailedAllocationIsOutOfMem
 
     MAREA_Run large;
 
-    EXPECT_EQ(MAREA_VectorMaxSize(4U), UINT64_C(0x1FFFFFFFFFFFFFFF));
-    EXPECT_EQ(MAREA_VectorMaxSize(0U), UINT64_C(0x7FFFFFFFFFFFFFFF));
+    EXPECT_EQ(MAREA_VectorMaxSize(4U), UINT64_C(0x1FFFFFFFFFFFFFFF)) << "The limit is the byte limit over the stride.";
+    EXPECT_EQ(MAREA_VectorMaxSize(0U), UINT64_C(0x7FFFFFFFFFFFFFFF)) << "The stride 0 has the byte limit as its limit.";
 
     MAREA_VectorReserve(&large.context, &large.header, MAREA_VectorMaxSize(4U) + 1U, 4U, 4U);
 
-    EXPECT_EQ(MAREA_HostContextGetTrap(&large.context), MAREA_HOST_TRAP_OUT_OF_MEMORY);
-    EXPECT_EQ(large.header.capacity, 0U);
+    EXPECT_EQ(MAREA_HostContextGetTrap(&large.context), MAREA_HOST_TRAP_OUT_OF_MEMORY) << "A request that cannot be met must raise the out of memory trap.";
+    EXPECT_EQ(large.header.capacity, 0U) << "A rejected request must leave the capacity as it was.";
 
     MAREA_Run failing;
 
-    ASSERT_EQ(MAREA_HostContextInitialize(&failing.context, &MAREA_noBlock, &MAREA_noRelease), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_HostContextInitialize(&failing.context, &MAREA_noBlock, &MAREA_noRelease), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) << "The context must take the failing hooks.";
 
     MAREA_VectorOpen(&failing.context, &failing.header, 0, 4U, 4U);
 
-    EXPECT_EQ(MAREA_HostContextGetTrap(&failing.context), MAREA_HOST_TRAP_OUT_OF_MEMORY);
-    EXPECT_EQ(failing.header.size, 0U);
+    EXPECT_EQ(MAREA_HostContextGetTrap(&failing.context), MAREA_HOST_TRAP_OUT_OF_MEMORY) << "A request that cannot be met must raise the out of memory trap.";
+    EXPECT_EQ(failing.header.size, 0U) << "A failed growth must leave the size as it was.";
 }

@@ -1,11 +1,6 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 
-// Adapted from this project's own reference material on real thread, mutex and atomic behavior
-// (create and join a real thread, lock and unlock a real mutex, order a real atomic): the raw
-// thread lifecycle (create, run, join returns the entry result), the ordering a mutex gives a
-// value several threads touch, and the read-modify-write an atomic add gives without a mutex.
-
 #include "tests/dependencies.hpp"
 
 #include "marea/base/MAREACThreadsRuntime.h"
@@ -98,13 +93,13 @@ TEST(MAREACThreadsRuntime, MutexInitLockUnlockOrdersASharedCounterAcrossThreads)
     MAREA_CThreadsThread first{};
     MAREA_CThreadsThread second{};
 
-    ASSERT_EQ(MAREA_CThreadsCreate(&context, &MAREA_threadEntryIncrementsUnderMutex, &argument, &first), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS);
-    ASSERT_EQ(MAREA_CThreadsCreate(&context, &MAREA_threadEntryIncrementsUnderMutex, &argument, &second), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_CThreadsCreate(&context, &MAREA_threadEntryIncrementsUnderMutex, &argument, &first), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) << "The thread must be created.";
+    ASSERT_EQ(MAREA_CThreadsCreate(&context, &MAREA_threadEntryIncrementsUnderMutex, &argument, &second), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) << "The thread must be created.";
 
     MAREA_Sinteger32 unused{ 0 };
 
-    ASSERT_EQ(MAREA_CThreadsJoin(&context, first, &unused), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS);
-    ASSERT_EQ(MAREA_CThreadsJoin(&context, second, &unused), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_CThreadsJoin(&context, first, &unused), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) << "The thread must be joined.";
+    ASSERT_EQ(MAREA_CThreadsJoin(&context, second, &unused), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) << "The thread must be joined.";
 
     EXPECT_EQ(counter, 2000) << "Without a lost update, the two threads together give exactly 2000.";
 }
@@ -146,13 +141,13 @@ TEST(MAREACThreadsRuntime, Atomic32AddFromManyRealThreadsLosesNoUpdate)
     MAREA_CThreadsThread first{};
     MAREA_CThreadsThread second{};
 
-    ASSERT_EQ(MAREA_CThreadsCreate(&context, &MAREA_threadEntryAddsToAtomic, &atomic, &first), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS);
-    ASSERT_EQ(MAREA_CThreadsCreate(&context, &MAREA_threadEntryAddsToAtomic, &atomic, &second), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_CThreadsCreate(&context, &MAREA_threadEntryAddsToAtomic, &atomic, &first), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) << "The thread must be created.";
+    ASSERT_EQ(MAREA_CThreadsCreate(&context, &MAREA_threadEntryAddsToAtomic, &atomic, &second), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) << "The thread must be created.";
 
     MAREA_Sinteger32 unused{ 0 };
 
-    ASSERT_EQ(MAREA_CThreadsJoin(&context, first, &unused), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS);
-    ASSERT_EQ(MAREA_CThreadsJoin(&context, second, &unused), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_CThreadsJoin(&context, first, &unused), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) << "The thread must be joined.";
+    ASSERT_EQ(MAREA_CThreadsJoin(&context, second, &unused), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) << "The thread must be joined.";
 
     EXPECT_EQ(MAREA_CThreadsAtomic32Load(&atomic), 2000) << "No update is lost between the two real threads.";
 }
