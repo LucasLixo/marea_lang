@@ -144,7 +144,8 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_ComparisonOperand(MAREA_CgenGenerator
         }
     }
 
-    MAREA_CGEN_TRY(MAREA_CgenWriteValue(generator, node, hint, outValue));
+    // INFO: an operand is only borrowed, so a value that is built for the comparison is destroyed with its block.
+    MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, node, hint, outValue));
 
     if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
         return MAREA_CGEN_EXCEPT_SUCCESS;

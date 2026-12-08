@@ -439,3 +439,10 @@ TEST(MAREACgenVectorLibrary, AnAssignmentToTheDataOfAVariantDestroysTheOldValue)
 
     EXPECT_EQ(MAREA_runGeneratedOnly(MAREA_HOLDER + "function f(): sinteger32 local held: Holder = Holder.Some(" + MAREA_V + "{ 1 }); held.items = " + MAREA_V + "{ 2 }; " + MAREA_THREE + "held.items = move v; return 1; end"), "");
 }
+
+TEST(MAREACgenVectorLibrary, AComparedTemporaryEnumThatHoldsAVectorIsDestroyed)
+{
+    GTEST_COUT << "Validating an enum that a call makes only to be compared gives its storage back, also in the test of a loop." << std::endl;
+
+    EXPECT_EQ(MAREA_runGeneratedOnly(MAREA_HOLDER + "function make(): Holder return Holder.Some(" + MAREA_V + "{ 1 }); end function f(): sinteger32 local turns: sinteger32 = 0; while (turns < 3) and (make() != Holder.None) do turns += 1; end return turns; end"), "");
+}
