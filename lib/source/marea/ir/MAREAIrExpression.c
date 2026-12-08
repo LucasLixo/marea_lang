@@ -280,7 +280,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsLocalTypeAliasName(const MAREA_IrConte
 }
 
 // INFO: a call through a member access, recv.name(...) or Type.name(...), finds name in the implementation blocks of the unit. A type name written before the member is a static call and passes every parameter. A value is a method call: its type must be a plain name, with no type argument, and the function must start with self, which the receiver supplies, so one parameter is skipped. A receiver of another unit has no implementation here, so it fills nothing.
-static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindMemberFunction(const MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, MAREA_IntegerSize *outSkipped)
+static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindMemberFunction(MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, MAREA_IntegerSize *outSkipped)
 {
     const MAREA_SemaTypedNode *receiver = MAREA_IrTypedChildAt(callee, MAREA_INTEGER_SIZE(0));
 
@@ -336,7 +336,7 @@ static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindMemberFunction(const MA
 }
 
 // INFO: the function whose parameter list a call is filled against, and how many leading parameters the call supplies on its own (the self of a method call).
-static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindCallee(const MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, MAREA_IntegerSize *outSkipped)
+static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindCallee(MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, MAREA_IntegerSize *outSkipped)
 {
     *outSkipped = MAREA_INTEGER_SIZE(0);
 
