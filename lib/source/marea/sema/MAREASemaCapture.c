@@ -442,8 +442,14 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_Scan(MAREA_SemaContext *context, cons
     case MAREA_AST_KIND_FIELD_ENTRY:
         return MAREA_G_ScanChildren(context, node, 1, COUNT);
     case MAREA_AST_KIND_FOR_RANGE_STATEMENT:
-    case MAREA_AST_KIND_WITH_STATEMENT:
         return MAREA_G_ScanChildren(context, node, 1, COUNT);
+    case MAREA_AST_KIND_WITH_STATEMENT:
+    {
+        // INFO: the children are the source, the declared name and the body.
+        const MAREA_SemaExcept SOURCE_RESULT = MAREA_G_ScanChildren(context, node, 0, 1);
+
+        return (SOURCE_RESULT != MAREA_SEMA_EXCEPT_SUCCESS) ? SOURCE_RESULT : MAREA_G_ScanChildren(context, node, 2, COUNT);
+    }
     case MAREA_AST_KIND_FOR_EACH_STATEMENT:
     {
         // INFO: the children are the loop names, the collection and the body; a mutable loop writes what it walks.

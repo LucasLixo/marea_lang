@@ -124,3 +124,12 @@ TEST(MAREASemaBorrowLive, ParenthesesDoNotHideAPlaceFromTheForkJoinRule)
 
     EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); local q: P = make(); fork_join spawn r(p, p); w((p), q); end end"), Codes{ PARALLEL }) << "A parenthesized write borrow in the block must raise 3074.";
 }
+
+TEST(MAREASemaBorrowLive, SourceOfAWithBlockIsAUseInTheForkJoinBlock)
+{
+    GTEST_COUT << "Validating a with block over a value that a worker writes is a use of it." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); local q: P = make(); fork_join spawn w(p, q); with p as view do end end end"), Codes{ PARALLEL }) << "A with over a value that a worker writes must raise 3074.";
+
+    EXPECT_TRUE(MAREA_codesOf("function f() local p: P = make(); fork_join spawn r(p, p); with p as view do end end end").empty()) << "A with over a value that a worker only reads must raise nothing.";
+}
