@@ -602,3 +602,17 @@ TEST(MAREASemaLayout, ConvertComparesThePack)
         EXPECT_EQ(fixture.MAREA_semaCodes(), std::vector<MAREA_Uinteger32>{ 3011 }) << "The second field is at offset 2 in P and at offset 4 in Q: " << layout;
     }
 }
+
+TEST(MAREASemaLayout, SizeThatDoesNotFitIsUndecided)
+{
+    GTEST_COUT << "Validating a size above the limit is undecided and never wraps to a small number." << std::endl;
+
+    // 2^61 elements of 8 bytes are 2^64 bytes.
+    MAREA_expectUndecided("namespace main; structure S a: demo.array<uinteger64, 2305843009213693952>; end", MAREA_AST_KIND_STRUCTURE_DECLARATION, 0, MAREA_SEMA_MEASURE_REASON_UNRESOLVED, 1);
+
+    // The two counts multiply to 2^64.
+    MAREA_expectUndecided("namespace main; structure S a: demo.array<demo.array<uinteger8, 4294967296>, 4294967296>; end", MAREA_AST_KIND_STRUCTURE_DECLARATION, 0, MAREA_SEMA_MEASURE_REASON_UNRESOLVED, 1);
+
+    // Each field fits and the two together do not.
+    MAREA_expectUndecided("namespace main; structure S a: demo.array<uinteger8, 9223372036854775807>; b: demo.array<uinteger8, 9223372036854775807>; c: uinteger32; end", MAREA_AST_KIND_STRUCTURE_DECLARATION, 0, MAREA_SEMA_MEASURE_REASON_UNRESOLVED, 3);
+}

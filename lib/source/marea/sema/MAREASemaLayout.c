@@ -42,6 +42,9 @@ static const MAREA_G_PrimitiveWidth MAREA_G_WIDTHS[] = {
 // INFO: how many declarations one measure may visit. A fan-out of nested structures grows with the power of the depth, so the budget keeps the cost bounded.
 #define MAREA_G_MEASURE_BUDGET MAREA_UINTEGER_64(1048576)
 
+// INFO: the largest size sema measures. Two sizes under it and any padding add up with no overflow.
+#define MAREA_G_SIZE_LIMIT (MAREA_UINTEGER_64(1) << 62)
+
 // INFO: what one measure knows about a declaration. The layout is measured when the reason is none. The type is comparable when the convert check can use it: a primitive or a structure at every level, and a c structure only holds c structures.
 typedef struct MAREA_G_Measure
 {
@@ -134,6 +137,11 @@ static MAREA_IntegerSize MAREA_CALL MAREA_G_CountMembers(const MAREA_AstNode *de
     return MAREA_G_CountChildren(declaration, (MAREA_G_IsKind(declaration, MAREA_AST_KIND_ENUM_DECLARATION) == MAREA_BOOLEAN_TRUE) ? MAREA_AST_KIND_VARIANT_DECLARATION : MAREA_AST_KIND_FIELD_DECLARATION);
 }
 
+static MAREA_Boolean MAREA_CALL MAREA_G_IsMeasurableSize(MAREA_Uinteger64 size, MAREA_Uinteger64 repeat)
+{
+    return ((repeat == 0) || (size <= (MAREA_G_SIZE_LIMIT / repeat))) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+}
+
 static const MAREA_G_PrimitiveWidth *MAREA_CALL MAREA_G_FindWidth(const MAREA_Character8 *name, MAREA_IntegerSize length)
 {
     for (MAREA_IntegerSize index = 0; index < MAREA_ARRAY_SIZE(MAREA_G_WIDTHS); ++index) {
@@ -212,7 +220,16 @@ static void MAREA_CALL MAREA_G_ClassifyType(const MAREA_SemaContext *context, co
             outShape->alignment = outShape->size;
         }
 
-        outShape->repeat = ((outShape->isRun == MAREA_BOOLEAN_TRUE) ? outShape->repeat : 1) * run.count;
+        const MAREA_Uinteger64 INNER_REPEAT = (outShape->isRun == MAREA_BOOLEAN_TRUE) ? outShape->repeat : 1;
+
+        if (MAREA_G_IsMeasurableSize(INNER_REPEAT, run.count) == MAREA_BOOLEAN_FALSE) {
+            outShape->kind = MAREA_G_SHAPE_KIND_UNDECIDED;
+            outShape->reason = MAREA_SEMA_MEASURE_REASON_UNRESOLVED;
+
+            return;
+        }
+
+        outShape->repeat = (INNER_REPEAT * run.count);
         outShape->isRun = MAREA_BOOLEAN_TRUE;
 
         return;
@@ -361,9 +378,17 @@ static MAREA_Boolean MAREA_CALL MAREA_G_PlaceShape(MAREA_G_State *state, MAREA_G
         parent->comparable = MAREA_BOOLEAN_FALSE;
     }
 
-    *outOffset = MAREA_G_Place(cursor, (size * shape->repeat), natural, shape->explicitAlignment);
+    if (MAREA_G_IsMeasurableSize(size, shape->repeat) == MAREA_BOOLEAN_TRUE) {
+        *outOffset = MAREA_G_Place(cursor, (size * shape->repeat), natural, shape->explicitAlignment);
 
-    return MAREA_BOOLEAN_TRUE;
+        if (cursor->offset <= MAREA_G_SIZE_LIMIT) {
+            return MAREA_BOOLEAN_TRUE;
+        }
+    }
+
+    parent->reason = MAREA_SEMA_MEASURE_REASON_UNRESOLVED;
+
+    return MAREA_BOOLEAN_FALSE;
 }
 
 // INFO: the layout of the rules of C, for both values of the layout key: each field at the next multiple of its alignment, a pack caps that alignment, an align raises the one of the structure or of a field. The fields stay in the order written. The offset of each field goes to slots when it is given.
@@ -630,6 +655,10 @@ MAREA_Boolean MAREA_CALL MAREA_SemaMeasureWrittenType(const MAREA_SemaContext *c
     MAREA_G_ClassifyType(context, type, 0, &shape);
 
     if (shape.kind == MAREA_G_SHAPE_KIND_PRIMITIVE) {
+        if (MAREA_G_IsMeasurableSize(shape.size, shape.repeat) == MAREA_BOOLEAN_FALSE) {
+            return MAREA_BOOLEAN_FALSE;
+        }
+
         *outSize = shape.size * shape.repeat;
         *outAlignment = (shape.alignment > 0) ? shape.alignment : shape.size;
 
@@ -650,7 +679,7 @@ MAREA_Boolean MAREA_CALL MAREA_SemaMeasureWrittenType(const MAREA_SemaContext *c
         MAREA_G_MeasureDeclaration(&state, shape.declaration, 0, MAREA_NULLPTR, &measure);
     }
 
-    if (measure.reason != MAREA_SEMA_MEASURE_REASON_NONE) {
+    if ((measure.reason != MAREA_SEMA_MEASURE_REASON_NONE) || (MAREA_G_IsMeasurableSize(measure.size, shape.repeat) == MAREA_BOOLEAN_FALSE)) {
         return MAREA_BOOLEAN_FALSE;
     }
 
