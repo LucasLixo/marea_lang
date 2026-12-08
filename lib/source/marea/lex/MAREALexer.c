@@ -62,6 +62,10 @@ MAREA_LexExcept MAREA_CALL MAREA_LexCursorReportDiagnostic(const MAREA_LexCursor
 
 static MAREA_LexExcept MAREA_CALL MAREA_G_LexTokenListGrow(MAREA_TokenList *list)
 {
+    if (list->capacity > (MAREA_INTEGER_SIZE_MAXIMUM / (MAREA_INTEGER_SIZE(2) * sizeof(MAREA_Token)))) {
+        return MAREA_LEX_EXCEPT_ERROR_OUT_OF_MEMORY;
+    }
+
     const MAREA_IntegerSize newCapacity = (list->capacity == MAREA_INTEGER_SIZE(0)) ? MAREA_LEX_TOKEN_LIST_INITIAL_CAPACITY : (list->capacity * MAREA_INTEGER_SIZE(2));
 
     MAREA_Null newItemsMemory = MAREA_NULLPTR;
