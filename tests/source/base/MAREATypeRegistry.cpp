@@ -257,6 +257,31 @@ TEST(MAREATypeRegistry, AHostMayReplaceARuntimeFunction)
     EXPECT_EQ(MAREA_TypeRegistryFindRuntimeFunction(fixture.registry, "alloc", MAREA_INTEGER_SIZE(5)), reinterpret_cast<MAREA_Null>(&MAREA_hostFunction)) << "The replacement must be found back.";
 }
 
+TEST(MAREATypeRegistry, EachRuntimeHookKeepsItsOwnLastReplacement)
+{
+    GTEST_COUT << "Validating alloc and free are held apart and the last replacement of a hook wins." << std::endl;
+
+    MAREA_RegistryFixture fixture;
+
+    MAREA_Sinteger32 first{ 0 };
+
+    MAREA_Sinteger32 second{ 0 };
+
+    EXPECT_EQ(MAREA_TypeRegistryFindRuntimeFunction(fixture.registry, "free", MAREA_INTEGER_SIZE(4)), nullptr) << "A hook that no host replaced has no replacement.";
+
+    ASSERT_EQ(MAREA_TypeRegistryReplaceRuntimeFunction(fixture.registry, "alloc", MAREA_INTEGER_SIZE(5), &first), MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) << "Replacing alloc must succeed.";
+
+    ASSERT_EQ(MAREA_TypeRegistryReplaceRuntimeFunction(fixture.registry, "free", MAREA_INTEGER_SIZE(4), &first), MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) << "Replacing free must succeed.";
+
+    ASSERT_EQ(MAREA_TypeRegistryReplaceRuntimeFunction(fixture.registry, "alloc", MAREA_INTEGER_SIZE(5), &second), MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) << "A second replacement of alloc must succeed.";
+
+    EXPECT_EQ(MAREA_TypeRegistryFindRuntimeFunction(fixture.registry, "alloc", MAREA_INTEGER_SIZE(5)), static_cast<MAREA_Null>(&second)) << "The last replacement of alloc must win.";
+
+    EXPECT_EQ(MAREA_TypeRegistryFindRuntimeFunction(fixture.registry, "free", MAREA_INTEGER_SIZE(4)), static_cast<MAREA_Null>(&first)) << "Replacing alloc again must not touch free.";
+
+    EXPECT_EQ(MAREA_TypeRegistryFindRuntimeFunction(fixture.registry, "not_a_hook", MAREA_INTEGER_SIZE(10)), nullptr) << "A name that is no hook has no replacement.";
+}
+
 TEST(MAREATypeRegistry, ReplacingAnUnknownRuntimeFunctionIsRejected)
 {
     GTEST_COUT << "Validating a host cannot replace a name that is not a runtime hook the registry declares." << std::endl;

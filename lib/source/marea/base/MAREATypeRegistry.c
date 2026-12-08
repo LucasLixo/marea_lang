@@ -35,14 +35,6 @@ typedef struct MAREA_G_DependencyEntry
     MAREA_LibraryMask dependsOn;
 } MAREA_G_DependencyEntry;
 
-// INFO: one runtime hook a host may replace, and its current implementation.
-typedef struct MAREA_G_RuntimeHookEntry
-{
-    const MAREA_Character8 *name;
-    MAREA_IntegerSize nameLength;
-    MAREA_Null functionPointer;
-} MAREA_G_RuntimeHookEntry;
-
 // INFO: the runtime hooks the registry declares; a host may replace one through
 // MAREA_TypeRegistryReplaceRuntimeFunction, never by registering a new name under c or marea.
 static const MAREA_Character8 *const MAREA_G_RUNTIME_HOOK_NAMES[] = { "alloc", "free" };
@@ -53,7 +45,6 @@ struct MAREA_TypeRegistry
     MAREA_G_TypeEntry *types;
     MAREA_G_FunctionEntry *functions;
     MAREA_G_DependencyEntry *dependencies;
-    MAREA_G_RuntimeHookEntry *hooks;
     MAREA_G_MacroEntry *macros;
     MAREA_IntegerSize macroCount;
     MAREA_IntegerSize macroCapacity;
@@ -63,9 +54,9 @@ struct MAREA_TypeRegistry
     MAREA_IntegerSize functionCapacity;
     MAREA_IntegerSize dependencyCount;
     MAREA_IntegerSize dependencyCapacity;
-    MAREA_IntegerSize hookCount;
-    MAREA_IntegerSize hookCapacity;
+    MAREA_Null hooks[MAREA_ARRAY_SIZE(MAREA_G_RUNTIME_HOOK_NAMES)];
     MAREA_LibraryMask enabledMask;
+    MAREA_PADDING_64(4)
 };
 
 static MAREA_Boolean MAREA_CALL MAREA_G_TextEquals(const MAREA_Character8 *left, MAREA_IntegerSize leftLength, const MAREA_Character8 *right, MAREA_IntegerSize rightLength)
@@ -133,7 +124,6 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryCreate(MAREA_Arena *arena,
     registry->types = MAREA_NULLPTR;
     registry->functions = MAREA_NULLPTR;
     registry->dependencies = MAREA_NULLPTR;
-    registry->hooks = MAREA_NULLPTR;
     registry->macros = MAREA_NULLPTR;
     registry->macroCount = MAREA_INTEGER_SIZE(0);
     registry->macroCapacity = MAREA_INTEGER_SIZE(0);
@@ -143,9 +133,8 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryCreate(MAREA_Arena *arena,
     registry->functionCapacity = MAREA_INTEGER_SIZE(0);
     registry->dependencyCount = MAREA_INTEGER_SIZE(0);
     registry->dependencyCapacity = MAREA_INTEGER_SIZE(0);
-    registry->hookCount = MAREA_INTEGER_SIZE(0);
-    registry->hookCapacity = MAREA_INTEGER_SIZE(0);
     registry->enabledMask = enabledMask;
+    memset(registry->hooks, 0, sizeof(registry->hooks));
 
     *outRegistry = registry;
 
@@ -335,59 +324,45 @@ MAREA_HostFunction MAREA_CALL MAREA_TypeRegistryFindFunction(const MAREA_TypeReg
     return MAREA_NULLPTR;
 }
 
-static MAREA_Boolean MAREA_CALL MAREA_G_IsRuntimeHookName(const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
+// INFO: the position of name in MAREA_G_RUNTIME_HOOK_NAMES, or the size of that table when name is no runtime hook.
+static MAREA_IntegerSize MAREA_CALL MAREA_G_RuntimeHookIndex(const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
 {
-    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < MAREA_ARRAY_SIZE(MAREA_G_RUNTIME_HOOK_NAMES); ++index) {
-        if (MAREA_G_TextEquals(name, nameLength, MAREA_G_RUNTIME_HOOK_NAMES[index], (MAREA_IntegerSize)strlen(MAREA_G_RUNTIME_HOOK_NAMES[index])) == MAREA_BOOLEAN_TRUE) {
-            return MAREA_BOOLEAN_TRUE;
-        }
+    MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0);
+
+    while ((index < MAREA_ARRAY_SIZE(MAREA_G_RUNTIME_HOOK_NAMES)) && (MAREA_G_TextEquals(name, nameLength, MAREA_G_RUNTIME_HOOK_NAMES[index], (MAREA_IntegerSize)strlen(MAREA_G_RUNTIME_HOOK_NAMES[index])) == MAREA_BOOLEAN_FALSE)) {
+        ++index;
     }
 
-    return MAREA_BOOLEAN_FALSE;
+    return index;
 }
 
-// INFO: the runtime-hook allow list: a name MAREA_G_IsRuntimeHookName does not know is rejected, so a
-// host never replaces an arbitrary name under the guise of a hook.
+// INFO: the runtime-hook allow list: a host never replaces an arbitrary name under the guise of a hook.
 MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryReplaceRuntimeFunction(MAREA_TypeRegistry *registry, const MAREA_Character8 *name, MAREA_IntegerSize nameLength, MAREA_Null functionPointer)
 {
     if ((registry == MAREA_NULLPTR) || (name == MAREA_NULLPTR) || (functionPointer == MAREA_NULLPTR)) {
         return MAREA_TYPE_REGISTRY_EXCEPT_ERROR_NULL_POINTER;
     }
 
-    if (MAREA_G_IsRuntimeHookName(name, nameLength) == MAREA_BOOLEAN_FALSE) {
+    const MAREA_IntegerSize INDEX = MAREA_G_RuntimeHookIndex(name, nameLength);
+
+    if (INDEX == MAREA_ARRAY_SIZE(MAREA_G_RUNTIME_HOOK_NAMES)) {
         return MAREA_TYPE_REGISTRY_EXCEPT_ERROR_UNKNOWN_RUNTIME_FUNCTION;
     }
 
-    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < registry->hookCount; ++index) {
-        if (MAREA_G_TextEquals(registry->hooks[index].name, registry->hooks[index].nameLength, name, nameLength) == MAREA_BOOLEAN_TRUE) {
-            registry->hooks[index].functionPointer = functionPointer;
+    registry->hooks[INDEX] = functionPointer;
 
-            return MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
-        }
-    }
-
-    MAREA_TypeRegistryExcept except = MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
-
-    const MAREA_G_RuntimeHookEntry ENTRY = { .name = name, .nameLength = nameLength, .functionPointer = functionPointer };
-
-    MAREA_G_PUSH(registry, registry->hooks, registry->hookCount, registry->hookCapacity, MAREA_G_RuntimeHookEntry, ENTRY, &except);
-
-    return except;
+    return MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;
 }
 
 MAREA_Null MAREA_CALL MAREA_TypeRegistryFindRuntimeFunction(const MAREA_TypeRegistry *registry, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
 {
-    if ((registry == MAREA_NULLPTR) || (MAREA_G_IsRuntimeHookName(name, nameLength) == MAREA_BOOLEAN_FALSE)) {
+    if (registry == MAREA_NULLPTR) {
         return MAREA_NULLPTR;
     }
 
-    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < registry->hookCount; ++index) {
-        if (MAREA_G_TextEquals(registry->hooks[index].name, registry->hooks[index].nameLength, name, nameLength) == MAREA_BOOLEAN_TRUE) {
-            return registry->hooks[index].functionPointer;
-        }
-    }
+    const MAREA_IntegerSize INDEX = MAREA_G_RuntimeHookIndex(name, nameLength);
 
-    return MAREA_NULLPTR;
+    return (INDEX < MAREA_ARRAY_SIZE(MAREA_G_RUNTIME_HOOK_NAMES)) ? registry->hooks[INDEX] : MAREA_NULLPTR;
 }
 
 MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryRegisterInternalMacro(MAREA_TypeRegistry *registry, MAREA_LibraryFlag owner, const MAREA_MacroDescriptor *descriptor)
