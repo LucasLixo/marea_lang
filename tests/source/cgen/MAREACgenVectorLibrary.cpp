@@ -455,3 +455,10 @@ TEST(MAREACgenVectorLibrary, ACopyOfATemporaryDestroysTheTemporary)
 
     EXPECT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
 }
+
+TEST(MAREACgenVectorLibrary, ABorrowedVectorConstantIsDestroyed)
+{
+    GTEST_COUT << "Validating a vector constant that is only borrowed, by its name or through its type, gives its storage back." << std::endl;
+
+    EXPECT_EQ(MAREA_runGeneratedOnly("constant NUMBERS: " + MAREA_V + " = " + MAREA_V + "{ 1, 2 }; structure Table end implementation Table constant ROWS: " + MAREA_V + " = " + MAREA_V + "{ 3 }; end function plain(): uinteger64 return NUMBERS.size(); end function qualified(): uinteger64 return Table.ROWS.size(); end"), "");
+}

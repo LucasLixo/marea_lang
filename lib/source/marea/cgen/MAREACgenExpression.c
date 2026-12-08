@@ -602,8 +602,9 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWritePlace(MAREA_CgenGenerator *generator,
 
         MAREA_CGEN_TRY(MAREA_G_ReadQualified(generator, node, &qualified, outPlace));
 
+        // INFO: a constant or a variant is built here, so it has no owner yet and the block destroys it.
         if (qualified == MAREA_BOOLEAN_TRUE) {
-            return MAREA_CGEN_EXCEPT_SUCCESS;
+            return (generator->functionFailed == MAREA_BOOLEAN_TRUE) ? MAREA_CGEN_EXCEPT_SUCCESS : MAREA_CgenHold(generator, node, outPlace);
         }
 
         return MAREA_G_WriteMemberPlace(generator, node, outPlace);
@@ -615,8 +616,10 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWritePlace(MAREA_CgenGenerator *generator,
         MAREA_CgenSnapshot(generator, outPlace);
     }
 
-    // INFO: a value that is only borrowed here has no owner yet, so the block destroys it.
-    if ((generator->functionFailed == MAREA_BOOLEAN_FALSE) && (MAREA_IrNodeGetKind(node) != MAREA_IR_KIND_IDENTIFIER)) {
+    const MAREA_Boolean LOCAL = ((MAREA_IrNodeGetKind(node) == MAREA_IR_KIND_IDENTIFIER) && (MAREA_CgenFindSymbol(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node)) != MAREA_NULLPTR));
+
+    // INFO: a value that is only borrowed here has no owner yet, so the block destroys it. A local keeps its own.
+    if ((generator->functionFailed == MAREA_BOOLEAN_FALSE) && (LOCAL == MAREA_BOOLEAN_FALSE)) {
         MAREA_CGEN_TRY(MAREA_CgenHold(generator, node, outPlace));
     }
 
