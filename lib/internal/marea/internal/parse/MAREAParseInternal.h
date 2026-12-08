@@ -264,9 +264,8 @@ MAREA_BEGIN_EXTERN_C
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_AstNode *MAREA_CALL MAREA_ParseExpression(MAREA_ParseState * state);
 
     /**
-     * @brief Parses a block: statements up to end, the end of file, or the start of a top level
-     * declaration. The words elseif, else, case and default are reported as UNEXPECTED_TOKEN and
-     * skipped, because every branch has its own end. The terminator is not consumed.
+     * @brief Parses a block: statements up to end, elseif, else, case, default, the end of file, an
+     * attribute, or the start of a top level declaration. The terminator is not consumed.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_AstNode *MAREA_CALL MAREA_ParseBlock(MAREA_ParseState * state);
 
