@@ -5,6 +5,7 @@
 
 #include "tests/MAREAParityHelpers.hpp"
 
+#include <clocale>
 #include <cstdint>
 #include <limits>
 #include <string>
@@ -393,4 +394,21 @@ TEST(MAREACgenScalar, SameModuleWithCompositesGivesTheSameText)
     ASSERT_TRUE(FIRST.cgenOk) << "The module must generate: " << MAREA_parityCodes(FIRST.cgenCodes);
 
     EXPECT_EQ(FIRST.cText, SECOND.cText) << "The same module must give the same text.";
+}
+
+TEST(MAREACgenScalar, AFloatLiteralDoesNotDependOnTheLocaleOfTheHost)
+{
+    GTEST_COUT << "Validating a float literal is written the same when the host uses a comma as the decimal point." << std::endl;
+
+    const std::string BEFORE{ std::setlocale(LC_NUMERIC, nullptr) };
+
+    if (std::setlocale(LC_NUMERIC, "pt_BR.UTF-8") == nullptr) {
+        GTEST_SKIP() << "This host has no pt_BR.UTF-8 locale.";
+    }
+
+    const MAREA_ParityResult RESULT{ MAREA_parityCheck("namespace main; function f(): float64 return 1.5; end", {}) };
+
+    MAREA_IGNORE(std::setlocale(LC_NUMERIC, BEFORE.c_str()));
+
+    EXPECT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
 }

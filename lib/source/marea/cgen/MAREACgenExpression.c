@@ -3,6 +3,7 @@
 
 #include "marea/internal/cgen/MAREACgenInternal.h"
 
+#include <locale.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -19,17 +20,24 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ParseFloat(const MAREA_Character8 *text,
     MAREA_Character8 buffer[MAREA_CGEN_LITERAL_LIMIT];
     MAREA_IntegerSize used = MAREA_INTEGER_SIZE(0);
 
+    // INFO: strtod reads the decimal point of the host locale, so the point of the source is written in that form.
+    const MAREA_Character8 *point = localeconv()->decimal_point;
+    const MAREA_IntegerSize POINT_LENGTH = (MAREA_IntegerSize)strlen(point);
+
     for (MAREA_IntegerSize position = MAREA_INTEGER_SIZE(0); position < length; position = (position + MAREA_INTEGER_SIZE(1))) {
         if (text[position] == '_') {
             continue;
         }
 
-        if (used >= (MAREA_CGEN_LITERAL_LIMIT - MAREA_INTEGER_SIZE(1))) {
+        const MAREA_Boolean IS_POINT = (text[position] == '.');
+        const MAREA_IntegerSize COUNT = (IS_POINT == MAREA_BOOLEAN_TRUE) ? POINT_LENGTH : MAREA_INTEGER_SIZE(1);
+
+        if ((used + COUNT) >= MAREA_CGEN_LITERAL_LIMIT) {
             return MAREA_BOOLEAN_FALSE;
         }
 
-        buffer[used] = text[position];
-        used = (used + MAREA_INTEGER_SIZE(1));
+        memcpy(&buffer[used], ((IS_POINT == MAREA_BOOLEAN_TRUE) ? point : &text[position]), COUNT);
+        used = (used + COUNT);
     }
 
     buffer[used] = '\0';
