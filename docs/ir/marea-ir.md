@@ -267,8 +267,9 @@ loop body, a branch, an `if`, a `do ... end` scope) gets the destroys of its own
 - **Fall through.** The destroys are appended at the end of the block, unless the block already ends in a `return`,
   `break` or `continue` (a jump leaves them in front of the jump instead). A loop body therefore destroys its
   locals once per iteration.
-- **Early exit.** A `return`, `break` or `continue` that leaves the block is replaced by `BLOCK(destroy..., jump)`,
-  with a fresh `DESTROY_CALL` set for each exit (a node is never shared between two places). A `return` leaves every
+- **Early exit.** A `return`, `break` or `continue` that leaves the block is replaced by `BLOCK(destroy..., jump)`.
+  Only the locals declared before that statement are destroyed: a jump in front of a local gets no destroy for it. The
+  exit gets a fresh `DESTROY_CALL` set (a node is never shared between two places). A `return` leaves every
   enclosing block, so it also leaves the inner blocks of a nested loop; a `break` or `continue` is wrapped only up to
   the nearest `WHILE_STATEMENT` or `FOR_EACH_STATEMENT`, which it targets, so it never destroys a local of a block
   outside its own loop. The inner block wraps first, so the destroys of the inner locals run before those of the
