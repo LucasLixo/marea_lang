@@ -133,3 +133,14 @@ TEST(MAREASemaBorrowLive, SourceOfAWithBlockIsAUseInTheForkJoinBlock)
 
     EXPECT_TRUE(MAREA_codesOf("function f() local p: P = make(); fork_join spawn r(p, p); with p as view do end end end").empty()) << "A with over a value that a worker only reads must raise nothing.";
 }
+
+TEST(MAREASemaBorrowLive, MoveOrChangingMethodInTheForkJoinBlockIsAWrite)
+{
+    GTEST_COUT << "Validating the block cannot move or change in place a value that a worker reads." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); fork_join spawn r(p, p); local o: P = move p; end end"), Codes{ PARALLEL }) << "A move of a value that a worker reads must raise 3074.";
+
+    EXPECT_EQ(MAREA_codesOf("function g(#[semantics = reference_read_only] all: vector<P>) end function f() local v: vector<P> = vector<P>{}; fork_join spawn g(v); v.append(make()); end end"), Codes{ PARALLEL }) << "An append to a vector that a worker reads must raise 3074.";
+
+    EXPECT_TRUE(MAREA_codesOf("function g(#[semantics = reference_read_only] all: vector<P>) end function f() local v: vector<P> = vector<P>{}; fork_join spawn g(v); local n: uinteger64 = v.size(); end end").empty()) << "A method that only reads must raise nothing.";
+}

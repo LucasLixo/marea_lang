@@ -609,7 +609,7 @@ statements is a design decision recorded in the last bullet of `## Gaps`.
 **Borrowed source.** While the body of a `for each` or a `with` block runs, its source is borrowed. `MAREA_SemaCheckBorrowedSource`
 (`MAREASemaBorrowLive.c`) walks the body once, when the visit reaches the statement, and reports `VALUE_CHANGED_WHILE_BORROWED` (3073) at a
 write whose target overlaps the source, at a `move` of a place that overlaps it, and at a call of `append`, `insert`, `remove`, `clear`,
-`pop`, `push` or `resize` on it. Two places overlap when they share a root name and one path starts with the other: a value and a field of
+`pop`, `push`, `resize`, `fill`, `swap`, `reserve`, `erase` or `shrink_to_fit` on it. Two places overlap when they share a root name and one path starts with the other: a value and a field of
 it overlap, two fields do not, and two elements overlap unless both indices are integer literals of two values. A `with` over a call, and
 a write through the loop name or the `with` name, are not a source use. The borrow ends with the statement, so a change after it is
 accepted. This check keeps no table of its own: the scan of the body is the whole state, and every arm of a branch inside the body
@@ -701,7 +701,9 @@ path) is the start of the path of the other, so a value and a field of it overla
 `partition` body, of a value declared before its `fork_join` block, is also 3074, because each turn is a new writer. A
 statement that stands directly in the block (the block body, outside every `spawn`, `partition` and nested `fork_join`) is
 scanned when the visit reaches it: a use of a value that an earlier worker writes, or a write of a value that an earlier
-worker reads, is 3074 at the use. The table is cut back when the `fork_join` block ends, so two blocks in a row do not meet.
+worker reads, is 3074 at the use. A write is an assignment target, a write-borrow argument, the collection of a mutable
+`for each`, a `move` of a value that is not by value and the receiver of a method that changes it in place (the list of
+the borrowed-source rule). The table is cut back when the `fork_join` block ends, so two blocks in a row do not meet.
 An argument that is already `INVALID_SPAWN_ARGUMENT` is not recorded, so one mistake gives one diagnostic.
 
 **Partition body.** After the scope and shape checks, `MAREA_SemaCheckPartition` scans the body of the `partition` once, in
@@ -1433,7 +1435,7 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 | 3070 | `USE_OF_MOVED_VALUE` | `local b: Point = move a; local c: sinteger32 = a.x;`, `take(move a); read(a);`, `spawn read(a);` or `a.sum()` after `a` was moved, also after a `do` block or after a branch where any arm that reaches the end moved it |
 | 3071 | `VALUE_MOVED_AGAIN` | `move a;` twice, or `move a` of a local declared outside the loop in a loop body that has no `break` or `return` of its own, at the name or at the `move` |
 | 3072 | `USE_OF_PARTIALLY_MOVED_VALUE` | `local s: Shape = move o.inner; local x: float32 = o.inner.x;`, `move o.inner;` then `take(move o);`, `o.total()` after `move o.inner`, `move v[0]; ... v[0].x`, or `move item` of a `for each` element of a collection of a type that is not by value, at the access or at the name |
-| 3073 | `VALUE_CHANGED_WHILE_BORROWED` | `for each x in v do v[0] = ...; end`, `for each x in v do local o: marea.vector.Vector<P> = move v; end`, `for each x in mutable v do v.append(...); end`, `with p as view do p.x = 2; end` or `with p as view do local o: P = move p; end`: the source of a `for each` or a `with` block is written, moved or changed by a library call (`append`, `insert`, `remove`, `clear`, `pop`, `push`, `resize`) in the body |
+| 3073 | `VALUE_CHANGED_WHILE_BORROWED` | `for each x in v do v[0] = ...; end`, `for each x in v do local o: marea.vector.Vector<P> = move v; end`, `for each x in mutable v do v.append(...); end`, `with p as view do p.x = 2; end` or `with p as view do local o: P = move p; end`: the source of a `for each` or a `with` block is written, moved or changed by a library call (`append`, `insert`, `remove`, `clear`, `pop`, `push`, `resize`, `fill`, `swap`, `reserve`, `erase`, `shrink_to_fit`) in the body |
 | 3074 | `CONFLICTING_PARALLEL_ACCESS` | `spawn write(a); spawn write(a);`, `spawn write(a); spawn read(a);`, `spawn write(a); a.y = 5;` or a `spawn write(a);` in a loop in a `fork_join` block when `a` is declared before the block, and `partition xs ...` with a `spawn write(xs)` in the same block |
 | 3075 | `PARTITION_BODY_WRITES_OUTER_NAME` | `local c: sinteger32 = 0; fork_join partition values into 2 as part do c += 1; end end` (also `point.x = 2;` and a parameter) | `a partition body cannot write an outer name: 'c'` |
 | 3076 | `PARTITION_SOURCE_USED_IN_BODY` | `partition mutable values into 2 as part do values[0] = 1.0; end` (a read or a `for each` over the source too, except in a `spawn`, which is 3020) | `the source of a partition mutable cannot be used in the body: 'values'` |
@@ -1703,7 +1705,7 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
     only when every arm that reaches the end moved the same part. The whole-local moved bit is the exception, a
     maybe-moved join by OR (issue #198, decision of the user), because a move on one path is a real move.
 - The borrowed-source check (3073) is a scan, and it has these limits. A library call that changes its receiver is seen only by the names
-  `append`, `insert`, `remove`, `clear`, `pop`, `push` and `resize`. A change made inside a called function, or through a second name for the
+  `append`, `insert`, `remove`, `clear`, `pop`, `push`, `resize`, `fill`, `swap`, `reserve`, `erase` and `shrink_to_fit`. A change made inside a called function, or through a second name for the
   source (a `with` name that is a view of it), is not seen. A write or a move in a nested function-like body is not a case, because the language
   has none. Two elements of one vector overlap in a call unless both indices are integer literals of two values, so `two_write(v[i], v[j])` is
   rejected even when `i` and `j` differ at run time.

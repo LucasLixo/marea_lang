@@ -216,7 +216,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckAliasedArguments(MAREA_SemaContext *c
 }
 
 // INFO: the library calls that change a collection in place and that sema knows by name; any other library call that changes its receiver is not seen.
-static MAREA_Boolean MAREA_CALL MAREA_G_IsChangingMethod(const MAREA_AstNode *method)
+MAREA_Boolean MAREA_CALL MAREA_SemaIsChangingMethod(const MAREA_AstNode *method)
 {
     static const MAREA_Character8 *const NAMES[] = { "append", "insert", "remove", "clear", "pop", "push", "resize", "fill", "swap", "reserve", "erase", "shrink_to_fit" };
 
@@ -267,7 +267,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ScanBody(MAREA_SemaContext *context, 
     } else if (MAREA_G_IsKind(node, MAREA_AST_KIND_CALL_EXPRESSION) == MAREA_BOOLEAN_TRUE) {
         const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(node, 0));
 
-        if ((MAREA_G_IsKind(callee, MAREA_AST_KIND_MEMBER_ACCESS) == MAREA_BOOLEAN_TRUE) && (MAREA_G_IsChangingMethod(MAREA_SemaChildAt(callee, 1)) == MAREA_BOOLEAN_TRUE) && (MAREA_G_Alias(MAREA_SemaChildAt(callee, 0), source) == MAREA_BOOLEAN_TRUE)) {
+        if ((MAREA_G_IsKind(callee, MAREA_AST_KIND_MEMBER_ACCESS) == MAREA_BOOLEAN_TRUE) && (MAREA_SemaIsChangingMethod(MAREA_SemaChildAt(callee, 1)) == MAREA_BOOLEAN_TRUE) && (MAREA_G_Alias(MAREA_SemaChildAt(callee, 0), source) == MAREA_BOOLEAN_TRUE)) {
             const MAREA_SemaExcept RESULT = MAREA_G_ReportChange(context, node, source, "a value is changed while a loop or a with block borrows it:");
 
             if (RESULT != MAREA_SEMA_EXCEPT_SUCCESS) {

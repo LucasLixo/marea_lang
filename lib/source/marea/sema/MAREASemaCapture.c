@@ -367,7 +367,10 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ScanCall(MAREA_SemaContext *context, 
         } else if ((index > 0) && (MAREA_G_IsKind(child, MAREA_AST_KIND_TYPE_ARGUMENTS) == MAREA_BOOLEAN_FALSE)) {
             result = MAREA_G_Scan(context, child, MAREA_BOOLEAN_FALSE);
         } else if ((index == 0) && (MAREA_G_IsKind(child, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_FALSE)) {
-            result = MAREA_G_Scan(context, child, MAREA_BOOLEAN_FALSE);
+            // INFO: the receiver of a method that changes it in place is written.
+            const MAREA_Boolean CHANGES = ((MAREA_G_IsKind(child, MAREA_AST_KIND_MEMBER_ACCESS) == MAREA_BOOLEAN_TRUE) && (MAREA_SemaIsChangingMethod(MAREA_SemaChildAt(child, 1)) == MAREA_BOOLEAN_TRUE)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+
+            result = MAREA_G_Scan(context, (CHANGES == MAREA_BOOLEAN_TRUE) ? MAREA_SemaChildAt(child, 0) : child, CHANGES);
         }
 
         if (result != MAREA_SEMA_EXCEPT_SUCCESS) {
@@ -396,11 +399,20 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_Scan(MAREA_SemaContext *context, cons
     case MAREA_AST_KIND_FUNCTION_TYPE:
         return MAREA_SEMA_EXCEPT_SUCCESS;
     case MAREA_AST_KIND_UNARY_EXPRESSION:
+    {
         if (MAREA_AstNodeGetOperator(node) == MAREA_TOKEN_KIND_KEYWORD_SPAWN) {
             return MAREA_SEMA_EXCEPT_SUCCESS;
         }
 
+        // INFO: a move takes the value away, so it is a write of it; a value that is copied by a move is only read.
+        const MAREA_AstNode *moved = (MAREA_AstNodeGetOperator(node) == MAREA_TOKEN_KIND_KEYWORD_MOVE) ? MAREA_SemaInferType(context, MAREA_SemaChildAt(node, 0)) : MAREA_NULLPTR;
+
+        if ((moved != MAREA_NULLPTR) && (MAREA_SemaTypeIsByValue(context, moved, MAREA_BOOLEAN_TRUE) == MAREA_BOOLEAN_FALSE)) {
+            return MAREA_G_Scan(context, MAREA_SemaChildAt(node, 0), MAREA_BOOLEAN_TRUE);
+        }
+
         return MAREA_G_ScanChildren(context, node, 0, COUNT);
+    }
     case MAREA_AST_KIND_IDENTIFIER:
         return MAREA_G_Mention(context, node, write);
     case MAREA_AST_KIND_MEMBER_ACCESS:
