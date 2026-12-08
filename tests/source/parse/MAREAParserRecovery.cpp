@@ -126,6 +126,31 @@ TEST(MAREAParserRecovery, DeepPowerChainIsLimited)
     EXPECT_NE(std::find(CODES.begin(), CODES.end(), static_cast<MAREA_Uinteger32>(MAREA_PARSE_DIAGNOSTIC_CODE_RECURSION_TOO_DEEP)), CODES.end()) << "RECURSION_TOO_DEEP must be reported.";
 }
 
+TEST(MAREAParserRecovery, SpareHalfOfAShiftIsReportedAtItsOwnByte)
+{
+    GTEST_COUT << "Validating an error at the second half of a >> points at that byte, not at the first one." << std::endl;
+
+    const std::string SOURCE{ "namespace main; constant x: array<sinteger32>> = 1;" };
+
+    const MAREA_Uinteger32 SECOND{ static_cast<MAREA_Uinteger32>(SOURCE.find(">>") + 1) };
+
+    MAREA_ParseFixture fixture;
+
+    ASSERT_EQ(fixture.MAREA_parse(SOURCE), MAREA_PARSE_EXCEPT_SUCCESS) << "Parsing must succeed.";
+
+    const MAREA_Diagnostic *diagnostic{ nullptr };
+
+    ASSERT_EQ(MAREA_DiagnosticSinkGetAt(fixture.lexer.sink, 0, &diagnostic), MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) << "A diagnostic must be reported.";
+
+    const MAREA_SourcePosition POSITION{ MAREA_DiagnosticGetPosition(diagnostic) };
+
+    EXPECT_EQ(POSITION.offset, SECOND) << "The offset must be the one of the second angle bracket.";
+
+    EXPECT_EQ(POSITION.column, SECOND + 1U) << "The column must be the one of the second angle bracket.";
+
+    EXPECT_EQ(POSITION.length, 1U) << "The error covers one angle bracket.";
+}
+
 TEST(MAREAParserRecovery, LongFlatChainsDoNotCrash)
 {
     GTEST_COUT << "Validating a chain of 5000 additions and a block of 5000 statements parse and dump." << std::endl;

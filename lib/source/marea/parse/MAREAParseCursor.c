@@ -3,6 +3,8 @@
 
 #include "marea/internal/parse/MAREAParseInternal.h"
 
+static MAREA_SourcePosition MAREA_CALL MAREA_G_ParsePositionOf(const MAREA_ParseState *state, const MAREA_Token *token);
+
 const MAREA_Token *MAREA_CALL MAREA_ParsePeekToken(const MAREA_ParseState *state, MAREA_IntegerSize ahead)
 {
     MAREA_IntegerSize position = (state->index + ahead);
@@ -98,9 +100,23 @@ MAREA_Boolean MAREA_CALL MAREA_ParseExpectGreater(MAREA_ParseState *state, const
     return MAREA_BOOLEAN_FALSE;
 }
 
+// INFO: The first half of a split SHIFT_RIGHT is consumed, so the current token starts one byte later.
+static MAREA_SourcePosition MAREA_CALL MAREA_G_ParsePositionOf(const MAREA_ParseState *state, const MAREA_Token *token)
+{
+    MAREA_SourcePosition position = MAREA_TokenGetPosition(token);
+
+    if ((state->halfGreater == MAREA_BOOLEAN_TRUE) && (token == MAREA_ParsePeekToken(state, MAREA_INTEGER_SIZE(0)))) {
+        position.offset = (position.offset + MAREA_UINTEGER_32(1));
+        position.column = (position.column + MAREA_UINTEGER_32(1));
+        position.length = (position.length - MAREA_UINTEGER_32(1));
+    }
+
+    return position;
+}
+
 void MAREA_CALL MAREA_ParseReport(MAREA_ParseState *state, MAREA_ParseDiagnosticCode code, const MAREA_Token *token, const MAREA_Character8 *message)
 {
-    const MAREA_SourcePosition position = MAREA_TokenGetPosition(token);
+    const MAREA_SourcePosition position = MAREA_G_ParsePositionOf(state, token);
 
     if ((state->hasError == MAREA_BOOLEAN_TRUE) && (state->lastErrorOffset == position.offset)) {
         return;
@@ -197,7 +213,7 @@ MAREA_AstNode *MAREA_CALL MAREA_ParseNodeBegin(MAREA_ParseState *state, MAREA_As
 
     const MAREA_Token *token = MAREA_ParsePeekToken(state, MAREA_INTEGER_SIZE(0));
 
-    if (MAREA_AstNodeCreate(state->context->arena, kind, MAREA_TokenGetPosition(token), MAREA_NULLPTR, MAREA_INTEGER_SIZE(0), &node) != MAREA_AST_EXCEPT_SUCCESS) {
+    if (MAREA_AstNodeCreate(state->context->arena, kind, MAREA_G_ParsePositionOf(state, token), MAREA_NULLPTR, MAREA_INTEGER_SIZE(0), &node) != MAREA_AST_EXCEPT_SUCCESS) {
         state->outOfMemory = MAREA_BOOLEAN_TRUE;
 
         return MAREA_NULLPTR;
