@@ -103,7 +103,7 @@ static MAREA_LibraryMask MAREA_CALL MAREA_G_DependenciesOf(const MAREA_TypeRegis
 
 static MAREA_Boolean MAREA_CALL MAREA_G_IsMissingDependency(const MAREA_TypeRegistry *registry, MAREA_LibraryFlag owner)
 {
-    return ((MAREA_G_DependenciesOf(registry, owner) & ~registry->enabledMask) != MAREA_LIBRARY_FLAG_NONE) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return ((MAREA_G_DependenciesOf(registry, owner) & (~registry->enabledMask)) != MAREA_LIBRARY_FLAG_NONE) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
 MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryCreate(MAREA_Arena *arena, MAREA_LibraryMask enabledMask, MAREA_TypeRegistry **outRegistry)
@@ -151,21 +151,21 @@ MAREA_LibraryMask MAREA_CALL MAREA_TypeRegistryGetEnabledMask(const MAREA_TypeRe
 #define MAREA_G_PUSH(registry, entries, count, capacity, elementType, value, outExcept)                                                                                            \
     do {                                                                                                                                                                           \
         if ((count) == (capacity)) {                                                                                                                                               \
-            const MAREA_IntegerSize MAREA_G_NEW_CAPACITY = ((capacity) == 0) ? MAREA_INTEGER_SIZE(8) : ((capacity) * MAREA_INTEGER_SIZE(2));                                       \
+            const MAREA_IntegerSize MAREA_G_NEW_CAPACITY = ((capacity) == MAREA_INTEGER_SIZE(0)) ? MAREA_INTEGER_SIZE(8) : ((capacity) * MAREA_INTEGER_SIZE(2));                   \
             MAREA_Null MAREA_G_MEMORY = MAREA_NULLPTR;                                                                                                                             \
             if (MAREA_ArenaAllocate((registry)->arena, (MAREA_G_NEW_CAPACITY * sizeof(elementType)), MAREA_ALIGNOF(elementType), &MAREA_G_MEMORY) != MAREA_ARENA_EXCEPT_SUCCESS) { \
                 *(outExcept) = MAREA_TYPE_REGISTRY_EXCEPT_ERROR_OUT_OF_MEMORY;                                                                                                     \
                 break;                                                                                                                                                             \
             }                                                                                                                                                                      \
             elementType *MAREA_G_NEW_ENTRIES = MAREA_G_MEMORY;                                                                                                                     \
-            if ((count) > 0) {                                                                                                                                                     \
+            if ((count) > MAREA_INTEGER_SIZE(0)) {                                                                                                                                 \
                 memcpy(MAREA_G_NEW_ENTRIES, (entries), ((count) * sizeof(elementType)));                                                                                           \
             }                                                                                                                                                                      \
             (entries) = MAREA_G_NEW_ENTRIES;                                                                                                                                       \
             (capacity) = MAREA_G_NEW_CAPACITY;                                                                                                                                     \
         }                                                                                                                                                                          \
         (entries)[(count)] = (value);                                                                                                                                              \
-        (count) += 1;                                                                                                                                                              \
+        (count) += MAREA_INTEGER_SIZE(1);                                                                                                                                          \
         *(outExcept) = MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS;                                                                                                                         \
     } while (MAREA_BOOLEAN_FALSE)
 
