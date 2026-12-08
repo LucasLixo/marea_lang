@@ -86,7 +86,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_RaiseAtPosition(MAREA_IrContext *contex
 
     // INFO: the name is added as 'name' and cut when it does not fit; the message always ends with a NUL.
     if ((name != MAREA_NULLPTR) && ((length + MAREA_INTEGER_SIZE(4)) < MAREA_IR_MESSAGE_CAPACITY)) {
-        MAREA_IntegerSize room = (MAREA_IR_MESSAGE_CAPACITY - length - MAREA_INTEGER_SIZE(4));
+        MAREA_IntegerSize room = ((MAREA_IR_MESSAGE_CAPACITY - length) - MAREA_INTEGER_SIZE(4));
 
         if (nameLength < room) {
             room = nameLength;
@@ -94,9 +94,9 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_RaiseAtPosition(MAREA_IrContext *contex
 
         buffer[length] = ' ';
         buffer[(length + MAREA_INTEGER_SIZE(1))] = '\'';
-        memcpy((buffer + length + MAREA_INTEGER_SIZE(2)), name, room);
-        buffer[(length + MAREA_INTEGER_SIZE(2) + room)] = '\'';
-        length = (length + MAREA_INTEGER_SIZE(3) + room);
+        memcpy(((buffer + length) + MAREA_INTEGER_SIZE(2)), name, room);
+        buffer[((length + MAREA_INTEGER_SIZE(2)) + room)] = '\'';
+        length = ((length + MAREA_INTEGER_SIZE(3)) + room);
     }
 
     buffer[length] = '\0';

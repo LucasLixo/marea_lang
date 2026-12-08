@@ -14,7 +14,9 @@ static const MAREA_Character8 MAREA_G_IncrementText[] = "1";
 static const MAREA_Character8 MAREA_G_BoundPrefix[] = "$last";
 
 // INFO: the most decimal digits of the largest unsigned integer of 64 bits.
-#define MAREA_G_BOUND_DIGITS MAREA_INTEGER_SIZE(20)
+#if !defined(MAREA_G_BOUND_DIGITS)
+    #define MAREA_G_BOUND_DIGITS MAREA_INTEGER_SIZE(20)
+#endif
 
 // INFO: the start of the name of the hidden local that holds the scrutinee of a switch; the dollar sign cannot start a source identifier. The number of the switch in its function follows it.
 static const MAREA_Character8 MAREA_G_SwitchPrefix[] = "$switch";
@@ -373,7 +375,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_CreateNumberedName(MAREA_IrContext *con
 
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(context->arena, (PREFIX_LENGTH + digitCount + MAREA_INTEGER_SIZE(1)), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(context->arena, ((PREFIX_LENGTH + digitCount) + MAREA_INTEGER_SIZE(1)), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_IR_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
@@ -382,7 +384,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_CreateNumberedName(MAREA_IrContext *con
     memcpy(name, prefix, PREFIX_LENGTH);
 
     for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < digitCount; index = (index + MAREA_INTEGER_SIZE(1))) {
-        name[(PREFIX_LENGTH + index)] = digits[(digitCount - MAREA_INTEGER_SIZE(1) - index)];
+        name[(PREFIX_LENGTH + index)] = digits[((digitCount - MAREA_INTEGER_SIZE(1)) - index)];
     }
 
     name[(PREFIX_LENGTH + digitCount)] = '\0';
@@ -1559,8 +1561,8 @@ static MAREA_Boolean MAREA_CALL MAREA_G_RunElement(const MAREA_Character8 *text,
             break;
         }
 
-        text = (text + open + MAREA_INTEGER_SIZE(1));
-        length = (comma - open - MAREA_INTEGER_SIZE(1));
+        text = ((text + open) + MAREA_INTEGER_SIZE(1));
+        length = ((comma - open) - MAREA_INTEGER_SIZE(1));
         found = MAREA_BOOLEAN_TRUE;
     }
 

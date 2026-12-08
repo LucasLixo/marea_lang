@@ -809,8 +809,8 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerIncludedBytes(MAREA_IrContext *con
     MAREA_Character8 *text = memory;
 
     for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < included->size; index = (index + MAREA_INTEGER_SIZE(1))) {
-        text[(index * MAREA_INTEGER_SIZE(2))] = DIGITS[(included->bytes[index] >> 4)];
-        text[((index * MAREA_INTEGER_SIZE(2)) + MAREA_INTEGER_SIZE(1))] = DIGITS[(included->bytes[index] & 15)];
+        text[(index * MAREA_INTEGER_SIZE(2))] = DIGITS[(included->bytes[index] >> MAREA_UINTEGER_8(4))];
+        text[((index * MAREA_INTEGER_SIZE(2)) + MAREA_INTEGER_SIZE(1))] = DIGITS[(included->bytes[index] & MAREA_HEXADECIMAL(0F))];
     }
 
     text[(included->size * MAREA_INTEGER_SIZE(2))] = '\0';
@@ -1073,7 +1073,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsSpawnOfVoid(const MAREA_SemaTypedNode 
         return MAREA_BOOLEAN_FALSE;
     }
 
-    return ((length == MAREA_INTEGER_SIZE(4)) && (memcmp(text, "void", 4) == 0)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return ((length == MAREA_INTEGER_SIZE(4)) && (memcmp(text, "void", MAREA_INTEGER_SIZE(4)) == 0)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
 // INFO: an untyped expression that sema leaves untyped on purpose (the closed list of "Gaps" in the sema doc) is kept without a type and raises nothing: a name (a loop name, a function or a built-in name, any callee), a call whose callee has no type, an operation with an untyped operand, and a spawn of a void call. Every other untyped expression is a hole in sema and raises UNTYPED_EXPRESSION.
