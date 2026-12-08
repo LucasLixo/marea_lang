@@ -602,3 +602,18 @@ TEST(MAREASemaOwnership, ParenthesesDoNotHideAPlaceFromTheOwnershipRules)
 
     EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(#[semantics = reference_mutable] shapes: demo.vector<Shape>, s: Shape) shapes.append((s)); end"), Codes{ ESCAPES }) << "A parenthesized borrow cannot be appended.";
 }
+
+TEST(MAREASemaOwnership, ParenthesesDoNotHideAMoveFromTheMoveState)
+{
+    GTEST_COUT << "Validating a move of a parenthesized place is tracked like a move of the bare place." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f() local s: Shape = make(); local t: Shape = move (s); local x: float32 = s.x; end"), Codes{ USE_MOVED }) << "A use after the move of a parenthesized name must raise 3070.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f() local s: Shape = make(); local t: Shape = move s; local u: Shape = move (s); end"), Codes{ MOVED_AGAIN }) << "A second move written with parentheses must raise 3071.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f() local o: Outer = Outer{ inner = make() }; local t: Shape = move (o.inner); local x: float32 = o.inner.x; end"), Codes{ PARTLY_MOVED }) << "A use of a part moved with parentheses must raise 3072.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f() local o: Outer = Outer{ inner = make() }; local t: Shape = move (o).inner; local x: float32 = (o).inner.x; end"), Codes{ PARTLY_MOVED }) << "A parenthesized root is the same root.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f() local s: Shape = make(); local t: Shape = move s; (s) = make(); local x: float32 = s.x; end").empty()) << "A plain assignment to a parenthesized name makes it live again.";
+}

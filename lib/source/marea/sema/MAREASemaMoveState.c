@@ -164,7 +164,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_PathOf(const MAREA_AstNode *chain, MAREA
 
     while (MAREA_G_IsChain(cursor) == MAREA_BOOLEAN_TRUE) {
         depth += 1;
-        cursor = MAREA_SemaChildAt(cursor, 0);
+        cursor = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(cursor, 0));
     }
 
     if ((MAREA_G_IsIdentifier(cursor) == MAREA_BOOLEAN_FALSE) || (depth == 0) || (depth > MAREA_G_PATH_LIMIT)) {
@@ -178,7 +178,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_PathOf(const MAREA_AstNode *chain, MAREA
 
     for (MAREA_IntegerSize index = depth; index > 0; --index) {
         outPath->segments[(index - 1)] = cursor;
-        cursor = MAREA_SemaChildAt(cursor, 0);
+        cursor = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(cursor, 0));
     }
 
     return MAREA_BOOLEAN_TRUE;
@@ -415,6 +415,17 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveCheckUse(MAREA_SemaContext *context, c
         return MAREA_SEMA_EXCEPT_ERROR_NULL_POINTER;
     }
 
+    // INFO: the outermost parentheses judge what they hold at their own place, so the node inside is not judged a second time.
+    if ((parent != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(parent) == MAREA_AST_KIND_PARENTHESIZED_EXPRESSION)) {
+        return MAREA_SEMA_EXCEPT_SUCCESS;
+    }
+
+    node = MAREA_SemaUnparenthesize(node);
+
+    if (node == MAREA_NULLPTR) {
+        return MAREA_SEMA_EXCEPT_SUCCESS;
+    }
+
     if ((MAREA_G_IsChainTop(node, parent, parentIndex) == MAREA_BOOLEAN_TRUE) && ((MAREA_G_IsValuePosition(parent, parentIndex) == MAREA_BOOLEAN_TRUE) || (MAREA_G_IsMove(parent) == MAREA_BOOLEAN_TRUE))) {
         return MAREA_G_CheckPartUse(context, node, parent, parentIndex);
     }
@@ -451,7 +462,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveCheckUse(MAREA_SemaContext *context, c
 void MAREA_CALL MAREA_SemaMoveRecord(MAREA_SemaContext *context, const MAREA_AstNode *node)
 {
     if (MAREA_G_IsMove(node) == MAREA_BOOLEAN_TRUE) {
-        const MAREA_AstNode *operand = MAREA_SemaChildAt(node, 0);
+        const MAREA_AstNode *operand = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(node, 0));
 
         if (MAREA_G_IsChain(operand) == MAREA_BOOLEAN_TRUE) {
             MAREA_G_RecordPart(context, operand);
@@ -477,7 +488,7 @@ void MAREA_CALL MAREA_SemaMoveRecord(MAREA_SemaContext *context, const MAREA_Ast
 
     // INFO: a plain assignment to the whole local gives it a new value, so it is live again once the right side was read.
     if ((MAREA_AstNodeGetKind(node) == MAREA_AST_KIND_ASSIGNMENT) && (MAREA_AstNodeGetOperator(node) == MAREA_TOKEN_KIND_EQUAL)) {
-        const MAREA_AstNode *target = MAREA_SemaChildAt(node, 0);
+        const MAREA_AstNode *target = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(node, 0));
 
         if (MAREA_G_IsChain(target) == MAREA_BOOLEAN_TRUE) {
             MAREA_G_ClearPart(context, target);
