@@ -632,3 +632,14 @@ TEST(MAREASemaOwnership, MoveInAnElseifConditionCountsInTheLaterArms)
 
     EXPECT_TRUE(MAREA_codesOf(SHAPE + TAKE + "function f(c: boolean, s: demo.owned<Shape>) if c then local x: float32 = s.x; elseif take(move s) then end end").empty()) << "An arm before the condition does not see its move.";
 }
+
+TEST(MAREASemaOwnership, MoveInAWhileConditionRunsAgainOnTheNextTurn)
+{
+    GTEST_COUT << "Validating a move in a while condition is a second move on the next turn." << std::endl;
+
+    const std::string TAKE{ "function take(s: demo.owned<Shape>): boolean return true; end " };
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(s: demo.owned<Shape>) while take(move s) do end end"), Codes{ MOVED_AGAIN }) << "A move in a while condition must raise 3071.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + TAKE + "function f(s: demo.owned<Shape>) while take(move s) do break; end end").empty()) << "A body that leaves the loop never runs the condition twice.";
+}

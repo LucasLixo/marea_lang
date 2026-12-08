@@ -601,7 +601,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ReportRepeatedMoves(MAREA_SemaContext
             continue;
         }
 
-        const MAREA_SemaExcept RESULT = MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_VALUE_MOVED_AGAIN, MAREA_AstNodeGetPosition(local->movedAt), "value moved in a loop body is moved again on the next turn:", local->text, local->length);
+        const MAREA_SemaExcept RESULT = MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_VALUE_MOVED_AGAIN, MAREA_AstNodeGetPosition(local->movedAt), "value moved in a loop is moved again on the next turn:", local->text, local->length);
 
         if (RESULT != MAREA_SEMA_EXCEPT_SUCCESS) {
             return RESULT;
@@ -644,9 +644,12 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveChildLeave(MAREA_SemaContext *context,
 
     // INFO: a condition, a scrutinee or a bound runs before every arm, so what it moves is part of the base of the arms.
     if (MAREA_G_IsArm(BRANCH, child) == MAREA_BOOLEAN_FALSE) {
+        // INFO: the condition of a while, its first child, runs again on each turn, as the body (its second child) does.
+        const MAREA_SemaExcept RESULT = (MAREA_AstNodeGetKind(node) == MAREA_AST_KIND_WHILE_STATEMENT) ? MAREA_G_ReportRepeatedMoves(context, frame, MAREA_SemaChildAt(node, 1)) : MAREA_SEMA_EXCEPT_SUCCESS;
+
         MAREA_G_Save(context, frame->base, frame->partBase, frame->count);
 
-        return MAREA_SEMA_EXCEPT_SUCCESS;
+        return RESULT;
     }
 
     const MAREA_AstNode *block = MAREA_G_ArmBlock(child);

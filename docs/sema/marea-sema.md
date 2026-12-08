@@ -631,7 +631,8 @@ reaches the end moved it (OR over the arms), or when it was moved before a state
 arm of a statement with an `else` or `default` made live again is live; a `do` block is not a branch. The body of a loop (`while`, `for`, `for each`,
 `partition`) starts from the state the loop started with, and nothing it moves counts after the loop, because it may run zero times. A
 body that moves a local declared outside the loop, and has no `break` or `return` among its own statements, would move it again on
-the next turn: `VALUE_MOVED_AGAIN` at the `move`. A move of a field or an element (`move x.inner`, `move xs[0]`) of a local that is not a borrow, when the part is not by value and sema can
+the next turn: `VALUE_MOVED_AGAIN` at the `move`. The condition of a `while` runs on each turn too, so a move in it follows the same rule.
+A move of a field or an element (`move x.inner`, `move xs[0]`) of a local that is not a borrow, when the part is not by value and sema can
 see its type, marks that part: the entry keeps the chain of the first part moved out (`partAt`), and it saves, loads and merges with the
 `moved` bit in the frame of a branch, but a part counts after a branch only when every arm that reaches the end moved the same part, so a partial move still rounds toward valid. A
 later use of a path that holds the moved part (`x`, passed or moved whole, or a method called on it) or lies inside it (`x.inner.y`, the
