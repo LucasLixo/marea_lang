@@ -1,15 +1,5 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
-// Reference: library/alloctests/tests/string.rs (test_push_str, test_add_assign, test_push,
-// test_str_clear) and library/alloctests/tests/str.rs (utf8_chars), adapted to the c.string
-// functions of 22_C_LIBRARIES.md section 6: length, append, clear, compare (lib-character-string,
-// #399/PR #401), plus length_bytes, is_empty, contains, to_lowercase and to_uppercase (this apply,
-// closing the gap lib-character-string left open). string.rs's test_push_bytes (raw byte-vector
-// access), test_pop/test_split_off_* (character iteration and splitting) and test_str_truncate*
-// (truncate, out of scope) are skipped (logged): they need a mechanism (byte-vector handle,
-// character iteration, truncate) no apply implements yet. str.rs carries no dedicated
-// ordering/compare case for a string; compare's cases below come from the spec (22_C_LIBRARIES.md
-// D4) instead. contains's and the case-mapping functions' cases come from the spec too.
 
 #include "tests/dependencies.hpp"
 
@@ -22,10 +12,6 @@
 
 namespace
 {
-    // A host allocator that always fails, to prove append's failed-grow path leaves the target
-    // string unchanged and raises the out-of-memory trap. string.rs's reference corpus has no
-    // equivalent (Rust's global allocator is not swappable per call in the adapted corpus); this
-    // case comes from the spec instead (22_C_LIBRARIES.md section 6, append).
     MAREA_Null MAREA_CALL MAREA_failingAllocate(MAREA_IntegerSize size, MAREA_IntegerSize alignment)
     {
         (void)size;
@@ -126,9 +112,6 @@ namespace
 
         arguments[1] = right;
 
-        // The wrapper always writes the full 8-byte register form (MAREA_HostDetailStore), sign
-        // extended for a signed scalar, so the result slot must be 8 bytes wide even though
-        // sinteger32 is a 4-byte type.
         std::uint64_t bits{ 0 };
 
         function(&context, arguments.data(), &bits);
@@ -193,7 +176,6 @@ TEST(MAREACString, LengthCountsUtf8ScalarValuesNotRawBytes)
 
     MAREA_IGNORE(MAREA_HostContextInitialize(&context, nullptr, nullptr));
 
-    // "e" (1 byte) + U+00E9 (2 bytes) + U+20AC (3 bytes) + U+10000 (4 bytes) = 10 bytes, 4 scalar values.
     const char bytes[]{ 'e', '\xc3', '\xa9', '\xe2', '\x82', '\xac', '\xf0', '\x90', '\x80', '\x80' };
 
     MAREA_String value{};

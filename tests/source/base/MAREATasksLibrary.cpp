@@ -32,7 +32,7 @@ TEST(MAREATasksLibrary, TasksLibraryRegisterAlsoGivesTheStateEnumAndThePool)
 
     const MAREA_ShippedRegistry SHIPPED;
 
-    ASSERT_EQ(MAREA_TasksLibraryRegister(SHIPPED.registry), MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_TasksLibraryRegister(SHIPPED.registry), MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) << "The registration must succeed.";
 
     EXPECT_NE(SHIPPED.MAREA_find("marea.tasks", "TaskState"), nullptr) << "TaskState (Pending, Running, Completed, Cancelled) must be registered.";
 
@@ -45,13 +45,13 @@ TEST(MAREATasksLibrary, TasksLibraryRegisterNeedsCThreadsOn)
 
     MAREA_Arena *arena{ nullptr };
 
-    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS) << "The arena must be created.";
 
     MAREA_TypeRegistry *registry{ nullptr };
 
     const MAREA_LibraryMask MASK{ static_cast<MAREA_LibraryMask>(MAREA_LIBRARY_MASK_DEFAULT & ~static_cast<MAREA_LibraryMask>(MAREA_LIBRARY_FLAG_C_THREADS)) };
 
-    ASSERT_EQ(MAREA_TypeRegistryCreate(arena, MASK, &registry), MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_TypeRegistryCreate(arena, MASK, &registry), MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) << "The registry must be created.";
 
     EXPECT_EQ(MAREA_TasksLibraryRegister(registry), MAREA_TYPE_REGISTRY_EXCEPT_ERROR_MISSING_DEPENDENCY) << "marea.tasks is on but c.threads, its declared dependency, is off.";
 

@@ -1,11 +1,5 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
-// Reference: library/coretests/tests/ascii.rs assert_all!/assert_none! groups, adapted to the
-// fourteen c.character functions of 22_C_LIBRARIES.md section 5. library/coretests/tests/char.rs's
-// own is_lowercase/is_uppercase/is_whitespace/is_control cases are skipped (logged): they exercise
-// full Unicode case and whitespace tables (letters such as 'o with diaeresis', 'sharp s'), while
-// this library is ASCII only and locale independent per the spec, matching only ascii.rs's
-// is_ascii_* group.
 
 #include "tests/dependencies.hpp"
 
@@ -70,10 +64,6 @@ namespace
         }
     };
 
-    // Every byte 0..255, split into the set a predicate must answer true for and the rest, which
-    // must answer false; mirrors ascii.rs's assert_all!/assert_none! over the printable ranges.
-    // trueFor is a std::string, not a bare C string: is_control's own true set holds the NUL byte
-    // (0), which a cursor stopping at the first '\0' would read as an empty set.
     void MAREA_expect(MAREA_CharacterCallFixture &call, MAREA_HostFunction function, const std::string &trueFor, const char *label)
     {
         std::array<bool, 256> expected{};

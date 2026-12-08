@@ -1,11 +1,10 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
-// The internal header is used because only a runtime creates a host context, so no public function makes one.
 
 #include "tests/dependencies.hpp"
 
 #include "marea/base/MAREAHostFunction.h"
-#include "marea/internal/base/MAREAHostContextInternal.h"
+#include "marea/base/MAREAHostContext.h"
 
 #include "tests/MAREAScratchDirectory.hpp"
 
