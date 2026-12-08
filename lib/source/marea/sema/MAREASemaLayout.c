@@ -190,6 +190,7 @@ static void MAREA_CALL MAREA_G_ClassifyType(const MAREA_SemaContext *context, co
             outShape->reason = MAREA_SEMA_MEASURE_REASON_NONE;
             outShape->size = sizeof(MAREA_VectorHeader);
             outShape->alignment = MAREA_ALIGNOF(MAREA_VectorHeader);
+            outShape->isRun = MAREA_BOOLEAN_TRUE;
 
             return;
         }

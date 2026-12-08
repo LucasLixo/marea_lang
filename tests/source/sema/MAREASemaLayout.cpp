@@ -578,3 +578,14 @@ TEST(MAREASemaLayout, ConvertDiagnosticsStayTheSame)
 
     EXPECT_TRUE(codesOf("namespace main; #[layout = c] structure P a: uinteger8; b: uinteger32; end #[layout = c] structure Q c: uinteger8; d: uinteger32; end function f(p: P) local q: Q = convert<Q>(p); end").empty()) << "Two c structures with the same shape are still compatible.";
 }
+
+TEST(MAREASemaLayout, ConvertDoesNotCompareAGrowableRun)
+{
+    GTEST_COUT << "Validating convert is refused between structures that hold a growable run, as for every inline run." << std::endl;
+
+    MAREA_SemaFixture fixture;
+
+    MAREA_IGNORE(fixture.MAREA_sema("namespace main; require demo.vector; structure P v: demo.vector<sinteger32>; end structure Q v: demo.vector<float64>; end function f(p: P) local q: Q = convert<Q>(p); end"));
+
+    EXPECT_EQ(fixture.MAREA_semaCodes(), std::vector<MAREA_Uinteger32>{ 3011 }) << "The elements of the two runs differ, so the layouts are not the same.";
+}
