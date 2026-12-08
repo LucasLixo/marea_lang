@@ -647,6 +647,13 @@ MAREA_BEGIN_EXTERN_C
     MAREA_NODISCARD MAREA_EXTERN_DECL const MAREA_AstNode *MAREA_CALL MAREA_SemaChildAt(const MAREA_AstNode *node, MAREA_IntegerSize index);
 
     /**
+     * @brief Looks through the parentheses around an expression, which name the same place or value as the inside.
+     * @param node Expression to read. Null returns null.
+     * @return The first node that is not a PARENTHESIZED_EXPRESSION.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL const MAREA_AstNode *MAREA_CALL MAREA_SemaUnparenthesize(const MAREA_AstNode *node);
+
+    /**
      * @brief Compares two texts that are not NUL terminated.
      * @param left Text on the left. Must not be null when leftLength is not 0.
      * @param leftLength Length of left in bytes.

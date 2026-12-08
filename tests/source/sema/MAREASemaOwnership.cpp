@@ -575,3 +575,30 @@ TEST(MAREASemaOwnership, BorrowCannotBeAppendedToAVector)
 
     EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f(#[semantics = reference_mutable] shapes: demo.vector<Shape>, s: Shape) shapes.append(copy s); end").empty()) << "A copy appended to a vector must raise nothing.";
 }
+
+TEST(MAREASemaOwnership, ParenthesesDoNotHideAPlaceFromTheOwnershipRules)
+{
+    GTEST_COUT << "Validating a place in parentheses follows the same ownership rules as the bare place." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(s: Shape): Shape return (s); end"), Codes{ ESCAPES }) << "A parenthesized borrow cannot be returned.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer): Shape return ((o).inner); end"), Codes{ ESCAPES }) << "A parenthesized field of a borrow cannot be returned.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(s: Shape) local o: Outer = Outer{ inner = (s) }; end"), Codes{ ESCAPES }) << "A parenthesized borrow cannot be stored in a field.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f() local s: Shape = make(); local t: Shape = (s); end"), Codes{ NEEDS_WORD }) << "A parenthesized existing value needs copy or move.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer) (o).inner = make(); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_WRITE_THROUGH_READ_ONLY_BORROW }) << "A write through a parenthesized read-only borrow must raise 3069.";
+
+    const std::string WRITES{ "function w(#[semantics = reference_mutable] a: Shape) end " };
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + WRITES + "function f(s: Shape) w((s)); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_WRITE_THROUGH_READ_ONLY_BORROW }) << "A parenthesized read-only borrow cannot be a write borrow.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + WRITES + "function f() w((make())); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_WRITE_THROUGH_READ_ONLY_BORROW }) << "A parenthesized temporary cannot be a write borrow.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + WRITES + "constant ORIGIN: Shape = Shape{ x = 0.0 }; function f() w((ORIGIN)); end"), Codes{ CONSTANT_AS_MUTABLE }) << "A parenthesized constant cannot be a write borrow.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function g(#[semantics = reference_mutable] a: Shape, b: Shape) end function f() local s: Shape = make(); g(s, (s)); end"), Codes{ EXCLUSIVE }) << "A parenthesized second use of a write borrow must raise 3019.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(#[semantics = reference_mutable] shapes: demo.vector<Shape>, s: Shape) shapes.append((s)); end"), Codes{ ESCAPES }) << "A parenthesized borrow cannot be appended.";
+}
