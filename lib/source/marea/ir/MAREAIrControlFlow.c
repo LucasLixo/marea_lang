@@ -14,7 +14,9 @@ static const MAREA_Character8 MAREA_G_IncrementText[] = "1";
 static const MAREA_Character8 MAREA_G_BoundPrefix[] = "$last";
 
 // INFO: the most decimal digits of the largest unsigned integer of 64 bits.
-#define MAREA_G_BOUND_DIGITS MAREA_INTEGER_SIZE(20)
+#if !defined(MAREA_G_BOUND_DIGITS)
+    #define MAREA_G_BOUND_DIGITS MAREA_INTEGER_SIZE(20)
+#endif
 
 // INFO: the start of the name of the hidden local that holds the scrutinee of a switch; the dollar sign cannot start a source identifier. The number of the switch in its function follows it.
 static const MAREA_Character8 MAREA_G_SwitchPrefix[] = "$switch";
@@ -373,7 +375,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_CreateNumberedName(MAREA_IrContext *con
 
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(context->arena, (PREFIX_LENGTH + digitCount + MAREA_INTEGER_SIZE(1)), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(context->arena, ((PREFIX_LENGTH + digitCount) + MAREA_INTEGER_SIZE(1)), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_IR_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
@@ -382,7 +384,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_CreateNumberedName(MAREA_IrContext *con
     memcpy(name, prefix, PREFIX_LENGTH);
 
     for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < digitCount; index = (index + MAREA_INTEGER_SIZE(1))) {
-        name[(PREFIX_LENGTH + index)] = digits[(digitCount - MAREA_INTEGER_SIZE(1) - index)];
+        name[(PREFIX_LENGTH + index)] = digits[((digitCount - MAREA_INTEGER_SIZE(1)) - index)];
     }
 
     name[(PREFIX_LENGTH + digitCount)] = '\0';
@@ -1480,44 +1482,27 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_WrapWithDestroys(MAREA_IrContext *conte
     return MAREA_IR_EXCEPT_SUCCESS;
 }
 
-// INFO: recurses through node's whole subtree, wrapping every matched exit with a fresh copy of plan's destroys.
-// INFO: matchReturn finds RETURN_STATEMENT and descends into a nested loop too (a return unwinds the whole
-// INFO: function); matchReturn false finds BREAK_STATEMENT and CONTINUE_STATEMENT but stops at a nested
-// INFO: WHILE_STATEMENT or FOR_EACH_STATEMENT, whose own break or continue targets that loop instead (the same
-// INFO: stopping rule MAREA_G_PrefixContinues already uses for the for-range step). Recursing generically into
-// INFO: every child, rather than matching a bare kind only at the top, is what makes repeated calls at nested
-// INFO: block levels compose correctly: an inner block's own wrap becomes this pass's new subtree to walk, so
-// INFO: an outer block's destroys end up nested inside it, and so run after the inner ones, innermost first.
-static MAREA_IrExcept MAREA_CALL MAREA_G_PrefixExits(MAREA_IrContext *context, const MAREA_AstNode *positionAst, MAREA_IrNode *node, const MAREA_G_DestroyPlanEntry *plan, MAREA_IntegerSize planCount, MAREA_Boolean matchReturn)
+// INFO: a return leaves every enclosing block, but a break or continue stops at a nested loop, which it targets; every child is walked, so the destroys of an outer block stand inside the inner wraps and run after them.
+static MAREA_IrExcept MAREA_CALL MAREA_G_PrefixExits(MAREA_IrContext *context, const MAREA_AstNode *positionAst, MAREA_IrNode **slot, const MAREA_G_DestroyPlanEntry *plan, MAREA_IntegerSize planCount, MAREA_Boolean matchReturn)
 {
+    MAREA_IrNode *node = *slot;
+
+    if ((matchReturn == MAREA_BOOLEAN_FALSE) && ((node->kind == MAREA_IR_KIND_WHILE_STATEMENT) || (node->kind == MAREA_IR_KIND_FOR_EACH_STATEMENT))) {
+        return MAREA_IR_EXCEPT_SUCCESS;
+    }
+
+    const MAREA_Boolean isMatch = (matchReturn == MAREA_BOOLEAN_TRUE) ? (node->kind == MAREA_IR_KIND_RETURN_STATEMENT) : ((node->kind == MAREA_IR_KIND_BREAK_STATEMENT) || (node->kind == MAREA_IR_KIND_CONTINUE_STATEMENT));
+
+    if (isMatch == MAREA_BOOLEAN_TRUE) {
+        return MAREA_G_WrapWithDestroys(context, positionAst, plan, planCount, node, slot);
+    }
+
     for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < node->childCount; index = (index + MAREA_INTEGER_SIZE(1))) {
-        MAREA_IrNode *child = node->children[index];
-
-        if ((matchReturn == MAREA_BOOLEAN_FALSE) && ((child->kind == MAREA_IR_KIND_WHILE_STATEMENT) || (child->kind == MAREA_IR_KIND_FOR_EACH_STATEMENT))) {
-            continue;
-        }
-
-        const MAREA_Boolean isMatch = (matchReturn == MAREA_BOOLEAN_TRUE) ? (child->kind == MAREA_IR_KIND_RETURN_STATEMENT) : ((child->kind == MAREA_IR_KIND_BREAK_STATEMENT) || (child->kind == MAREA_IR_KIND_CONTINUE_STATEMENT));
-
-        if (isMatch == MAREA_BOOLEAN_FALSE) {
-            const MAREA_IrExcept result = MAREA_G_PrefixExits(context, positionAst, child, plan, planCount, matchReturn);
-
-            if (result != MAREA_IR_EXCEPT_SUCCESS) {
-                return result;
-            }
-
-            continue;
-        }
-
-        MAREA_IrNode *wrapped = MAREA_NULLPTR;
-
-        const MAREA_IrExcept result = MAREA_G_WrapWithDestroys(context, positionAst, plan, planCount, child, &wrapped);
+        const MAREA_IrExcept result = MAREA_G_PrefixExits(context, positionAst, &node->children[index], plan, planCount, matchReturn);
 
         if (result != MAREA_IR_EXCEPT_SUCCESS) {
             return result;
         }
-
-        node->children[index] = wrapped;
     }
 
     return MAREA_IR_EXCEPT_SUCCESS;
@@ -1569,8 +1554,8 @@ static MAREA_Boolean MAREA_CALL MAREA_G_RunElement(const MAREA_Character8 *text,
             break;
         }
 
-        text = (text + open + MAREA_INTEGER_SIZE(1));
-        length = (comma - open - MAREA_INTEGER_SIZE(1));
+        text = ((text + open) + MAREA_INTEGER_SIZE(1));
+        length = ((comma - open) - MAREA_INTEGER_SIZE(1));
         found = MAREA_BOOLEAN_TRUE;
     }
 
@@ -1602,11 +1587,7 @@ static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindDestroyOperator(MAREA_I
     return MAREA_IrFindLifecycleFunction(context, outEntry->typeName, outEntry->typeNameLength, MAREA_BOOLEAN_FALSE);
 }
 
-// INFO: inserts the destroy calls for every destructible local block declares directly, at every exit of block:
-// INFO: a RETURN, BREAK or CONTINUE reachable in its subtree, and the fallthrough end when block does not
-// INFO: already end in a jump. Reverse declaration order; a local moved anywhere in block is skipped everywhere
-// INFO: (see MAREA_G_ContainsMoveOf). A block with no destructible local, by far the common case, costs one
-// INFO: pass over its own direct children and nothing else.
+// INFO: an exit destroys only the destructible locals that the block declared before it, in reverse order, and a local that is moved anywhere in the block is destroyed at no exit.
 static MAREA_IrExcept MAREA_CALL MAREA_G_InsertDestroys(MAREA_IrContext *context, const MAREA_SemaTypedNode *typed, MAREA_IrNode *block)
 {
     if (block->childCount == MAREA_INTEGER_SIZE(0)) {
@@ -1670,16 +1651,35 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_InsertDestroys(MAREA_IrContext *context
 
     const MAREA_AstNode *positionAst = MAREA_SemaTypedNodeGetAstNode(typed);
 
-    MAREA_IrExcept result = MAREA_G_PrefixExits(context, positionAst, block, plan, planCount, MAREA_BOOLEAN_TRUE);
+    MAREA_IrExcept result = MAREA_IR_EXCEPT_SUCCESS;
 
-    if (result != MAREA_IR_EXCEPT_SUCCESS) {
-        return result;
-    }
+    // INFO: the plan is in reverse declaration order, so the locals declared before a statement are its last entries.
+    MAREA_IntegerSize declared = MAREA_INTEGER_SIZE(0);
 
-    result = MAREA_G_PrefixExits(context, positionAst, block, plan, planCount, MAREA_BOOLEAN_FALSE);
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < block->childCount; index = (index + MAREA_INTEGER_SIZE(1))) {
+        if ((declared < planCount) && (block->children[index] == plan[((planCount - declared) - MAREA_INTEGER_SIZE(1))].local)) {
+            declared = (declared + MAREA_INTEGER_SIZE(1));
 
-    if (result != MAREA_IR_EXCEPT_SUCCESS) {
-        return result;
+            continue;
+        }
+
+        if (declared == MAREA_INTEGER_SIZE(0)) {
+            continue;
+        }
+
+        const MAREA_G_DestroyPlanEntry *live = &plan[(planCount - declared)];
+
+        result = MAREA_G_PrefixExits(context, positionAst, &block->children[index], live, declared, MAREA_BOOLEAN_TRUE);
+
+        if (result != MAREA_IR_EXCEPT_SUCCESS) {
+            return result;
+        }
+
+        result = MAREA_G_PrefixExits(context, positionAst, &block->children[index], live, declared, MAREA_BOOLEAN_FALSE);
+
+        if (result != MAREA_IR_EXCEPT_SUCCESS) {
+            return result;
+        }
     }
 
     if (MAREA_G_BlockEndsInJump(block) == MAREA_BOOLEAN_TRUE) {

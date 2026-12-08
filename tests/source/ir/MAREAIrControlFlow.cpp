@@ -892,3 +892,30 @@ EXPECT_EQ(RENDERED, "(BLOCK (LOCAL_DECLARATION a :Box (CONSTRUCT_CALL :Box (ARGU
 RENDERED
 ;
 }
+
+TEST(MAREAIrControlFlow, ReturnBeforeADestructibleLocalDoesNotDestroyIt)
+{
+    GTEST_COUT << "Validating a return that stands before a local gets no destroy for it." << std::endl;
+
+    const std::string RENDERED{ MAREA_lowerBody(MAREA_BOX, "flag: boolean", "if flag then return; end local a: Box = Box();") };
+
+    EXPECT_EQ(RENDERED, "(BLOCK (IF_STATEMENT (IDENTIFIER flag) (BLOCK (RETURN_STATEMENT))) (LOCAL_DECLARATION a :Box (CONSTRUCT_CALL :Box (ARGUMENT_LIST))) (DESTROY_CALL Box.drop (IDENTIFIER a)))") << "The local does not exist at the return: " << RENDERED;
+}
+
+TEST(MAREAIrControlFlow, ReturnBetweenTwoDestructibleLocalsDestroysOnlyTheFirst)
+{
+    GTEST_COUT << "Validating a return between two locals destroys only the one that is declared before it." << std::endl;
+
+    const std::string RENDERED{ MAREA_lowerBody(MAREA_BOX, "flag: boolean", "local a: Box = Box(); if flag then return; end local b: Box = Box();") };
+
+    EXPECT_EQ(RENDERED, "(BLOCK (LOCAL_DECLARATION a :Box (CONSTRUCT_CALL :Box (ARGUMENT_LIST))) (IF_STATEMENT (IDENTIFIER flag) (BLOCK (BLOCK (DESTROY_CALL Box.drop (IDENTIFIER a)) (RETURN_STATEMENT)))) (LOCAL_DECLARATION b :Box (CONSTRUCT_CALL :Box (ARGUMENT_LIST))) (DESTROY_CALL Box.drop (IDENTIFIER b)) (DESTROY_CALL Box.drop (IDENTIFIER a)))") << "Only the first local exists at the return: " << RENDERED;
+}
+
+TEST(MAREAIrControlFlow, BreakAndContinueBeforeADestructibleLocalDoNotDestroyIt)
+{
+    GTEST_COUT << "Validating a break and a continue that stand before a loop body local get no destroy for it." << std::endl;
+
+    const std::string RENDERED{ MAREA_lowerBody(MAREA_BOX, "flag: boolean", "while flag do if flag then break; end if flag then continue; end local a: Box = Box(); end") };
+
+    EXPECT_EQ(RENDERED, "(BLOCK (WHILE_STATEMENT (IDENTIFIER flag) (BLOCK (IF_STATEMENT (IDENTIFIER flag) (BLOCK (BREAK_STATEMENT))) (IF_STATEMENT (IDENTIFIER flag) (BLOCK (CONTINUE_STATEMENT))) (LOCAL_DECLARATION a :Box (CONSTRUCT_CALL :Box (ARGUMENT_LIST))) (DESTROY_CALL Box.drop (IDENTIFIER a)))))") << "The local does not exist at the two jumps: " << RENDERED;
+}

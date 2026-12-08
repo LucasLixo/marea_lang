@@ -6,7 +6,9 @@
 #include <string.h>
 
 // INFO: a chain of type aliases is followed this many steps; a longer chain, or a cycle, stops at the last name.
-#define MAREA_IR_ALIAS_DEPTH_LIMIT MAREA_INTEGER_SIZE(8)
+#if !defined(MAREA_IR_ALIAS_DEPTH_LIMIT)
+    #define MAREA_IR_ALIAS_DEPTH_LIMIT MAREA_INTEGER_SIZE(8)
+#endif
 
 // INFO: the segments of a QUALIFIED_NAME as one text. One segment points into the source; more are joined with a dot in the arena.
 static MAREA_IrExcept MAREA_CALL MAREA_G_JoinSegments(MAREA_IrContext *context, const MAREA_AstNode *name, const MAREA_Character8 **outText, MAREA_IntegerSize *outLength)
@@ -22,7 +24,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_JoinSegments(MAREA_IrContext *context, 
             return MAREA_IR_EXCEPT_ERROR_NULL_POINTER;
         }
 
-        total = (total + MAREA_AstNodeGetTextLength(segment) + ((index == MAREA_INTEGER_SIZE(0)) ? MAREA_INTEGER_SIZE(0) : MAREA_INTEGER_SIZE(1)));
+        total = ((total + MAREA_AstNodeGetTextLength(segment)) + ((index == MAREA_INTEGER_SIZE(0)) ? MAREA_INTEGER_SIZE(0) : MAREA_INTEGER_SIZE(1)));
     }
 
     const MAREA_AstNode *first = MAREA_NULLPTR;
@@ -106,7 +108,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_JoinWithDot(MAREA_IrContext *context, c
 {
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(context->arena, (leftLength + MAREA_INTEGER_SIZE(1) + rightLength), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(context->arena, ((leftLength + MAREA_INTEGER_SIZE(1)) + rightLength), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_IR_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
@@ -114,10 +116,10 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_JoinWithDot(MAREA_IrContext *context, c
 
     memcpy(joined, left, leftLength);
     joined[leftLength] = '.';
-    memcpy((joined + leftLength + MAREA_INTEGER_SIZE(1)), right, rightLength);
+    memcpy(((joined + leftLength) + MAREA_INTEGER_SIZE(1)), right, rightLength);
 
     *outText = joined;
-    *outLength = (leftLength + MAREA_INTEGER_SIZE(1) + rightLength);
+    *outLength = ((leftLength + MAREA_INTEGER_SIZE(1)) + rightLength);
 
     return MAREA_IR_EXCEPT_SUCCESS;
 }
@@ -163,7 +165,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_AddImport(MAREA_IrContext *context, con
 
     const MAREA_AstNode *path = MAREA_SemaTypedNodeGetAstNode(MAREA_IrTypedChildAt(item, MAREA_INTEGER_SIZE(0)));
 
-    if ((FLAGS & (MAREA_Uinteger32)MAREA_AST_FLAG_HAS_MEMBERS) != 0) {
+    if ((FLAGS & (MAREA_Uinteger32)MAREA_AST_FLAG_HAS_MEMBERS) != MAREA_UINTEGER_32(0)) {
         const MAREA_IntegerSize COUNT = MAREA_SemaTypedNodeGetChildCount(item);
 
         for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(1); index < COUNT; index = (index + MAREA_INTEGER_SIZE(1))) {
