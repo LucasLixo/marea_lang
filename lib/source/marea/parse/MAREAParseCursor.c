@@ -74,15 +74,7 @@ MAREA_Boolean MAREA_CALL MAREA_ParseExpect(MAREA_ParseState *state, MAREA_TokenK
 
 MAREA_Boolean MAREA_CALL MAREA_ParseExpectGreater(MAREA_ParseState *state, const MAREA_Character8 *message)
 {
-    if (state->halfGreater == MAREA_BOOLEAN_TRUE) {
-        MAREA_IGNORE(MAREA_ParseAdvance(state));
-
-        return MAREA_BOOLEAN_TRUE;
-    }
-
-    if (MAREA_ParseAt(state, MAREA_TOKEN_KIND_GREATER) == MAREA_BOOLEAN_TRUE) {
-        MAREA_IGNORE(MAREA_ParseAdvance(state));
-
+    if (MAREA_ParseAccept(state, MAREA_TOKEN_KIND_GREATER) == MAREA_BOOLEAN_TRUE) {
         return MAREA_BOOLEAN_TRUE;
     }
 
@@ -209,17 +201,7 @@ void MAREA_CALL MAREA_ParseSynchronize(MAREA_ParseState *state)
 
 MAREA_AstNode *MAREA_CALL MAREA_ParseNodeBegin(MAREA_ParseState *state, MAREA_AstKind kind)
 {
-    MAREA_AstNode *node = MAREA_NULLPTR;
-
-    const MAREA_Token *token = MAREA_ParsePeekToken(state, MAREA_INTEGER_SIZE(0));
-
-    if (MAREA_AstNodeCreate(state->context->arena, kind, MAREA_G_ParsePositionOf(state, token), MAREA_NULLPTR, MAREA_INTEGER_SIZE(0), &node) != MAREA_AST_EXCEPT_SUCCESS) {
-        state->outOfMemory = MAREA_BOOLEAN_TRUE;
-
-        return MAREA_NULLPTR;
-    }
-
-    return node;
+    return MAREA_ParseNodeBeginAt(state, kind, MAREA_G_ParsePositionOf(state, MAREA_ParsePeekToken(state, MAREA_INTEGER_SIZE(0))));
 }
 
 MAREA_AstNode *MAREA_CALL MAREA_ParseNodeBeginAt(MAREA_ParseState *state, MAREA_AstKind kind, MAREA_SourcePosition position)
