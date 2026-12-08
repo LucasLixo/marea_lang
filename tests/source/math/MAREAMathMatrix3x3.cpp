@@ -45,6 +45,16 @@ TEST(MAREAMathMatrix3x3, Layout)
     EXPECT_EQ(offsetof(MAREA_MathMatrix3x3Sinteger32, column2), 32U) << "column2 of Matrix3x3Sinteger32 is at 32.";
 
     EXPECT_EQ(offsetof(MAREA_MathMatrix3x3Boolean, column2), 8U) << "column2 of Matrix3x3Boolean is at 8.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix3x3Float32, column0), 0U) << "column0 of Matrix3x3Float32 is at 0.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix3x3Sinteger32, column0), 0U) << "column0 of Matrix3x3Sinteger32 is at 0.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix3x3Sinteger32, column1), 16U) << "column1 of Matrix3x3Sinteger32 is at 16.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix3x3Boolean, column0), 0U) << "column0 of Matrix3x3Boolean is at 0.";
+
+    EXPECT_EQ(offsetof(MAREA_MathMatrix3x3Boolean, column1), 4U) << "column1 of Matrix3x3Boolean is at 4.";
 }
 
 TEST(MAREAMathMatrix3x3, IdentityFloat32)
