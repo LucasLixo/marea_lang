@@ -499,9 +499,9 @@ either. Any other place (a top-level function, a generic implementation or funct
 or another type) is `LIFECYCLE_OPERATOR_NEEDS_CONCRETE_TYPE` (3028). A `destroy` has no parameter and no return
 type, and a `construct` has no return type and a default on every parameter; any other shape is
 `LIFECYCLE_OPERATOR_BAD_SHAPE` (3029), once per function. A call of such a function is
-`LIFECYCLE_OPERATOR_CALLED_DIRECTLY` (3027): by a bare name that no local and no top-level function of another
+`LIFECYCLE_OPERATOR_CALLED_DIRECTLY` (3027), with or without parentheses around the callee or its receiver: by a bare name that no local and no top-level function of another
 meaning hides, by the static form `Type.name(...)` where `Type` is the implemented type, and by a call on a value
-(`point.drop()`) whose inferred type is one plain type name of the file. The automatic call
+(`point.drop()`, also on a file constant) whose type is one plain type name of the file. The automatic call
 at creation and destruction is lowered in the ir, not here.
 
 **Operator signature.** A function with `#[operator = "<token>"]` in an `implementation` block is checked against its
@@ -610,11 +610,14 @@ statements is a design decision recorded in the last bullet of `## Gaps`.
 (`MAREASemaBorrowLive.c`) walks the body once, when the visit reaches the statement, and reports `VALUE_CHANGED_WHILE_BORROWED` (3073) at a
 write whose target overlaps the source, at a `move` of a place that overlaps it, and at a call of `append`, `insert`, `remove`, `clear`,
 `pop`, `push`, `resize`, `fill`, `swap`, `reserve`, `erase` or `shrink_to_fit` on it. Two places overlap when they share a root name and one path starts with the other: a value and a field of
-it overlap, two fields do not, and two elements overlap unless both indices are integer literals of two values. A `with` over a call, and
+it overlap, two fields do not, and two elements overlap unless both indices are integer literals of two values. Indices compare by value
+(`v[1]` and `v[0x1]` are one element), and parentheses around a place, an index or a method callee change nothing. A `with` over a call, and
 a write through the loop name or the `with` name, are not a source use. The borrow ends with the statement, so a change after it is
 accepted. This check keeps no table of its own: the scan of the body is the whole state, and every arm of a branch inside the body
-counts, which is the conservative direction for a loop that runs once. 3019 uses the same overlap rule for the arguments of one call; a
-`for each` name stands for its source there, and a `copy x` argument is a new value, not a use of `x`.
+counts, which is the conservative direction for a loop that runs once. 3019 uses the same overlap rule for the arguments of one call. Two
+places of one name compare as written, so two fields of one loop element do not overlap; between two names, a `for each` name stands for
+its source there, and a source that is itself a loop name stands for its own source. A `copy x` argument is a new value, not a use of
+`x`. The collection of a `for each` is no loop name: it stays the value it was, also when it is a bare name.
 
 **Move state.** `move x` of a whole local or parameter whose type is not by value (not a primitive, an enum, a copy-contract library
 type, or a type that sema cannot see) marks that local moved. A later read of it is `USE_OF_MOVED_VALUE` (3070), a later `move` of it is
@@ -637,8 +640,8 @@ see its type, marks that part: the entry keeps the chain of the first part moved
 `moved` bit in the frame of a branch, but a part counts after a branch only when every arm that reaches the end moved the same part, so a partial move still rounds toward valid. A
 later use of a path that holds the moved part (`x`, passed or moved whole, or a method called on it) or lies inside it (`x.inner.y`, the
 part itself again) is `USE_OF_PARTIALLY_MOVED_VALUE` (3072), raised at the access; a path that differs from it at a field name or a
-literal index (`x.count`, `xs[1]`) is not a use. An index that is not an integer literal is never equal to another index, so it is never
-compared. A plain assignment to the part, or to a path that holds it, or to the whole local, makes the part live again. A `move` of a
+literal index of another value (`x.count`, `xs[1]`) is not a use. An index that is not an integer literal is never equal to another index,
+so it is never compared. A plain assignment to the part, or to a path that holds it, or to the whole local, makes the part live again. A `move` of a
 `for each` loop name, whose collection is a `vector`, `array` or `slice` (also inside `owned`) of a type that is not by value, is also
 3072 at the name, because the loop reads the collection again on the next turn; a loop with a key and a value is not read.
 
@@ -703,7 +706,8 @@ statement that stands directly in the block (the block body, outside every `spaw
 scanned when the visit reaches it: a use of a value that an earlier worker writes, or a write of a value that an earlier
 worker reads, is 3074 at the use. A write is an assignment target, a write-borrow argument, the collection of a mutable
 `for each`, a `move` of a value that is not by value and the receiver of a method that changes it in place (the list of
-the borrowed-source rule). The table is cut back when the `fork_join` block ends, so two blocks in a row do not meet.
+the borrowed-source rule). A call through a member uses its whole receiver, the source of a `with` is a use, and a member name is no use
+of a local with the same name. The table is cut back when the `fork_join` block ends, so two blocks in a row do not meet.
 An argument that is already `INVALID_SPAWN_ARGUMENT` is not recorded, so one mistake gives one diagnostic.
 
 **Partition body.** After the scope and shape checks, `MAREA_SemaCheckPartition` scans the body of the `partition` once, in
@@ -1720,6 +1724,13 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
   inside an arm does not end the arm for the merge. A name read through a function-type local is a read
   like any other. Move state is not read across a function call: a callee that takes an `owned` parameter is seen only through the
   `move` written at the call.
+- A call whose callee is in parentheses gets no call check: `(f)(a)` raises no argument count, argument type, 3019 or 3069 diagnostic.
+- The escape of a field of a borrow (`b.inner`) is checked on `return` only: a literal field or an `append` that stores it
+  raises no `REFERENCE_ESCAPES_SCOPE` (3018).
+- 3069 sees a temporary given to a write borrow only when it is a call or a literal: `set(x + 1)`, `set(-x)` and `set(copy p)` raise
+  nothing, and the write is lost.
+- The shared access check (3074) does not see a write through a `with` name as a write of its source, so a block can write, through
+  that name, a value that a worker reads.
 - The shared access check (3074) is conservative. It sees only a callee that is a function of the same file, found by a bare
   name, so a worker that calls a method, a function of another namespace or a function value records nothing. A statement of
   the block body is compared with the workers that started in earlier statements only: a worker that starts inside the same
