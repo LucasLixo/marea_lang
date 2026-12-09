@@ -267,7 +267,7 @@ MAREA_Boolean MareaBcDriverDumpAst(const char *inputPath, FILE *outStream, FILE 
     return result;
 }
 
-MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libraryMask, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *outStream, FILE *errorStream)
+MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *outStream, FILE *errorStream)
 {
     MAREA_Arena *arena;
     MAREA_DiagnosticSink *sink;
@@ -275,10 +275,6 @@ MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libra
     const MAREA_Character8 *text;
     MAREA_IntegerSize textLength;
     MAREA_Boolean result;
-    MAREA_SemaSettings emptySettings;
-
-    emptySettings.pairs = NULL;
-    emptySettings.count = 0;
 
     if (MAREA_ArenaCreate(0, &arena) != MAREA_ARENA_EXCEPT_SUCCESS) {
         fprintf(errorStream, "error: cannot create the arena\n");
@@ -290,7 +286,7 @@ MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libra
         return MAREA_BOOLEAN_FALSE;
     }
 
-    result = MareaFrontendLowerToIr(inputPath, libraryMask, emptySettings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule);
+    result = MareaFrontendLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule);
 
     if (result) {
         if (MAREA_IrModuleDump(arena, irModule, &text, &textLength) != MAREA_IR_EXCEPT_SUCCESS) {

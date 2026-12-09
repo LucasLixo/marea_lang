@@ -208,7 +208,7 @@ int main(int argumentCount, char **arguments)
         } else if (strcmp(mode, "dump-ast") == 0) {
             succeeded = MareaBcDriverDumpAst(inputPath, stdout, stderr);
         } else if (strcmp(mode, "dump-ir") == 0) {
-            succeeded = MareaBcDriverDumpIr(inputPath, libraryMask, &target, (const MAREA_Character8 *const *)includeDirectories, includeDirectoryCount, stdout, stderr);
+            succeeded = MareaBcDriverDumpIr(inputPath, libraryMask, MareaSettingsBuilderBuild(&settingsBuilder), &target, (const MAREA_Character8 *const *)includeDirectories, includeDirectoryCount, stdout, stderr);
         } else {
             fprintf(stderr, "error: unknown mode '%s'\n", mode);
             MareaBcPrintUsage();
