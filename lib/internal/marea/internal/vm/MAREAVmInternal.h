@@ -74,7 +74,7 @@ MAREA_BEGIN_EXTERN_C
      * @param bits Register bits.
      * @return The pointer, null for 0 bits.
      */
-    MAREA_FORCE_INLINE MAREA_Null MAREA_CALL MAREA_VmPointerOf(MAREA_Uinteger64 bits)
+    MAREA_NODISCARD MAREA_FORCE_INLINE MAREA_Null MAREA_CALL MAREA_VmPointerOf(MAREA_Uinteger64 bits)
     {
         MAREA_Null pointer = MAREA_NULLPTR;
 
@@ -88,7 +88,7 @@ MAREA_BEGIN_EXTERN_C
      * @param pointer Address to store. May be null.
      * @return The bits.
      */
-    MAREA_FORCE_INLINE MAREA_Uinteger64 MAREA_CALL MAREA_VmBitsOf(const MAREA_Null pointer)
+    MAREA_NODISCARD MAREA_FORCE_INLINE MAREA_Uinteger64 MAREA_CALL MAREA_VmBitsOf(const MAREA_Null pointer)
     {
         MAREA_Uinteger64 bits = MAREA_UINTEGER_64(0);
 

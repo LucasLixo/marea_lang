@@ -189,7 +189,8 @@ A host function takes at most `MAREA_VM_HOST_PARAMETER_LIMIT` (32) parameters; a
 
 `alloc` and `free` use the runtime hooks of the registry (`MAREA_TypeRegistryReplaceRuntimeFunction` with `"alloc"`
 of the shape `MAREA_RuntimeAllocateFunction` and `"free"` of the shape `MAREA_RuntimeFreeFunction`), else the
-allocator of the vm, which is `malloc` and `free` of the C library with the requested alignment. A host replaces both
+allocator of the vm, the default of `MAREA_HostContextInitialize`: `malloc` and `free` of the C library with the
+requested alignment. A host replaces both
 or neither: with one only, the first `alloc` or `free` is `MAREA_VM_EXCEPT_ERROR_UNPAIRED_ALLOCATOR`.
 
 - The vm clears every new block, also a block of a host allocator.
