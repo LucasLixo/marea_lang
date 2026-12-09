@@ -75,9 +75,7 @@ static MAREA_HostContext MAREA_CALL MAREA_G_VmHostContext(const MAREA_VmContext 
 
 MAREA_VmExcept MAREA_CALL MAREA_VmCallHost(MAREA_VmContext *context, const MAREA_BytecodeModule *module, MAREA_Uinteger32 functionIndex, const MAREA_BytecodeFunctionInfo *info, MAREA_Uinteger64 *window, MAREA_Uinteger32 argumentCount, MAREA_VmResult *outResult)
 {
-    outResult->value = MAREA_UINTEGER_64(0);
-    outResult->trap = MAREA_BYTECODE_TRAP_CODE_NONE;
-    outResult->trapped = MAREA_BOOLEAN_FALSE;
+    *outResult = (MAREA_VmResult){ 0 };
 
     if ((argumentCount != info->parameterCount) || (argumentCount > MAREA_VM_HOST_PARAMETER_LIMIT)) {
         return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
