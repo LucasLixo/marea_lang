@@ -183,7 +183,8 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteModuleScoped(MAREA_CgenGenerator *gen
     generator->selfName = (ownerLength > MAREA_INTEGER_SIZE(0)) ? owner : MAREA_NULLPTR;
     generator->selfLength = ownerLength;
 
-    const MAREA_CgenExcept EXCEPT = (expected == MAREA_CGEN_KIND_NONE) ? MAREA_CgenWriteValue(generator, node, expected, outValue) : MAREA_CgenWriteTyped(generator, node, expected, outValue);
+    // INFO: the reader owns the result, so a constant that is named through its type is moved out of its temporary.
+    const MAREA_CgenExcept EXCEPT = (expected == MAREA_CGEN_KIND_NONE) ? MAREA_CgenWriteValue(generator, node, expected, outValue) : MAREA_CgenWriteOwned(generator, node, expected, outValue);
 
     generator->symbolCount = SYMBOLS;
     generator->selfName = selfName;

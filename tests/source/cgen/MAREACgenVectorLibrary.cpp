@@ -462,3 +462,13 @@ TEST(MAREACgenVectorLibrary, ABorrowedVectorConstantIsDestroyed)
 
     EXPECT_EQ(MAREA_runGeneratedOnly("constant NUMBERS: " + MAREA_V + " = " + MAREA_V + "{ 1, 2 }; structure Table end implementation Table constant ROWS: " + MAREA_V + " = " + MAREA_V + "{ 3 }; end function plain(): uinteger64 return NUMBERS.size(); end function qualified(): uinteger64 return Table.ROWS.size(); end"), "");
 }
+
+TEST(MAREACgenVectorLibrary, AConstantThatAConstantOrADefaultNamesHasOneOwner)
+{
+    GTEST_COUT << "Validating a vector constant that another constant or a default of a variant names through its type is freed once." << std::endl;
+
+    const std::string TABLE{ "structure Table end implementation Table constant ROWS: " + MAREA_V + " = " + MAREA_V + "{ 3 }; constant SAME: " + MAREA_V + " = Table.ROWS; end " };
+
+    EXPECT_EQ(MAREA_runGeneratedOnly(TABLE + "function f(): uinteger64 return Table.SAME.size(); end"), "");
+    EXPECT_EQ(MAREA_runGeneratedOnly(TABLE + "enum Rows Some(items: " + MAREA_V + " = Table.ROWS); None; end function f(): sinteger32 local rows: Rows = Rows.Some(); return 1; end"), "");
+}
