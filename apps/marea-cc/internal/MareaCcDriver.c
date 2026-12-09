@@ -1,6 +1,11 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 
+// INFO: access and stat are POSIX, which strict C11 hides without this request.
+#if !defined(_WIN32)
+    #define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "MareaCcDriver.h"
 
 #include <stdarg.h>
@@ -8,7 +13,9 @@
 #include <string.h>
 
 #if !defined(_WIN32)
+    #include <sys/stat.h>
     #include <sys/wait.h>
+    #include <unistd.h>
 #endif
 
 #include "marea/base/MAREAArena.h"
@@ -203,6 +210,25 @@ MAREA_Boolean MareaCcDriverGenerateC(const char *inputPath, const char *outputPa
     return result;
 }
 
+// INFO: a compiler is a regular file that this process can run. Windows has no execute bit, so a file that opens is enough there.
+static MAREA_Boolean MareaCcDriverCanRun(const char *path)
+{
+#if defined(_WIN32)
+    FILE *probe = fopen(path, "rb");
+
+    if (probe == NULL) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    fclose(probe);
+    return MAREA_BOOLEAN_TRUE;
+#else
+    struct stat information;
+
+    return (stat(path, &information) == 0 && S_ISREG(information.st_mode) && access(path, X_OK) == 0) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+#endif
+}
+
 MAREA_Boolean MareaCcDriverDetectCompiler(char **outPath)
 {
     static const char *const CANDIDATES[] = { "clang", "gcc" };
@@ -232,10 +258,7 @@ MAREA_Boolean MareaCcDriverDetectCompiler(char **outPath)
             char candidatePath[4096];
 
             if (((size_t)snprintf(candidatePath, sizeof(candidatePath), "%s/%s", directory, CANDIDATES[candidateIndex])) < sizeof(candidatePath)) {
-                FILE *probe = fopen(candidatePath, "rb");
-
-                if (probe != NULL) {
-                    fclose(probe);
+                if (MareaCcDriverCanRun(candidatePath)) {
                     free(pathCopy);
                     *outPath = (char *)malloc(strlen(candidatePath) + 1);
 

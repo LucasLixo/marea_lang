@@ -208,3 +208,30 @@ TEST_F(MareaCcDriverExamplesTest, CompileReportsTheExitCodeOfTheCompiler)
     EXPECT_NE(std::string(contents, read).find("(exit 1)"), std::string::npos) << "The message must give the exit code, not the wait status: " << contents;
 }
 #endif
+
+#if !defined(_WIN32)
+TEST(MareaCcDriver, DetectCompilerSkipsADirectoryAndAFileThatCannotRun)
+{
+    const std::filesystem::path root = MAREA_scratchPath("-path");
+    const char *previous = std::getenv("PATH");
+
+    ASSERT_NE(previous, nullptr) << "The test process must have a PATH.";
+
+    const std::string saved = previous;
+
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root / "clang");
+    std::fclose(std::fopen((root / "gcc").c_str(), "wb"));
+    std::filesystem::permissions(root / "gcc", std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+    ::setenv("PATH", root.c_str(), 1);
+
+    char *compilerPath = nullptr;
+    const MAREA_Boolean found = MareaCcDriverDetectCompiler(&compilerPath);
+
+    ::setenv("PATH", saved.c_str(), 1);
+    std::free(compilerPath);
+    std::filesystem::remove_all(root);
+
+    EXPECT_FALSE(found) << "Neither a directory nor a file with no execute bit is a compiler.";
+}
+#endif
