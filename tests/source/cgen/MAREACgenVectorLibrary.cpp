@@ -491,3 +491,12 @@ TEST(MAREACgenVectorLibrary, AConstantThatIsAStatementIsDestroyed)
 
     EXPECT_EQ(MAREA_runGeneratedOnly("constant NUMBERS: " + MAREA_V + " = " + MAREA_V + "{ 1, 2 }; structure Table end implementation Table constant ROWS: " + MAREA_V + " = " + MAREA_V + "{ 3 }; end function f(): sinteger32 NUMBERS; Table.ROWS; return 1; end"), "");
 }
+
+TEST(MAREACgenVectorLibrary, AComparedTemporaryTupleThatHoldsAVectorIsDestroyed)
+{
+    GTEST_COUT << "Validating a tuple that is made only to be compared gives the storage of its data back." << std::endl;
+
+    const std::string PAIR{ "marea.tuple.Tuple<Holder, sinteger32>" };
+
+    EXPECT_EQ(MAREA_runGeneratedOnly("require marea.tuple; " + MAREA_HOLDER + "function f(): boolean return " + PAIR + "{ Holder.Some(" + MAREA_V + "{ 1 }), 1 } == " + PAIR + "{ Holder.Some(" + MAREA_V + "{ 2 }), 1 }; end"), "");
+}

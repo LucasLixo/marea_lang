@@ -80,7 +80,8 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteTupleComparison(MAREA_CgenGenerator *
     MAREA_CgenValue left = { 0 };
     MAREA_CgenValue right = { 0 };
 
-    MAREA_CGEN_TRY(MAREA_CgenWriteValue(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(0)), type, &left));
+    // INFO: an operand is only borrowed, so a value that is built for the comparison is destroyed with its block.
+    MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(0)), type, &left));
 
     if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
         return MAREA_CGEN_EXCEPT_SUCCESS;
@@ -89,7 +90,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteTupleComparison(MAREA_CgenGenerator *
     // INFO: operands run in the order of the source, so the left one is held before the right one runs.
     MAREA_CgenSnapshot(generator, &left);
 
-    MAREA_CGEN_TRY(MAREA_CgenWriteValue(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(1)), type, &right));
+    MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(1)), type, &right));
 
     if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
         return MAREA_CGEN_EXCEPT_SUCCESS;
