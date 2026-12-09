@@ -82,7 +82,8 @@ static void MAREA_CALL MAREA_G_WriteOpening(MAREA_CgenGenerator *generator, cons
 {
     const MAREA_Character8 *aligned = ((entry->alignment != natural) || (entry->alignment >= MAREA_UINTEGER_64(8))) ? MAREA_CGEN_JOIN(generator, ", __aligned__(", MAREA_CgenNumber(generator, entry->alignment), ")") : "";
 
-    MAREA_CGEN_WRITE(generator->types, "typedef struct __attribute__((__may_alias__", ((entry->packed == MAREA_BOOLEAN_TRUE) ? ", __packed__" : ""), aligned, ")) ", entry->cName, " {\n");
+    // INFO: sema gives a structure with no field no byte, and the extension of the C compiler that says so is marked.
+    MAREA_CGEN_WRITE(generator->types, ((entry->size == MAREA_UINTEGER_64(0)) ? "__extension__ " : ""), "typedef struct __attribute__((__may_alias__", ((entry->packed == MAREA_BOOLEAN_TRUE) ? ", __packed__" : ""), aligned, ")) ", entry->cName, " {\n");
 }
 
 void MAREA_CALL MAREA_CgenWriteStructureDefinition(MAREA_CgenGenerator *generator, MAREA_CgenType *entry)
@@ -104,9 +105,9 @@ void MAREA_CALL MAREA_CgenWriteStructureDefinition(MAREA_CgenGenerator *generato
 
     MAREA_G_WriteFields(generator, entry->fields, entry->memberCount, MAREA_UINTEGER_64(0), "    ", &padding, &end);
 
-    // INFO: C has no empty struct, so a structure with no field holds one byte that nothing reads.
+    // INFO: C has no empty struct, so a structure with no field holds an array of no byte.
     if (entry->memberCount == MAREA_INTEGER_SIZE(0)) {
-        MAREA_CgenWriteText(generator->types, "    uint8_t marea_empty;\n");
+        MAREA_CgenWriteText(generator->types, "    uint8_t marea_empty[0];\n");
     } else if (entry->size > end) {
         MAREA_G_WritePadding(generator, "    ", (entry->size - end), &padding);
     }
