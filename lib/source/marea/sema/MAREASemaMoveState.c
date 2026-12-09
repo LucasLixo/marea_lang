@@ -309,14 +309,8 @@ static MAREA_Boolean MAREA_CALL MAREA_G_MovesForEachElement(const MAREA_SemaCont
 {
     const MAREA_AstNode *loop = MAREA_G_ForEachOf(context, name);
 
-    // INFO: with a key and a value name the collection is a table, whose element type is not read here. The reference table also lists a name that is the collection, so the name must be the loop name.
+    // INFO: with a key and a value name the collection is a table, whose element type is not read here.
     if ((loop == MAREA_NULLPTR) || (MAREA_AstNodeGetChildCount(loop) != 3)) {
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    const MAREA_AstNode *loopName = MAREA_SemaChildAt(loop, 0);
-
-    if (MAREA_SemaTextEquals(MAREA_AstNodeGetText(loopName), MAREA_AstNodeGetTextLength(loopName), MAREA_AstNodeGetText(name), MAREA_AstNodeGetTextLength(name)) == MAREA_BOOLEAN_FALSE) {
         return MAREA_BOOLEAN_FALSE;
     }
 

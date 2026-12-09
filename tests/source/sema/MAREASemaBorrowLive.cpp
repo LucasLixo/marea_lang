@@ -144,3 +144,23 @@ TEST(MAREASemaBorrowLive, MoveOrChangingMethodInTheForkJoinBlockIsAWrite)
 
     EXPECT_TRUE(MAREA_codesOf("function g(#[semantics = reference_read_only] all: vector<P>) end function f() local v: vector<P> = vector<P>{}; fork_join spawn g(v); local n: uinteger64 = v.size(); end end").empty()) << "A method that only reads must raise nothing.";
 }
+
+TEST(MAREASemaBorrowLive, CollectionOfAForEachKeepsItsOwnIdentity)
+{
+    GTEST_COUT << "Validating the walked collection stays the same value for the fork_join rule and for an outer loop name." << std::endl;
+
+    const std::string VECTORS{ "function wv(#[semantics = reference_mutable] v: vector<P>) end function rv(#[semantics = reference_read_only] v: vector<P>) end function both(#[semantics = reference_mutable] a: vector<P>, all: vector<vector<P>>) end " };
+
+    EXPECT_EQ(MAREA_codesOf(VECTORS + "function f() local v: vector<P> = vector<P>{}; fork_join spawn wv(v); for each item in v do end end end"), Codes{ PARALLEL }) << "A for each over a vector that a worker writes must raise 3074.";
+
+    EXPECT_EQ(MAREA_codesOf(VECTORS + "function f() local v: vector<P> = vector<P>{}; fork_join spawn rv(v); for each item in mutable v do end end end"), Codes{ PARALLEL }) << "A mutable for each over a vector that a worker reads must raise 3074.";
+
+    EXPECT_EQ(MAREA_codesOf(VECTORS + "function f(#[semantics = reference_mutable] vv: vector<vector<P>>) for each a in mutable vv do for each item in a do both(a, vv); end end end"), Codes{ EXCLUSIVE }) << "An outer loop name walked by an inner loop must still stand for its source.";
+}
+
+TEST(MAREASemaBorrowLive, CollectionOfAForEachIsNoReference)
+{
+    GTEST_COUT << "Validating a local vector can be returned from a loop that walks it." << std::endl;
+
+    EXPECT_TRUE(MAREA_codesOf("function f(): vector<P> local v: vector<P> = vector<P>{}; for each item in v do return v; end return vector<P>{}; end").empty()) << "A local that is walked is no borrow, so it can be returned.";
+}

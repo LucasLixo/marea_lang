@@ -123,12 +123,6 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_LoopSource(const MAREA_SemaContex
 
         const MAREA_IntegerSize COUNT = MAREA_AstNodeGetChildCount(entry->declaration);
 
-        const MAREA_AstNode *loopName = (COUNT >= 3) ? MAREA_SemaChildAt(entry->declaration, (COUNT - 3)) : MAREA_NULLPTR;
-
-        if ((loopName == MAREA_NULLPTR) || (MAREA_SemaTextEquals(MAREA_AstNodeGetText(loopName), MAREA_AstNodeGetTextLength(loopName), entry->text, entry->length) == MAREA_BOOLEAN_FALSE)) {
-            return MAREA_NULLPTR;
-        }
-
         return MAREA_SemaChildAt(entry->declaration, (COUNT - 2));
     }
 

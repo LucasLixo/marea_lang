@@ -162,12 +162,9 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaBindReferences(MAREA_SemaContext *context,
     }
 
     if (KIND == MAREA_AST_KIND_FOR_EACH_STATEMENT) {
-        for (MAREA_IntegerSize index = 0; index < COUNT; ++index) {
+        // INFO: the children are the loop names, the collection and the body, so a collection that is a bare name is no loop name.
+        for (MAREA_IntegerSize index = 0; (index + 2) < COUNT; ++index) {
             const MAREA_AstNode *child = MAREA_SemaChildAt(node, index);
-
-            if (MAREA_G_IsIdentifier(child) == MAREA_BOOLEAN_FALSE) {
-                break;
-            }
 
             // INFO: with two names the first one is the key, an index held by value, which is no reference: it is pushed with no binding so that it hides an outer reference of the same name.
             const MAREA_Boolean IS_KEY = ((index == 0) && (COUNT == 4)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
