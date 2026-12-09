@@ -7,9 +7,9 @@
 
 typedef enum MAREA_G_LifecycleKind
 {
-    MAREA_G_LIFECYCLE_KIND_NONE = 0,
-    MAREA_G_LIFECYCLE_KIND_CONSTRUCT = 1,
-    MAREA_G_LIFECYCLE_KIND_DESTROY = 2,
+    MAREA_G_LIFECYCLE_KIND_NONE = MAREA_UINTEGER_8(0),
+    MAREA_G_LIFECYCLE_KIND_CONSTRUCT = MAREA_UINTEGER_8(1),
+    MAREA_G_LIFECYCLE_KIND_DESTROY = MAREA_UINTEGER_8(2),
 } MAREA_G_LifecycleKind;
 
 static const MAREA_AstNode *MAREA_CALL MAREA_G_FindChild(const MAREA_AstNode *node, MAREA_AstKind kind)
@@ -131,46 +131,46 @@ typedef struct MAREA_G_OperatorRule
 #define MAREA_G_OPERATOR_UNBOUNDED MAREA_INTEGER_SIZE_MAXIMUM
 
 // INFO: the signature table of the operator tokens. Only the parameter count, the presence of a result, the type of the first parameter and a boolean result are fixed: every other type stays free.
-static const MAREA_G_OperatorRule MAREA_G_OPERATOR_RULES[] = {
-    { "+", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "-", 1, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "*", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "/", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "%", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "**", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "+%", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "-%", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "*%", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "+|", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "-|", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "*|", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "&", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "|", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "^", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "<<", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { ">>", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "==", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { "!=", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { "<", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { "<=", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { ">", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { ">=", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { "~", 1, 1, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "+=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "-=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "*=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "/=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "%=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "**=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "<<=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { ">>=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "&=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "|=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "^=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "[]", 2, MAREA_G_OPERATOR_UNBOUNDED, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "()", 1, MAREA_G_OPERATOR_UNBOUNDED, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "convert", 1, 1, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
+static const MAREA_G_OperatorRule MAREA_G_OperatorRules[] = {
+    { .token = "+", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "-", .minimum = 1, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "*", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "/", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "%", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "**", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "+%", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "-%", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "*%", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "+|", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "-|", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "*|", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "&", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "|", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "^", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "<<", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = ">>", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "==", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = "!=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = "<", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = "<=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = ">", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = ">=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = "~", .minimum = 1, .maximum = 1, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "+=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "-=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "*=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "/=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "%=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "**=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "<<=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = ">>=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "&=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "|=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "^=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "[]", .minimum = 2, .maximum = MAREA_G_OPERATOR_UNBOUNDED, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "()", .minimum = 1, .maximum = MAREA_G_OPERATOR_UNBOUNDED, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "convert", .minimum = 1, .maximum = 1, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
 };
 
 // INFO: the one plain name of a type node, or false for a path, a function type or a missing node.
@@ -200,8 +200,8 @@ static MAREA_Boolean MAREA_CALL MAREA_G_PlainTypeName(const MAREA_AstNode *type,
 
 static const MAREA_G_OperatorRule *MAREA_CALL MAREA_G_FindOperatorRule(const MAREA_AstNode *value)
 {
-    for (MAREA_IntegerSize index = 0; index < (sizeof(MAREA_G_OPERATOR_RULES) / sizeof(MAREA_G_OPERATOR_RULES[0])); ++index) {
-        const MAREA_G_OperatorRule *rule = &MAREA_G_OPERATOR_RULES[index];
+    for (MAREA_IntegerSize index = 0; index < (sizeof(MAREA_G_OperatorRules) / sizeof(MAREA_G_OperatorRules[0])); ++index) {
+        const MAREA_G_OperatorRule *rule = &MAREA_G_OperatorRules[index];
 
         if (MAREA_G_IsQuoted(value, rule->token, strlen(rule->token)) == MAREA_BOOLEAN_TRUE) {
             return rule;
@@ -330,9 +330,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_HasLifecycleMember(const MAREA_SemaConte
     return MAREA_BOOLEAN_FALSE;
 }
 
-// INFO: the implemented type of an implementation block, read back through the name table so identity is compared
-// by declaration, not by text: two types of the same name in two namespaces never collide here, as the table holds
-// the declaration of this file only.
+// INFO: the implemented type is read back through the name table, so it is compared by its declaration in this file, never by text.
 static const MAREA_AstNode *MAREA_CALL MAREA_G_ImplementedDeclaration(const MAREA_SemaContext *context, const MAREA_AstNode *implementation)
 {
     const MAREA_AstNode *name = MAREA_G_TypeName(implementation);

@@ -3,8 +3,6 @@
 
 #include "marea/internal/sema/MAREASemaInternal.h"
 
-#include <string.h>
-
 typedef enum MAREA_G_BranchKind
 {
     MAREA_G_BRANCH_KIND_NONE = MAREA_UINTEGER_8(0),
