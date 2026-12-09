@@ -175,7 +175,7 @@ Every call gets a new `MAREA_HostContext` (`marea/base/MAREAHostContext.h`), so 
 `MAREA_HostContextAllocate` gives a zeroed block from the replaced `alloc` hook, or from the allocator of the vm, and
 `MAREA_HostContextFree` gives it back. A failed allocation is a result of the call, not a trap: the function raises
 `MAREA_HostContextRaiseTrap(context, MAREA_HOST_TRAP_OUT_OF_MEMORY)` and returns. A raised trap stops the run when
-the function returns, drops its result and is the trap `OUT_OF_MEMORY` of the run; nothing after the call runs. A
+the function returns, drops its result and is the trap of the same name of the run; nothing after the call runs. A
 function that divides, such as an integer vector division of `marea.math`, raises `MAREA_HOST_TRAP_DIVISION_BY_ZERO`,
 which is the trap of the division of the language. With
 one replaced hook only, a function that allocates or frees makes the call
@@ -189,7 +189,8 @@ A host function takes at most `MAREA_VM_HOST_PARAMETER_LIMIT` (32) parameters; a
 
 `alloc` and `free` use the runtime hooks of the registry (`MAREA_TypeRegistryReplaceRuntimeFunction` with `"alloc"`
 of the shape `MAREA_RuntimeAllocateFunction` and `"free"` of the shape `MAREA_RuntimeFreeFunction`), else the
-allocator of the vm, which is `malloc` and `free` of the C library with the requested alignment. A host replaces both
+allocator of the vm, the default of `MAREA_HostContextInitialize`: `malloc` and `free` of the C library with the
+requested alignment. A host replaces both
 or neither: with one only, the first `alloc` or `free` is `MAREA_VM_EXCEPT_ERROR_UNPAIRED_ALLOCATOR`.
 
 - The vm clears every new block, also a block of a host allocator.
@@ -228,7 +229,8 @@ of `docs/bytecode/marea-bytecode.md`), and every other fault is a `MAREA_VmExcep
   signature that differ are undefined.
 - A binding has no form for a `character`, a `string`, an `enum` or a library type, as the bytecode stage cannot pass
   them yet, and a scalar write borrow does not exist.
-- The traps that a host function can raise are `MAREA_HostTrap`, which holds `DIVISION_BY_ZERO` and `OUT_OF_MEMORY` only.
+- The traps that a host function can raise are `MAREA_HostTrap`, which holds `DIVISION_BY_ZERO`, `OUT_OF_MEMORY` and
+  `TASK_NOT_COMPLETED` only.
 - A typed function reads a borrowed structure in the frame memory of the vm through a pointer of its own type, which
   relies on the vm being compiled apart from the host functions.
 - `fork_join` is sequential: there is no thread and no atomic in the vm.
@@ -259,10 +261,6 @@ of `docs/bytecode/marea-bytecode.md`), and every other fault is a `MAREA_VmExcep
   constant, not yet read from a build setting.
 - The parity test with `cgen` (see [marea-cgen.md](../cgen/marea-cgen.md), "Parity with the vm") compares only
   what this interpreter runs, so each construct that it cannot run is outside the comparison.
-- A saturating multiply of two large `uinteger32` values gives 0 instead of the maximum, since the product is
-  computed in a signed 64-bit integer.
-- A float of exactly 2^63 or 2^64 passes the range check of a conversion to a 64-bit integer, which then gives a
-  value instead of `CONVERT_OUT_OF_RANGE`.
 - `MAREA_VmCall` trusts the function index it is given once it is in range; it does not call
   `MAREA_BytecodeValidate` itself first. A host that deserializes or assembles a module already gets that check
   for free (both readers validate before handing back a module), but a module built by hand with the add calls

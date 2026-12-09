@@ -122,9 +122,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmCall(MAREA_VmContext *context, const MAREA_Byt
         return MAREA_VM_EXCEPT_ERROR_NULL_POINTER;
     }
 
-    outResult->value = MAREA_UINTEGER_64(0);
-    outResult->trap = MAREA_BYTECODE_TRAP_CODE_NONE;
-    outResult->trapped = MAREA_BOOLEAN_FALSE;
+    *outResult = (MAREA_VmResult){ 0 };
 
     if ((context == MAREA_NULLPTR) || (module == MAREA_NULLPTR)) {
         return MAREA_VM_EXCEPT_ERROR_NULL_POINTER;
@@ -163,9 +161,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmCallByName(MAREA_VmContext *context, const MAR
 
     if (FOUND != MAREA_VM_EXCEPT_SUCCESS) {
         if (outResult != MAREA_NULLPTR) {
-            outResult->value = MAREA_UINTEGER_64(0);
-            outResult->trap = MAREA_BYTECODE_TRAP_CODE_NONE;
-            outResult->trapped = MAREA_BOOLEAN_FALSE;
+            *outResult = (MAREA_VmResult){ 0 };
         }
 
         return FOUND;
