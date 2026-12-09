@@ -3,6 +3,8 @@
 
 #include "MareaTargetDescription.h"
 
+#include <string.h>
+
 static const MAREA_Character8 *MareaTargetDescriptionArchitecture(void)
 {
 #if defined(__x86_64__) || defined(_M_X64)
@@ -100,4 +102,19 @@ void MareaTargetDescriptionDetectHost(MAREA_SemaTarget *target)
     }
 
     target->pointerWidth = (MAREA_Uinteger32)(sizeof(void *) * 8);
+}
+
+void MareaTargetDescriptionApplyFeatures(MAREA_SemaTarget *target, const MAREA_Character8 *const *features, MAREA_IntegerSize featureCount)
+{
+    if (target == NULL) {
+        return;
+    }
+
+    if (featureCount > 0) {
+        target->features = features;
+        target->featureCount = featureCount;
+    } else if (strcmp((const char *)target->architecture, (const char *)MareaTargetDescriptionArchitecture()) != 0) {
+        target->features = NULL;
+        target->featureCount = 0;
+    }
 }

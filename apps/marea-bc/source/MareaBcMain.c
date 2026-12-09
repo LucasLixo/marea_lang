@@ -147,8 +147,7 @@ int main(int argumentCount, char **arguments)
         }
     }
 
-    target.features = (const MAREA_Character8 *const *)features;
-    target.featureCount = featureCount;
+    MareaTargetDescriptionApplyFeatures(&target, (const MAREA_Character8 *const *)features, featureCount);
 
     if (listSettings) {
         MareaBcDriverListSettings(MareaSettingsBuilderBuild(&settingsBuilder), stdout);
