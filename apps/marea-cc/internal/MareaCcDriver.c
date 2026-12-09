@@ -7,6 +7,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if !defined(_WIN32)
+    #include <sys/wait.h>
+#endif
+
 #include "marea/base/MAREAArena.h"
 #include "marea/base/MAREADiagnostic.h"
 #include "marea/ir/MAREAIr.h"
@@ -154,6 +158,16 @@ static char *MareaCcDriverBuildCommand(const char *compilerPath, const char *cfl
     free(quotedOutput);
 
     return command;
+}
+
+// INFO: system gives a wait status on POSIX and the exit code on Windows. A process that did not exit keeps the raw status.
+static int MareaCcDriverExitCode(int status)
+{
+#if defined(_WIN32)
+    return status;
+#else
+    return WIFEXITED(status) ? WEXITSTATUS(status) : status;
+#endif
 }
 
 MAREA_Boolean MareaCcDriverGenerateC(const char *inputPath, const char *outputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *errorStream)
@@ -316,7 +330,7 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
     free(temporaryPath);
 
     if (compilerResult != 0) {
-        fprintf(errorStream, "error: the C compiler failed (exit %d)\n", compilerResult);
+        fprintf(errorStream, "error: the C compiler failed (exit %d)\n", MareaCcDriverExitCode(compilerResult));
         return MAREA_BOOLEAN_FALSE;
     }
 

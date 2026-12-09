@@ -184,3 +184,27 @@ TEST_F(MareaCcDriverExamplesTest, CompileGivesTheShellTheOutputPathAsItIs)
     std::filesystem::remove(outputPath);
 }
 #endif
+
+#if !defined(_WIN32)
+TEST_F(MareaCcDriverExamplesTest, CompileReportsTheExitCodeOfTheCompiler)
+{
+    MAREA_SemaTarget target{};
+    MareaTargetDescriptionDetectHost(&target);
+
+    const std::string outputPath = MAREA_scratchPath("-exit-code.o");
+    const std::string errorPath = MAREA_scratchPath("-exit-code.txt");
+    std::FILE *errorFile = std::fopen(errorPath.c_str(), "w+b");
+
+    ASSERT_NE(errorFile, nullptr) << "The error stream of the test must open.";
+
+    EXPECT_FALSE(MareaCcDriverCompile(FIXTURE_PATH, outputPath.c_str(), MAREA_CC_EMIT_OBJECT, "false", nullptr, MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, errorFile)) << "A compiler that fails must fail the call.";
+
+    std::rewind(errorFile);
+
+    char contents[256] = { 0 };
+    const std::size_t read = std::fread(contents, 1, sizeof(contents) - 1, errorFile);
+    std::fclose(errorFile);
+
+    EXPECT_NE(std::string(contents, read).find("(exit 1)"), std::string::npos) << "The message must give the exit code, not the wait status: " << contents;
+}
+#endif
