@@ -147,3 +147,22 @@ TEST_F(MareaCcDriverExamplesTest, CompileFailsWhenTheTemporaryFileCannotBeWritte
     std::filesystem::remove(temporaryPath);
 }
 #endif
+
+TEST_F(MareaCcDriverExamplesTest, CompileKeepsEveryByteOfALongFlagList)
+{
+    MAREA_SemaTarget target{};
+    MareaTargetDescriptionDetectHost(&target);
+
+    const std::string outputPath = MAREA_scratchPath("-long-flags.o");
+    std::string flags;
+
+    for (int index = 0; index < 1000; index = index + 1) {
+        flags += " -DMAREA_LONG_FLAG=1";
+    }
+
+    std::filesystem::remove(outputPath);
+
+    EXPECT_TRUE(MareaCcDriverCompile(FIXTURE_PATH, outputPath.c_str(), MAREA_CC_EMIT_OBJECT, nullptr, flags.c_str(), MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, stderr)) << "A long flag list must not cut the command.";
+
+    EXPECT_TRUE(std::filesystem::exists(outputPath)) << "The object file must be at the requested path.";
+}

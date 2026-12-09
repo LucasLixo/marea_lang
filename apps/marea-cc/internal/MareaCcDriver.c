@@ -3,6 +3,7 @@
 
 #include "MareaCcDriver.h"
 
+#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -67,6 +68,32 @@ static MAREA_Boolean MareaCcDriverWriteTemporary(const char *path, const MAREA_C
     }
 
     return isWritten;
+}
+
+// INFO: formats into a heap string of the exact size, so no path or flag list is ever cut. The caller frees it.
+static char *MareaCcDriverFormat(const char *format, ...)
+{
+    va_list arguments;
+    int length;
+    char *text;
+
+    va_start(arguments, format);
+    length = vsnprintf(NULL, 0, format, arguments);
+    va_end(arguments);
+
+    if (length < 0) {
+        return NULL;
+    }
+
+    text = (char *)malloc((size_t)length + 1);
+
+    if (text != NULL) {
+        va_start(arguments, format);
+        vsnprintf(text, (size_t)length + 1, format, arguments);
+        va_end(arguments);
+    }
+
+    return text;
 }
 
 MAREA_Boolean MareaCcDriverGenerateC(const char *inputPath, const char *outputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *errorStream)
@@ -162,10 +189,10 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
     MAREA_DiagnosticSink *sink;
     const MAREA_Character8 *text;
     MAREA_IntegerSize textLength;
-    char temporaryPath[4096];
+    char *temporaryPath;
     char *detectedCompiler;
     const char *compilerPath;
-    char command[8192];
+    char *command;
     int compilerResult;
 
     if (emit == MAREA_CC_EMIT_C) {
@@ -188,11 +215,18 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
         return MAREA_BOOLEAN_FALSE;
     }
 
-    snprintf(temporaryPath, sizeof(temporaryPath), "%s.marea-cc-tmp.c", outputPath);
+    temporaryPath = MareaCcDriverFormat("%s.marea-cc-tmp.c", outputPath);
+
+    if (temporaryPath == NULL) {
+        fprintf(errorStream, "error: out of memory\n");
+        MAREA_ArenaDestroy(arena);
+        return MAREA_BOOLEAN_FALSE;
+    }
 
     if (!MareaCcDriverWriteTemporary(temporaryPath, text, textLength, emit)) {
         fprintf(errorStream, "error: cannot write '%s'\n", temporaryPath);
         remove(temporaryPath);
+        free(temporaryPath);
         MAREA_ArenaDestroy(arena);
         return MAREA_BOOLEAN_FALSE;
     }
@@ -208,12 +242,11 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
     } else {
         fprintf(errorStream, "error: no C compiler found on PATH (tried clang, gcc); use --cc to override\n");
         remove(temporaryPath);
+        free(temporaryPath);
         return MAREA_BOOLEAN_FALSE;
     }
 
-    snprintf(
-        command,
-        sizeof(command),
+    command = MareaCcDriverFormat(
         "\"%s\" -std=c11 %s %s \"%s\" -o \"%s\" %s",
         compilerPath,
         emit == MAREA_CC_EMIT_OBJECT ? "-c" : "",
@@ -224,10 +257,12 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
          * so the executable mode needs libm on the link line; -c (object) mode never links. */
         emit == MAREA_CC_EMIT_OBJECT ? "" : "-lm");
 
-    compilerResult = system(command);
+    compilerResult = command != NULL ? system(command) : -1;
 
+    free(command);
     free(detectedCompiler);
     remove(temporaryPath);
+    free(temporaryPath);
 
     if (compilerResult != 0) {
         fprintf(errorStream, "error: the C compiler failed (exit %d)\n", compilerResult);
