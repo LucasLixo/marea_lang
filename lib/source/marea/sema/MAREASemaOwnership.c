@@ -3,8 +3,6 @@
 
 #include "marea/internal/sema/MAREASemaInternal.h"
 
-#include <string.h>
-
 const MAREA_AstNode *MAREA_CALL MAREA_SemaUnparenthesize(const MAREA_AstNode *node)
 {
     while ((node != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(node) == MAREA_AST_KIND_PARENTHESIZED_EXPRESSION)) {
@@ -31,7 +29,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsIdentifier(const MAREA_AstNode *node)
 }
 
 // INFO: a type that sema cannot see is treated as by value when the caller passes unknownIsValue, so it is never guessed.
-static MAREA_Boolean MAREA_CALL MAREA_G_IsByValue(const MAREA_SemaContext *context, const MAREA_AstNode *type, MAREA_Boolean unknownIsValue)
+MAREA_Boolean MAREA_CALL MAREA_SemaTypeIsByValue(const MAREA_SemaContext *context, const MAREA_AstNode *type, MAREA_Boolean unknownIsValue)
 {
     const MAREA_AstNode *declaration = MAREA_NULLPTR;
 
@@ -51,11 +49,6 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsByValue(const MAREA_SemaContext *conte
     default:
         return MAREA_BOOLEAN_FALSE;
     }
-}
-
-MAREA_Boolean MAREA_CALL MAREA_SemaTypeIsByValue(const MAREA_SemaContext *context, const MAREA_AstNode *type, MAREA_Boolean unknownIsValue)
-{
-    return MAREA_G_IsByValue(context, type, unknownIsValue);
 }
 
 static MAREA_SemaExcept MAREA_CALL MAREA_G_PushReference(MAREA_SemaContext *context, const MAREA_AstNode *name, const MAREA_AstNode *binding)
@@ -91,7 +84,7 @@ MAREA_SemaParameterSemantics MAREA_CALL MAREA_SemaGetParameterSemantics(const MA
     }
 
     // INFO: the default by type class: a primitive or the one documented by-value exception (an enum) is VALUE_READ_ONLY, a move-in type (owned, task, vector) keeps REFERENCE_MUTABLE, anything else is a read-only borrow.
-    if (MAREA_G_IsByValue(context, type, MAREA_BOOLEAN_FALSE) == MAREA_BOOLEAN_TRUE) {
+    if (MAREA_SemaTypeIsByValue(context, type, MAREA_BOOLEAN_FALSE) == MAREA_BOOLEAN_TRUE) {
         return MAREA_SEMA_PARAMETER_SEMANTICS_VALUE_READ_ONLY;
     }
 
@@ -195,7 +188,7 @@ MAREA_Boolean MAREA_CALL MAREA_SemaIsReference(const MAREA_SemaContext *context,
     for (MAREA_IntegerSize index = context->references.count; index > 0; --index) {
         const MAREA_SemaName *entry = &context->references.entries[(index - 1)];
 
-        if ((entry->length == length) && (memcmp(entry->text, text, length) == 0)) {
+        if (MAREA_SemaTextEquals(entry->text, entry->length, text, length) == MAREA_BOOLEAN_TRUE) {
             return (entry->declaration != MAREA_NULLPTR) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
         }
     }
@@ -229,7 +222,7 @@ MAREA_Boolean MAREA_CALL MAREA_SemaIsReadOnly(const MAREA_SemaContext *context, 
     for (MAREA_IntegerSize index = context->readOnly.count; index > 0; --index) {
         const MAREA_SemaName *entry = &context->readOnly.entries[(index - 1)];
 
-        if ((entry->length == length) && (memcmp(entry->text, text, length) == 0)) {
+        if (MAREA_SemaTextEquals(entry->text, entry->length, text, length) == MAREA_BOOLEAN_TRUE) {
             return (entry->declaration != MAREA_NULLPTR) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
         }
     }
@@ -380,7 +373,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsEscapingField(const MAREA_SemaContext 
         return MAREA_BOOLEAN_FALSE;
     }
 
-    return (MAREA_G_IsByValue(context, type, MAREA_BOOLEAN_TRUE) == MAREA_BOOLEAN_FALSE) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return (MAREA_SemaTypeIsByValue(context, type, MAREA_BOOLEAN_TRUE) == MAREA_BOOLEAN_FALSE) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
 static MAREA_Boolean MAREA_CALL MAREA_G_DeclaresLocal(const MAREA_AstNode *node, const MAREA_AstNode *name)
@@ -392,7 +385,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_DeclaresLocal(const MAREA_AstNode *node,
     if (MAREA_AstNodeGetKind(node) == MAREA_AST_KIND_LOCAL_DECLARATION) {
         const MAREA_AstNode *declared = MAREA_SemaChildAt(node, 0);
 
-        if ((MAREA_G_IsIdentifier(declared) == MAREA_BOOLEAN_TRUE) && (MAREA_AstNodeGetTextLength(declared) == MAREA_AstNodeGetTextLength(name)) && (memcmp(MAREA_AstNodeGetText(declared), MAREA_AstNodeGetText(name), MAREA_AstNodeGetTextLength(name)) == 0)) {
+        if ((MAREA_G_IsIdentifier(declared) == MAREA_BOOLEAN_TRUE) && (MAREA_SemaTextEquals(MAREA_AstNodeGetText(declared), MAREA_AstNodeGetTextLength(declared), MAREA_AstNodeGetText(name), MAREA_AstNodeGetTextLength(name)) == MAREA_BOOLEAN_TRUE)) {
             return MAREA_BOOLEAN_TRUE;
         }
     }
@@ -419,7 +412,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsPartStoredOutside(const MAREA_SemaCont
     for (MAREA_IntegerSize index = context->references.count; index > 0; --index) {
         const MAREA_SemaName *entry = &context->references.entries[(index - 1)];
 
-        if ((entry->length != MAREA_AstNodeGetTextLength(value)) || (memcmp(entry->text, MAREA_AstNodeGetText(value), entry->length) != 0)) {
+        if (MAREA_SemaTextEquals(entry->text, entry->length, MAREA_AstNodeGetText(value), MAREA_AstNodeGetTextLength(value)) == MAREA_BOOLEAN_FALSE) {
             continue;
         }
 
@@ -444,7 +437,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckAppendArguments(MAREA_SemaContex
 
     const MAREA_AstNode *method = MAREA_SemaChildAt(callee, 1);
 
-    if ((MAREA_G_IsIdentifier(method) == MAREA_BOOLEAN_FALSE) || (MAREA_AstNodeGetTextLength(method) != 6) || (memcmp(MAREA_AstNodeGetText(method), "append", 6) != 0)) {
+    if ((MAREA_G_IsIdentifier(method) == MAREA_BOOLEAN_FALSE) || (MAREA_SemaTextEquals(MAREA_AstNodeGetText(method), MAREA_AstNodeGetTextLength(method), "append", 6) == MAREA_BOOLEAN_FALSE)) {
         return MAREA_SEMA_EXCEPT_SUCCESS;
     }
 
@@ -460,7 +453,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckAppendArguments(MAREA_SemaContex
         // INFO: a value of a type that is copied is no reference once it is stored; a type that sema cannot see stays rejected.
         const MAREA_AstNode *type = MAREA_SemaInferType(context, argument);
 
-        if ((type != MAREA_NULLPTR) && (MAREA_G_IsByValue(context, type, MAREA_BOOLEAN_FALSE) == MAREA_BOOLEAN_TRUE)) {
+        if ((type != MAREA_NULLPTR) && (MAREA_SemaTypeIsByValue(context, type, MAREA_BOOLEAN_FALSE) == MAREA_BOOLEAN_TRUE)) {
             continue;
         }
 
@@ -497,7 +490,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckCopyOrMove(MAREA_SemaContext *co
 
     const MAREA_AstNode *known = (valueType != MAREA_NULLPTR) ? valueType : type;
 
-    if ((known == MAREA_NULLPTR) || (MAREA_G_IsByValue(context, known, MAREA_BOOLEAN_TRUE) == MAREA_BOOLEAN_TRUE)) {
+    if ((known == MAREA_NULLPTR) || (MAREA_SemaTypeIsByValue(context, known, MAREA_BOOLEAN_TRUE) == MAREA_BOOLEAN_TRUE)) {
         return MAREA_SEMA_EXCEPT_SUCCESS;
     }
 
@@ -706,7 +699,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckBorrowArguments(MAREA_SemaContext *co
         for (MAREA_IntegerSize second = (first + 1); second < COUNT; ++second) {
             const MAREA_AstNode *right = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(arguments, second));
 
-            if ((MAREA_G_IsIdentifier(right) == MAREA_BOOLEAN_FALSE) || (MAREA_AstNodeGetTextLength(left) != MAREA_AstNodeGetTextLength(right)) || (memcmp(MAREA_AstNodeGetText(left), MAREA_AstNodeGetText(right), MAREA_AstNodeGetTextLength(left)) != 0)) {
+            if ((MAREA_G_IsIdentifier(right) == MAREA_BOOLEAN_FALSE) || (MAREA_SemaTextEquals(MAREA_AstNodeGetText(left), MAREA_AstNodeGetTextLength(left), MAREA_AstNodeGetText(right), MAREA_AstNodeGetTextLength(right)) == MAREA_BOOLEAN_FALSE)) {
                 continue;
             }
 
