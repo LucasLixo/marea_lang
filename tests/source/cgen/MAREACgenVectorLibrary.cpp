@@ -484,3 +484,10 @@ TEST(MAREACgenVectorLibrary, AFieldOfAnEnumElementOfAVectorIsWritten)
     EXPECT_EQ(MAREA_parityValue(RESULT.MAREA_outcome("plain()")), 5) << "The element keeps both writes.";
     EXPECT_EQ(MAREA_parityValue(RESULT.MAREA_outcome("nested()")), 7) << "A field of a structure of the element keeps the write.";
 }
+
+TEST(MAREACgenVectorLibrary, AConstantThatIsAStatementIsDestroyed)
+{
+    GTEST_COUT << "Validating a vector constant that stands as a statement, by its name or through its type, gives its storage back." << std::endl;
+
+    EXPECT_EQ(MAREA_runGeneratedOnly("constant NUMBERS: " + MAREA_V + " = " + MAREA_V + "{ 1, 2 }; structure Table end implementation Table constant ROWS: " + MAREA_V + " = " + MAREA_V + "{ 3 }; end function f(): sinteger32 NUMBERS; Table.ROWS; return 1; end"), "");
+}
