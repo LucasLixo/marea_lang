@@ -133,96 +133,92 @@ MAREA_Boolean MareaCcDriverDetectCompiler(char **outPath)
 
 MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath, MareaCcEmitMode emit, const char *ccOverride, const char *cflags, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *errorStream)
 {
+    MAREA_Arena *arena;
+    MAREA_DiagnosticSink *sink;
+    const MAREA_Character8 *text;
+    MAREA_IntegerSize textLength;
+    char temporaryPath[4096];
+    char *detectedCompiler;
+    const char *compilerPath;
+    char command[8192];
+    int compilerResult;
+    FILE *temporaryFile;
+
     if (emit == MAREA_CC_EMIT_C) {
         return MareaCcDriverGenerateC(inputPath, outputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, errorStream);
     }
 
-    {
-        MAREA_Arena *arena;
-        MAREA_DiagnosticSink *sink;
-        const MAREA_Character8 *text;
-        MAREA_IntegerSize textLength;
-        char temporaryPath[4096];
-        char *detectedCompiler;
-        const char *compilerPath;
-        char command[8192];
-        int compilerResult;
-        MAREA_Boolean result;
-        FILE *temporaryFile;
-
-        if (MAREA_ArenaCreate(0, &arena) != MAREA_ARENA_EXCEPT_SUCCESS) {
-            fprintf(errorStream, "error: cannot create the arena\n");
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        if (MAREA_DiagnosticSinkCreate(arena, &sink) != MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) {
-            MAREA_ArenaDestroy(arena);
-            fprintf(errorStream, "error: cannot create the diagnostic sink\n");
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        if (!MareaCcDriverGenerateText(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &text, &textLength)) {
-            MAREA_ArenaDestroy(arena);
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        snprintf(temporaryPath, sizeof(temporaryPath), "%s.marea-cc-tmp.c", outputPath);
-
-        temporaryFile = fopen(temporaryPath, "wb");
-
-        if (temporaryFile == NULL) {
-            fprintf(errorStream, "error: cannot write '%s'\n", temporaryPath);
-            MAREA_ArenaDestroy(arena);
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        fwrite(text, 1, (size_t)textLength, temporaryFile);
-
-        if (emit == MAREA_CC_EMIT_EXECUTABLE) {
-            fwrite(MAREA_CC_STUB_MAIN, 1, sizeof(MAREA_CC_STUB_MAIN) - 1, temporaryFile);
-        }
-
-        fclose(temporaryFile);
-        MAREA_ArenaDestroy(arena);
-
-        detectedCompiler = NULL;
-
-        if (ccOverride != NULL) {
-            compilerPath = ccOverride;
-        } else if (MareaCcDriverDetectCompiler(&detectedCompiler)) {
-            compilerPath = detectedCompiler;
-        } else {
-            fprintf(errorStream, "error: no C compiler found on PATH (tried clang, gcc); use --cc to override\n");
-            remove(temporaryPath);
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        snprintf(
-            command,
-            sizeof(command),
-            "\"%s\" -std=c11 %s %s \"%s\" -o \"%s\" %s",
-            compilerPath,
-            emit == MAREA_CC_EMIT_OBJECT ? "-c" : "",
-            cflags != NULL ? cflags : "",
-            temporaryPath,
-            outputPath,
-            /* INFO: the generated C of a function that uses "**" or "%" on a float calls the libc pow/fmod,
-             * so the executable mode needs libm on the link line; -c (object) mode never links. */
-            emit == MAREA_CC_EMIT_OBJECT ? "" : "-lm");
-
-        compilerResult = system(command);
-
-        free(detectedCompiler);
-        remove(temporaryPath);
-
-        if (compilerResult != 0) {
-            fprintf(errorStream, "error: the C compiler failed (exit %d)\n", compilerResult);
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        result = MAREA_BOOLEAN_TRUE;
-        return result;
+    if (MAREA_ArenaCreate(0, &arena) != MAREA_ARENA_EXCEPT_SUCCESS) {
+        fprintf(errorStream, "error: cannot create the arena\n");
+        return MAREA_BOOLEAN_FALSE;
     }
+
+    if (MAREA_DiagnosticSinkCreate(arena, &sink) != MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) {
+        MAREA_ArenaDestroy(arena);
+        fprintf(errorStream, "error: cannot create the diagnostic sink\n");
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    if (!MareaCcDriverGenerateText(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &text, &textLength)) {
+        MAREA_ArenaDestroy(arena);
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    snprintf(temporaryPath, sizeof(temporaryPath), "%s.marea-cc-tmp.c", outputPath);
+
+    temporaryFile = fopen(temporaryPath, "wb");
+
+    if (temporaryFile == NULL) {
+        fprintf(errorStream, "error: cannot write '%s'\n", temporaryPath);
+        MAREA_ArenaDestroy(arena);
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    fwrite(text, 1, (size_t)textLength, temporaryFile);
+
+    if (emit == MAREA_CC_EMIT_EXECUTABLE) {
+        fwrite(MAREA_CC_STUB_MAIN, 1, sizeof(MAREA_CC_STUB_MAIN) - 1, temporaryFile);
+    }
+
+    fclose(temporaryFile);
+    MAREA_ArenaDestroy(arena);
+
+    detectedCompiler = NULL;
+
+    if (ccOverride != NULL) {
+        compilerPath = ccOverride;
+    } else if (MareaCcDriverDetectCompiler(&detectedCompiler)) {
+        compilerPath = detectedCompiler;
+    } else {
+        fprintf(errorStream, "error: no C compiler found on PATH (tried clang, gcc); use --cc to override\n");
+        remove(temporaryPath);
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    snprintf(
+        command,
+        sizeof(command),
+        "\"%s\" -std=c11 %s %s \"%s\" -o \"%s\" %s",
+        compilerPath,
+        emit == MAREA_CC_EMIT_OBJECT ? "-c" : "",
+        cflags != NULL ? cflags : "",
+        temporaryPath,
+        outputPath,
+        /* INFO: the generated C of a function that uses "**" or "%" on a float calls the libc pow/fmod,
+         * so the executable mode needs libm on the link line; -c (object) mode never links. */
+        emit == MAREA_CC_EMIT_OBJECT ? "" : "-lm");
+
+    compilerResult = system(command);
+
+    free(detectedCompiler);
+    remove(temporaryPath);
+
+    if (compilerResult != 0) {
+        fprintf(errorStream, "error: the C compiler failed (exit %d)\n", compilerResult);
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    return MAREA_BOOLEAN_TRUE;
 }
 
 void MareaCcDriverListSettings(MAREA_SemaSettings settings, FILE *outStream)

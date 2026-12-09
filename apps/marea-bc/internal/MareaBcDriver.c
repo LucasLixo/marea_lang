@@ -163,7 +163,6 @@ MAREA_Boolean MareaBcDriverDumpTokens(const char *inputPath, FILE *outStream, FI
     MAREA_DiagnosticSink *sink;
     const MAREA_Character8 *source;
     MAREA_IntegerSize sourceLength;
-    MAREA_LexContext *lexContext;
     MAREA_TokenList *tokens;
     MAREA_IntegerSize count;
     MAREA_IntegerSize index;
@@ -226,7 +225,6 @@ MAREA_Boolean MareaBcDriverDumpAst(const char *inputPath, FILE *outStream, FILE 
     MAREA_DiagnosticSink *sink;
     const MAREA_Character8 *source;
     MAREA_IntegerSize sourceLength;
-    MAREA_LexContext *lexContext;
     MAREA_TokenList *tokens;
     MAREA_ParseContext *parseContext;
     const MAREA_AstNode *root;
