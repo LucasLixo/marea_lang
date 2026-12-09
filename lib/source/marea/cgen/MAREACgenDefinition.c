@@ -139,25 +139,22 @@ static MAREA_Uinteger64 MAREA_CALL MAREA_G_UnionSize(const MAREA_CgenGenerator *
         MAREA_Uinteger64 widest = MAREA_UINTEGER_64(1);
 
         for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < row->fieldCount; index = (index + MAREA_INTEGER_SIZE(1))) {
-            const MAREA_Uinteger64
-FIELD_END
-= ((row->fields[index].offset - payload) + MAREA_CgenSizeOf(generator, row->fields[index].type));
-const MAREA_Uinteger64 ALIGNMENT = MAREA_CgenAlignmentOf(generator, row->fields[index].type);
+            const MAREA_Uinteger64 FIELD_STOP = ((row->fields[index].offset - payload) + MAREA_CgenSizeOf(generator, row->fields[index].type));
+            const MAREA_Uinteger64 ALIGNMENT = MAREA_CgenAlignmentOf(generator, row->fields[index].type);
 
-end = (FIELD_END > end) ?
-FIELD_END : end;
-widest = (ALIGNMENT > widest) ? ALIGNMENT : widest;
-}
+            end = (FIELD_STOP > end) ? FIELD_STOP : end;
+            widest = (ALIGNMENT > widest) ? ALIGNMENT : widest;
+        }
 
-end = (packed == MAREA_BOOLEAN_TRUE) ? end : MAREA_G_RoundUp(end, widest);
+        end = (packed == MAREA_BOOLEAN_TRUE) ? end : MAREA_G_RoundUp(end, widest);
 
-size = (end > size) ? end : size;
-alignment = (widest > alignment) ? widest : alignment;
-}
+        size = (end > size) ? end : size;
+        alignment = (widest > alignment) ? widest : alignment;
+    }
 
-*outAlignment = (packed == MAREA_BOOLEAN_TRUE) ? MAREA_UINTEGER_64(1) : alignment;
+    *outAlignment = (packed == MAREA_BOOLEAN_TRUE) ? MAREA_UINTEGER_64(1) : alignment;
 
-return (packed == MAREA_BOOLEAN_TRUE) ? size : MAREA_G_RoundUp(size, alignment);
+    return (packed == MAREA_BOOLEAN_TRUE) ? size : MAREA_G_RoundUp(size, alignment);
 }
 
 static MAREA_Boolean MAREA_CALL MAREA_G_HasData(const MAREA_CgenType *entry)
