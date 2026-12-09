@@ -367,10 +367,12 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ScanCall(MAREA_SemaContext *context, 
         } else if ((index > 0) && (MAREA_G_IsKind(child, MAREA_AST_KIND_TYPE_ARGUMENTS) == MAREA_BOOLEAN_FALSE)) {
             result = MAREA_G_Scan(context, child, MAREA_BOOLEAN_FALSE);
         } else if ((index == 0) && (MAREA_G_IsKind(child, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_FALSE)) {
-            // INFO: the receiver of a method that changes it in place is written.
-            const MAREA_Boolean CHANGES = ((MAREA_G_IsKind(child, MAREA_AST_KIND_MEMBER_ACCESS) == MAREA_BOOLEAN_TRUE) && (MAREA_SemaIsChangingMethod(MAREA_SemaChildAt(child, 1)) == MAREA_BOOLEAN_TRUE)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+            // INFO: a method call uses its whole receiver, and a method that changes it in place writes it; the member name is no part of the value.
+            const MAREA_Boolean METHOD = MAREA_G_IsKind(child, MAREA_AST_KIND_MEMBER_ACCESS);
 
-            result = MAREA_G_Scan(context, (CHANGES == MAREA_BOOLEAN_TRUE) ? MAREA_SemaChildAt(child, 0) : child, CHANGES);
+            const MAREA_Boolean CHANGES = ((METHOD == MAREA_BOOLEAN_TRUE) && (MAREA_SemaIsChangingMethod(MAREA_SemaChildAt(child, 1)) == MAREA_BOOLEAN_TRUE)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+
+            result = MAREA_G_Scan(context, (METHOD == MAREA_BOOLEAN_TRUE) ? MAREA_SemaChildAt(child, 0) : child, CHANGES);
         }
 
         if (result != MAREA_SEMA_EXCEPT_SUCCESS) {

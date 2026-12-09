@@ -175,3 +175,10 @@ TEST(MAREASemaBorrowLive, ParenthesizedCalleeIsTheSameMethod)
 
     EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); local q: P = make(); fork_join spawn r(p, p); (w)(p, q); end end"), Codes{ PARALLEL }) << "A parenthesized callee must keep the write borrows of its parameters.";
 }
+
+TEST(MAREASemaBorrowLive, MethodReceiverInTheForkJoinBlockIsAUse)
+{
+    GTEST_COUT << "Validating a method call in the block uses the whole receiver." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("implementation B function get(self: B): sinteger32 return 1; end end function f() local b: B = B{ inner = make(), other = make() }; local q: P = make(); fork_join spawn w(b.inner, q); local n: sinteger32 = b.get(); end end"), Codes{ PARALLEL }) << "A method on a value whose field a worker writes must raise 3074.";
+}
