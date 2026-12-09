@@ -6,7 +6,6 @@
 #include "marea/base/MAREAHostContext.h"
 #include "marea/base/MAREAHostFunction.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 // INFO: a trap that a host function raises is the vm trap of the same name.
@@ -103,81 +102,22 @@ static MAREA_HostFunction MAREA_CALL MAREA_G_VmFindHostFunction(const MAREA_VmCo
     return MAREA_TypeRegistryFindFunction(context->registry, name, (dot - MAREA_INTEGER_SIZE(1)), &name[dot], (length - dot));
 }
 
-// INFO: the allocator of the vm keeps the address that malloc gave in the word before the aligned block, so any
-// power of two works and free needs no size.
-static MAREA_Null MAREA_CALL MAREA_G_VmDefaultAllocate(MAREA_IntegerSize size, MAREA_IntegerSize alignment)
-{
-    const MAREA_IntegerSize EXTRA = ((alignment - MAREA_INTEGER_SIZE(1)) + sizeof(MAREA_Null));
-
-    if (size > (MAREA_INTEGER_SIZE_MAXIMUM - EXTRA)) {
-        return MAREA_NULLPTR;
-    }
-
-    MAREA_Byte *raw = malloc((size + EXTRA));
-
-    if (raw == MAREA_NULLPTR) {
-        return MAREA_NULLPTR;
-    }
-
-    MAREA_Byte *block = (raw + sizeof(MAREA_Null));
-
-    const MAREA_IntegerSize MISALIGNMENT = (MAREA_IntegerSize)(MAREA_G_VmBitsOf(block) & (MAREA_Uinteger64)(alignment - MAREA_INTEGER_SIZE(1)));
-
-    if (MISALIGNMENT != MAREA_INTEGER_SIZE(0)) {
-        block += (alignment - MISALIGNMENT);
-    }
-
-    const MAREA_Null KEPT = raw;
-
-    memcpy((block - sizeof(KEPT)), &KEPT, sizeof(KEPT));
-
-    return block;
-}
-
-static void MAREA_CALL MAREA_G_VmDefaultFree(MAREA_Null address)
-{
-    MAREA_Null raw = MAREA_NULLPTR;
-
-    memcpy(&raw, (((MAREA_Byte *)address) - sizeof(raw)), sizeof(raw));
-
-    free(raw);
-}
-
-// INFO: the two hooks come from one allocator, so a block is never freed by another one than gave it.
-static MAREA_VmExcept MAREA_CALL MAREA_G_VmAllocator(const MAREA_VmContext *context, MAREA_RuntimeAllocateFunction *outAllocate, MAREA_RuntimeFreeFunction *outFree)
-{
-    const MAREA_Null ALLOCATE = MAREA_TypeRegistryFindRuntimeFunction(context->registry, "alloc", MAREA_INTEGER_SIZE(5));
-    const MAREA_Null RELEASE = MAREA_TypeRegistryFindRuntimeFunction(context->registry, "free", MAREA_INTEGER_SIZE(4));
-
-    *outAllocate = &MAREA_G_VmDefaultAllocate;
-    *outFree = &MAREA_G_VmDefaultFree;
-
-    if ((ALLOCATE == MAREA_NULLPTR) && (RELEASE == MAREA_NULLPTR)) {
-        return MAREA_VM_EXCEPT_SUCCESS;
-    }
-
-    if ((ALLOCATE == MAREA_NULLPTR) || (RELEASE == MAREA_NULLPTR)) {
-        return MAREA_VM_EXCEPT_ERROR_UNPAIRED_ALLOCATOR;
-    }
-
-    memcpy(outAllocate, &ALLOCATE, sizeof(*outAllocate));
-    memcpy(outFree, &RELEASE, sizeof(*outFree));
-
-    return MAREA_VM_EXCEPT_SUCCESS;
-}
-
-// INFO: with one replaced hook both stay null, so the context reports the fault only when the function allocates.
+// INFO: the context of base owns the default allocator. With one replaced hook both stay null, so the context reports the fault only when the function allocates.
 static MAREA_HostContext MAREA_CALL MAREA_G_VmHostContext(const MAREA_VmContext *context)
 {
     MAREA_HostContext host = { .allocate = MAREA_NULLPTR, .release = MAREA_NULLPTR, .trap = MAREA_HOST_TRAP_NONE, .unpaired = MAREA_BOOLEAN_FALSE };
 
+    const MAREA_Null ALLOCATE = MAREA_TypeRegistryFindRuntimeFunction(context->registry, "alloc", MAREA_INTEGER_SIZE(5));
+    const MAREA_Null RELEASE = MAREA_TypeRegistryFindRuntimeFunction(context->registry, "free", MAREA_INTEGER_SIZE(4));
+
     MAREA_RuntimeAllocateFunction allocate = MAREA_NULLPTR;
     MAREA_RuntimeFreeFunction release = MAREA_NULLPTR;
 
-    if (MAREA_G_VmAllocator(context, &allocate, &release) == MAREA_VM_EXCEPT_SUCCESS) {
-        host.allocate = allocate;
-        host.release = release;
-    }
+    memcpy(&allocate, &ALLOCATE, sizeof(allocate));
+    memcpy(&release, &RELEASE, sizeof(release));
+
+    // INFO: an unpaired result leaves the context with no hook.
+    MAREA_IGNORE(MAREA_HostContextInitialize(&host, allocate, release));
 
     return host;
 }
@@ -289,13 +229,10 @@ MAREA_VmExcept MAREA_CALL MAREA_VmAllocate(const MAREA_VmContext *context, MAREA
         return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
     }
 
-    MAREA_RuntimeAllocateFunction allocate = MAREA_NULLPTR;
-    MAREA_RuntimeFreeFunction release = MAREA_NULLPTR;
+    const MAREA_HostContext HOST = MAREA_G_VmHostContext(context);
 
-    const MAREA_VmExcept PAIRED = MAREA_G_VmAllocator(context, &allocate, &release);
-
-    if (PAIRED != MAREA_VM_EXCEPT_SUCCESS) {
-        return PAIRED;
+    if (HOST.allocate == MAREA_NULLPTR) {
+        return MAREA_VM_EXCEPT_ERROR_UNPAIRED_ALLOCATOR;
     }
 
     const MAREA_Uinteger64 ASKED = ((size == MAREA_UINTEGER_64(0)) ? MAREA_UINTEGER_64(1) : size);
@@ -303,7 +240,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmAllocate(const MAREA_VmContext *context, MAREA
     MAREA_Null block = MAREA_NULLPTR;
 
     if (ASKED <= (MAREA_Uinteger64)MAREA_INTEGER_SIZE_MAXIMUM) {
-        block = allocate((MAREA_IntegerSize)ASKED, (MAREA_IntegerSize)alignment);
+        block = HOST.allocate((MAREA_IntegerSize)ASKED, (MAREA_IntegerSize)alignment);
     }
 
     if (block == MAREA_NULLPTR) {
@@ -323,17 +260,14 @@ MAREA_VmExcept MAREA_CALL MAREA_VmAllocate(const MAREA_VmContext *context, MAREA
 
 MAREA_VmExcept MAREA_CALL MAREA_VmFree(const MAREA_VmContext *context, MAREA_Uinteger64 address)
 {
-    MAREA_RuntimeAllocateFunction allocate = MAREA_NULLPTR;
-    MAREA_RuntimeFreeFunction release = MAREA_NULLPTR;
+    const MAREA_HostContext HOST = MAREA_G_VmHostContext(context);
 
-    const MAREA_VmExcept PAIRED = MAREA_G_VmAllocator(context, &allocate, &release);
-
-    if (PAIRED != MAREA_VM_EXCEPT_SUCCESS) {
-        return PAIRED;
+    if (HOST.allocate == MAREA_NULLPTR) {
+        return MAREA_VM_EXCEPT_ERROR_UNPAIRED_ALLOCATOR;
     }
 
     if (address != MAREA_UINTEGER_64(0)) {
-        release(MAREA_G_VmPointerOf(address));
+        HOST.release(MAREA_G_VmPointerOf(address));
     }
 
     return MAREA_VM_EXCEPT_SUCCESS;
