@@ -194,7 +194,7 @@ static const MAREA_Character8 *MAREA_CALL MAREA_G_ComparisonName(MAREA_TokenKind
     }
 }
 
-MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteComparison(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, MAREA_CgenValue *outValue)
+static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteComparison(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, MAREA_CgenValue *outValue)
 {
     MAREA_CgenValue left = { 0 };
     MAREA_CgenValue right = { 0 };
@@ -271,7 +271,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteBinary(MAREA_CgenGenerator *generator
     }
 
     if (MAREA_G_ComparisonName(OPERATOR) != MAREA_NULLPTR) {
-        return MAREA_CgenWriteComparison(generator, node, outValue);
+        return MAREA_G_WriteComparison(generator, node, outValue);
     }
 
     // INFO: a pointer is stepped by c.memory.offset and by an index, so both backends refuse an operator on it.

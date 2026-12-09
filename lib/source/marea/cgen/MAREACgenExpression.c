@@ -194,7 +194,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteModuleScoped(MAREA_CgenGenerator *gen
 }
 
 // INFO: a constant is built where it is read, so each reader gets a fresh value, as in the vm.
-MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteConstant(MAREA_CgenGenerator *generator, const MAREA_IrNode *constant, MAREA_CgenValue *outValue)
+static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteConstant(MAREA_CgenGenerator *generator, const MAREA_IrNode *constant, MAREA_CgenValue *outValue)
 {
     const MAREA_IrNode *value = MAREA_CgenChildAt(constant, MAREA_INTEGER_SIZE(0));
 
@@ -257,7 +257,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteIdentifier(MAREA_CgenGenerator *
     const MAREA_IrNode *constant = MAREA_CgenFindConstant(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node));
 
     if (constant != MAREA_NULLPTR) {
-        return MAREA_CgenWriteConstant(generator, constant, outValue);
+        return MAREA_G_WriteConstant(generator, constant, outValue);
     }
 
     return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNRESOLVED_NAME, "A name is not a local, a parameter or a constant of the module.");
@@ -353,7 +353,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEnumField(MAREA_CgenGenerator *g
     const MAREA_IntegerSize COUNT = entry->memberCount;
     const MAREA_Boolean PACKED = entry->packed;
 
-    const MAREA_Uinteger32 type = MAREA_CgenVariantFieldType(generator, base->type, MAREA_IrNodeGetText(member), MAREA_IrNodeGetTextLength(member));
+    MAREA_Uinteger32 type = MAREA_CgenVariantFieldType(generator, base->type, MAREA_IrNodeGetText(member), MAREA_IrNodeGetTextLength(member));
 
     if (type == MAREA_CGEN_KIND_NONE) {
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNRESOLVED_NAME, "No variant of the enum has a field of this name.");
@@ -568,7 +568,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_ReadQualified(MAREA_CgenGenerator *ge
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNRESOLVED_NAME, "A qualified name is no variant and no constant of the module.");
     }
 
-    return MAREA_CgenWriteConstant(generator, constant, outValue);
+    return MAREA_G_WriteConstant(generator, constant, outValue);
 }
 
 MAREA_CgenExcept MAREA_CALL MAREA_CgenWritePlace(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, MAREA_Uinteger32 expected, MAREA_CgenValue *outPlace)

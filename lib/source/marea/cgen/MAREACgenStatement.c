@@ -656,7 +656,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteDestroy(MAREA_CgenGenerator *gen
     return MAREA_CGEN_EXCEPT_SUCCESS;
 }
 
-MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteStatement(MAREA_CgenGenerator *generator, const MAREA_IrNode *node)
+static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteStatement(MAREA_CgenGenerator *generator, const MAREA_IrNode *node)
 {
     if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
         return MAREA_CGEN_EXCEPT_SUCCESS;
@@ -715,7 +715,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteBlock(MAREA_CgenGenerator *generator,
     MAREA_CgenWriteText(generator->buffer, "{\n");
 
     for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); (generator->functionFailed == MAREA_BOOLEAN_FALSE) && (index < COUNT); index = (index + MAREA_INTEGER_SIZE(1))) {
-        MAREA_CGEN_TRY(MAREA_CgenWriteStatement(generator, MAREA_CgenChildAt(node, index)));
+        MAREA_CGEN_TRY(MAREA_G_WriteStatement(generator, MAREA_CgenChildAt(node, index)));
     }
 
     MAREA_CGEN_TRY(MAREA_CgenWriteDrops(generator, node, OWNED_MARK));

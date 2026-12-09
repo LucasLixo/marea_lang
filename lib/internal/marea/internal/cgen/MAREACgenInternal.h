@@ -319,12 +319,6 @@ MAREA_BEGIN_EXTERN_C
     } MAREA_CgenGenerator;
 
     /**
-     * @brief Reserves at least extra bytes of room, growing the arena allocation when needed. One extra byte is
-     * always kept free for the final NUL.
-     */
-    MAREA_EXTERN_DECL void MAREA_CALL MAREA_CgenBufferReserve(MAREA_CgenBuffer * buffer, MAREA_IntegerSize extra);
-
-    /**
      * @brief Appends raw bytes to a buffer. A no-op once the buffer has failed.
      */
     MAREA_EXTERN_DECL void MAREA_CALL MAREA_CgenWrite(MAREA_CgenBuffer * buffer, const MAREA_Character8 *text, MAREA_IntegerSize length);
@@ -686,11 +680,6 @@ MAREA_BEGIN_EXTERN_C
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteTupleCall(MAREA_CgenGenerator * generator, const MAREA_IrNode *node, const MAREA_CgenValue *receiver, const MAREA_IrNode *member, const MAREA_IrNode *arguments, MAREA_CgenValue *outValue);
 
     /**
-     * @brief Writes a comparison of two values.
-     */
-    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteComparison(MAREA_CgenGenerator * generator, const MAREA_IrNode *node, MAREA_CgenValue *outValue);
-
-    /**
      * @brief Writes a unary or a binary expression, with and and or short circuiting.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteUnary(MAREA_CgenGenerator * generator, const MAREA_IrNode *node, MAREA_Uinteger32 expected, MAREA_CgenValue *outValue);
@@ -775,20 +764,10 @@ MAREA_BEGIN_EXTERN_C
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteHostCall(MAREA_CgenGenerator * generator, const MAREA_IrNode *node, const MAREA_Character8 *name, MAREA_IntegerSize length, MAREA_Boolean valueUsed, MAREA_CgenValue *outValue);
 
     /**
-     * @brief Writes one ir statement as one or more C11 statements.
-     */
-    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteStatement(MAREA_CgenGenerator * generator, const MAREA_IrNode *node);
-
-    /**
      * @brief Writes every statement of a BLOCK node inside a fresh C11 scope ("{" ... "}"), with the symbols the
      * block pushes dropped from scope again once it ends.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteBlock(MAREA_CgenGenerator * generator, const MAREA_IrNode *node);
-
-    /**
-     * @brief Writes the constant of the module into the current function, in the scope of the module.
-     */
-    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteConstant(MAREA_CgenGenerator * generator, const MAREA_IrNode *constant, MAREA_CgenValue *outValue);
 
     /**
      * @brief Writes an expression in the scope of the module: no local is visible and Self is the type of the owner.

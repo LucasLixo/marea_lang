@@ -9,7 +9,7 @@
     #define MAREA_CGEN_BUFFER_INITIAL_CAPACITY MAREA_INTEGER_SIZE(4096)
 #endif
 
-void MAREA_CALL MAREA_CgenBufferReserve(MAREA_CgenBuffer *buffer, MAREA_IntegerSize extra)
+static void MAREA_CALL MAREA_G_BufferReserve(MAREA_CgenBuffer *buffer, MAREA_IntegerSize extra)
 {
     if (buffer->failed == MAREA_BOOLEAN_TRUE) {
         return;
@@ -49,7 +49,7 @@ void MAREA_CALL MAREA_CgenWrite(MAREA_CgenBuffer *buffer, const MAREA_Character8
         return;
     }
 
-    MAREA_CgenBufferReserve(buffer, length);
+    MAREA_G_BufferReserve(buffer, length);
 
     if (buffer->failed == MAREA_BOOLEAN_TRUE) {
         return;
@@ -76,7 +76,7 @@ void MAREA_CALL MAREA_CgenWriteTexts(MAREA_CgenBuffer *buffer, const MAREA_Chara
 
 const MAREA_Character8 *MAREA_CALL MAREA_CgenFinish(MAREA_CgenBuffer *buffer)
 {
-    MAREA_CgenBufferReserve(buffer, MAREA_INTEGER_SIZE(0));
+    MAREA_G_BufferReserve(buffer, MAREA_INTEGER_SIZE(0));
 
     if (buffer->failed == MAREA_BOOLEAN_TRUE) {
         return "";
