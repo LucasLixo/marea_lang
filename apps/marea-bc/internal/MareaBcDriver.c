@@ -22,6 +22,17 @@
 #include "MareaFileIo.h"
 #include "MareaFrontend.h"
 
+// INFO: the listing can stay in the buffer, so only the flush tells whether it reached the stream.
+static MAREA_Boolean MareaBcDriverFinishListing(FILE *outStream, FILE *errorStream)
+{
+    if (fflush(outStream) != 0 || ferror(outStream) != 0) {
+        fprintf(errorStream, "error: cannot write the listing\n");
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    return MAREA_BOOLEAN_TRUE;
+}
+
 MAREA_Boolean MareaBcDriverCompile(const char *inputPath, const char *outputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *errorStream)
 {
     MAREA_Arena *arena;
@@ -215,6 +226,10 @@ MAREA_Boolean MareaBcDriverDumpTokens(const char *inputPath, FILE *outStream, FI
             MAREA_TokenGetText(token));
     }
 
+    if (result) {
+        result = MareaBcDriverFinishListing(outStream, errorStream);
+    }
+
     MAREA_ArenaDestroy(arena);
     return result;
 }
@@ -261,6 +276,7 @@ MAREA_Boolean MareaBcDriverDumpAst(const char *inputPath, FILE *outStream, FILE 
         result = MAREA_BOOLEAN_FALSE;
     } else {
         fwrite(text, 1, (size_t)textLength, outStream);
+        result = MareaBcDriverFinishListing(outStream, errorStream);
     }
 
     MAREA_ArenaDestroy(arena);
@@ -294,6 +310,7 @@ MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libra
             result = MAREA_BOOLEAN_FALSE;
         } else {
             fwrite(text, 1, (size_t)textLength, outStream);
+            result = MareaBcDriverFinishListing(outStream, errorStream);
         }
     }
 

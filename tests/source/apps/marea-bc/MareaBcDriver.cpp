@@ -225,3 +225,27 @@ TEST(MareaBcDriver, DumpIrGivesTheBuildSettingsToSema)
     std::fclose(outFile);
     std::filesystem::current_path(previousDirectory);
 }
+
+#if defined(__linux__)
+TEST_F(MareaBcDriverExamplesTest, DumpModesFailWhenTheListingCannotBeWritten)
+{
+    MAREA_SemaTarget target{};
+    MareaTargetDescriptionDetectHost(&target);
+
+    std::FILE *full = std::fopen("/dev/full", "wb");
+
+    ASSERT_NE(full, nullptr) << "Linux gives /dev/full.";
+
+    EXPECT_FALSE(MareaBcDriverDumpTokens(FIXTURE_PATH, full, stderr)) << "A lost token listing is a failure.";
+
+    std::clearerr(full);
+
+    EXPECT_FALSE(MareaBcDriverDumpAst(FIXTURE_PATH, full, stderr)) << "A lost AST dump is a failure.";
+
+    std::clearerr(full);
+
+    EXPECT_FALSE(MareaBcDriverDumpIr(FIXTURE_PATH, MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, full, stderr)) << "A lost IR dump is a failure.";
+
+    std::fclose(full);
+}
+#endif
