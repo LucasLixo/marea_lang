@@ -427,8 +427,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteMemberPlace(MAREA_CgenGenerator 
     return MAREA_CgenWriteMember(generator, node, &base, outPlace);
 }
 
-// INFO: the element of a raw pointer, at the address plus index times the size, with no check. A member of a packed
-// struct that may alias reads and writes it at any address and as any type, as the bytes that the vm moves.
+// INFO: a raw pointer element has no check; a packed member that may alias reaches any address, as the vm moves bytes.
 static MAREA_CgenExcept MAREA_CALL MAREA_G_WritePointerPlace(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_Character8 *element, MAREA_IntegerSize length, MAREA_CgenValue *outPlace)
 {
     const MAREA_Uinteger32 ELEMENT = MAREA_CgenKindFromText(element, length);

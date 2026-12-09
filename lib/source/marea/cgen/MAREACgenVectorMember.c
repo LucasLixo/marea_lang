@@ -3,8 +3,7 @@
 
 #include "marea/internal/cgen/MAREACgenInternal.h"
 
-// INFO: the members, the literal and the index of a vector. The storage of a vector is changed only by the runtime
-// of marea/base/MAREAVectorRuntime.h, which the vm calls too; the elements are written here.
+// INFO: only the runtime of marea/base/MAREAVectorRuntime.h, which the vm calls too, changes the storage of a vector.
 
 // INFO: an element of no size has no storage of its own, so every one of them is the same zeroed byte of the function.
 const MAREA_Character8 *MAREA_CALL MAREA_CgenElementText(MAREA_CgenGenerator *generator, const MAREA_Character8 *vector, MAREA_Uinteger32 element, const MAREA_Character8 *index)

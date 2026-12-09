@@ -3,8 +3,7 @@
 
 #include "marea/internal/cgen/MAREACgenInternal.h"
 
-// INFO: a tuple is a generated structure, so its ownership and its passing are those of a structure. This file writes
-// what a structure does not have: the constant index, == and != and swap.
+// INFO: a tuple is a generated structure; this file writes what a structure does not have: the index, == and swap.
 
 static MAREA_CgenValue MAREA_CALL MAREA_G_ElementOf(MAREA_CgenGenerator *generator, const MAREA_CgenValue *base, MAREA_IntegerSize position)
 {
