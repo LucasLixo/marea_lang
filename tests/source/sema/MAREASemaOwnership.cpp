@@ -64,7 +64,6 @@ namespace
         return nullptr;
     }
 
-    // INFO: the passing mode of the first parameter of the first function that has one, or the value 99 when the source does not check or has none.
     MAREA_Uinteger32 MAREA_firstParameterSemantics(const std::string &body)
     {
         MAREA_SemaFixture fixture([](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; });
@@ -574,4 +573,103 @@ TEST(MAREASemaOwnership, BorrowCannotBeAppendedToAVector)
     EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(#[semantics = reference_mutable] shapes: demo.vector<Shape>, s: Shape) shapes.append(s); end"), Codes{ ESCAPES }) << "A borrow appended to a vector must raise REFERENCE_ESCAPES_SCOPE.";
 
     EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f(#[semantics = reference_mutable] shapes: demo.vector<Shape>, s: Shape) shapes.append(copy s); end").empty()) << "A copy appended to a vector must raise nothing.";
+}
+
+TEST(MAREASemaOwnership, ParenthesesDoNotHideAPlaceFromTheOwnershipRules)
+{
+    GTEST_COUT << "Validating a place in parentheses follows the same ownership rules as the bare place." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(s: Shape): Shape return (s); end"), Codes{ ESCAPES }) << "A parenthesized borrow cannot be returned.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer): Shape return ((o).inner); end"), Codes{ ESCAPES }) << "A parenthesized field of a borrow cannot be returned.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(s: Shape) local o: Outer = Outer{ inner = (s) }; end"), Codes{ ESCAPES }) << "A parenthesized borrow cannot be stored in a field.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f() local s: Shape = make(); local t: Shape = (s); end"), Codes{ NEEDS_WORD }) << "A parenthesized existing value needs copy or move.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer) (o).inner = make(); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_WRITE_THROUGH_READ_ONLY_BORROW }) << "A write through a parenthesized read-only borrow must raise 3069.";
+
+    const std::string WRITES{ "function w(#[semantics = reference_mutable] a: Shape) end " };
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + WRITES + "function f(s: Shape) w((s)); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_WRITE_THROUGH_READ_ONLY_BORROW }) << "A parenthesized read-only borrow cannot be a write borrow.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + WRITES + "function f() w((make())); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_WRITE_THROUGH_READ_ONLY_BORROW }) << "A parenthesized temporary cannot be a write borrow.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + WRITES + "constant ORIGIN: Shape = Shape{ x = 0.0 }; function f() w((ORIGIN)); end"), Codes{ CONSTANT_AS_MUTABLE }) << "A parenthesized constant cannot be a write borrow.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function g(#[semantics = reference_mutable] a: Shape, b: Shape) end function f() local s: Shape = make(); g(s, (s)); end"), Codes{ EXCLUSIVE }) << "A parenthesized second use of a write borrow must raise 3019.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(#[semantics = reference_mutable] shapes: demo.vector<Shape>, s: Shape) shapes.append((s)); end"), Codes{ ESCAPES }) << "A parenthesized borrow cannot be appended.";
+}
+
+TEST(MAREASemaOwnership, ParenthesesDoNotHideAMoveFromTheMoveState)
+{
+    GTEST_COUT << "Validating a move of a parenthesized place is tracked like a move of the bare place." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f() local s: Shape = make(); local t: Shape = move (s); local x: float32 = s.x; end"), Codes{ USE_MOVED }) << "A use after the move of a parenthesized name must raise 3070.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f() local s: Shape = make(); local t: Shape = move s; local u: Shape = move (s); end"), Codes{ MOVED_AGAIN }) << "A second move written with parentheses must raise 3071.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f() local o: Outer = Outer{ inner = make() }; local t: Shape = move (o.inner); local x: float32 = o.inner.x; end"), Codes{ PARTLY_MOVED }) << "A use of a part moved with parentheses must raise 3072.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f() local o: Outer = Outer{ inner = make() }; local t: Shape = move (o).inner; local x: float32 = (o).inner.x; end"), Codes{ PARTLY_MOVED }) << "A parenthesized root is the same root.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f() local s: Shape = make(); local t: Shape = move s; (s) = make(); local x: float32 = s.x; end").empty()) << "A plain assignment to a parenthesized name makes it live again.";
+}
+
+TEST(MAREASemaOwnership, MoveInAnElseifConditionCountsInTheLaterArms)
+{
+    GTEST_COUT << "Validating the arms after an elseif condition see what that condition moved." << std::endl;
+
+    const std::string TAKE{ "function take(s: demo.owned<Shape>): boolean return true; end " };
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(c: boolean, s: demo.owned<Shape>) if c then elseif take(move s) then else local x: float32 = s.x; end end"), Codes{ USE_MOVED }) << "A use in the else after a move in the elseif condition must raise 3070.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(c: boolean, s: demo.owned<Shape>) if c then elseif take(move s) then end local x: float32 = s.x; end"), Codes{ USE_MOVED }) << "A use after the statement must raise 3070 when no arm holds the move.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(c: boolean, s: demo.owned<Shape>) if c then elseif take(move s) then return; else end local x: float32 = s.x; end"), Codes{ USE_MOVED }) << "The move counts although the elseif arm ends the function.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + TAKE + "function f(c: boolean, s: demo.owned<Shape>) if c then local x: float32 = s.x; elseif take(move s) then end end").empty()) << "An arm before the condition does not see its move.";
+}
+
+TEST(MAREASemaOwnership, MoveInAWhileConditionRunsAgainOnTheNextTurn)
+{
+    GTEST_COUT << "Validating a move in a while condition is a second move on the next turn." << std::endl;
+
+    const std::string TAKE{ "function take(s: demo.owned<Shape>): boolean return true; end " };
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(s: demo.owned<Shape>) while take(move s) do end end"), Codes{ MOVED_AGAIN }) << "A move in a while condition must raise 3071.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + TAKE + "function f(s: demo.owned<Shape>) while take(move s) do break; end end").empty()) << "A body that leaves the loop never runs the condition twice.";
+}
+
+TEST(MAREASemaOwnership, MoveInADoWhileConditionRunsAgainOnTheNextTurn)
+{
+    GTEST_COUT << "Validating a move in a do while condition is a second move on the next turn, reported once." << std::endl;
+
+    const std::string TAKE{ "function take(s: demo.owned<Shape>): boolean return true; end " };
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(s: demo.owned<Shape>) do while take(move s) end end"), Codes{ MOVED_AGAIN }) << "A move in a do while condition must raise 3071.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(s: demo.owned<Shape>, c: boolean) do local t: demo.owned<Shape> = move s; while c end end"), Codes{ MOVED_AGAIN }) << "A move in the body is reported one time only.";
+}
+
+TEST(MAREASemaOwnership, MovedElementIsFoundByTheValueOfItsIndex)
+{
+    GTEST_COUT << "Validating a moved element is the same element under another spelling of its index." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(v: demo.owned<demo.vector<Shape>>): float32 local s: Shape = move v[1]; return v[(0x1)].x; end"), Codes{ PARTLY_MOVED }) << "A read of the moved element must raise USE_OF_PARTIALLY_MOVED_VALUE.";
+}
+
+TEST(MAREASemaOwnership, FieldOfABorrowCannotBeStored)
+{
+    GTEST_COUT << "Validating a field of a borrow that is not by value cannot be stored in a field or appended." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer) local kept: Outer = Outer{ inner = o.inner }; end"), Codes{ ESCAPES }) << "A field of a borrow in a literal field must raise REFERENCE_ESCAPES_SCOPE.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer, #[semantics = reference_mutable] target: Outer) target.inner = (o).inner; end"), (Codes{ ESCAPES, NEEDS_WORD })) << "A field of a borrow assigned to a field must raise the escape and the missing word.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer, #[semantics = reference_mutable] all: vector<Shape>) all.append(o.inner); end"), Codes{ ESCAPES }) << "A field of a borrow appended to a vector must raise REFERENCE_ESCAPES_SCOPE.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f(o: Outer, #[semantics = reference_mutable] all: vector<float32>) local kept: Shape = Shape{ x = o.inner.x }; all.append(o.inner.x); end").empty()) << "A field that is a value can be stored.";
 }

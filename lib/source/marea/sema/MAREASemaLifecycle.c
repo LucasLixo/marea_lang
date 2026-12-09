@@ -7,9 +7,9 @@
 
 typedef enum MAREA_G_LifecycleKind
 {
-    MAREA_G_LIFECYCLE_KIND_NONE = 0,
-    MAREA_G_LIFECYCLE_KIND_CONSTRUCT = 1,
-    MAREA_G_LIFECYCLE_KIND_DESTROY = 2,
+    MAREA_G_LIFECYCLE_KIND_NONE = MAREA_UINTEGER_8(0),
+    MAREA_G_LIFECYCLE_KIND_CONSTRUCT = MAREA_UINTEGER_8(1),
+    MAREA_G_LIFECYCLE_KIND_DESTROY = MAREA_UINTEGER_8(2),
 } MAREA_G_LifecycleKind;
 
 static const MAREA_AstNode *MAREA_CALL MAREA_G_FindChild(const MAREA_AstNode *node, MAREA_AstKind kind)
@@ -54,18 +54,22 @@ static MAREA_G_LifecycleKind MAREA_CALL MAREA_G_KindOf(const MAREA_AstNode *func
     return (MAREA_G_IsQuoted(value, "destroy", 7) == MAREA_BOOLEAN_TRUE) ? MAREA_G_LIFECYCLE_KIND_DESTROY : MAREA_G_LIFECYCLE_KIND_NONE;
 }
 
-// INFO: the name of the implemented type when it is one plain segment, else null: a path names a type of another namespace, which this file does not declare.
-static const MAREA_AstNode *MAREA_CALL MAREA_G_TypeName(const MAREA_AstNode *implementation)
+// INFO: the one plain name segment of a type, or null for a path, a function type or a missing node.
+static const MAREA_AstNode *MAREA_CALL MAREA_G_PlainTypeSegment(const MAREA_AstNode *type)
 {
-    const MAREA_AstNode *type = MAREA_G_FindChild(implementation, MAREA_AST_KIND_NAMED_TYPE);
-
-    const MAREA_AstNode *qualified = (type == MAREA_NULLPTR) ? MAREA_NULLPTR : MAREA_G_FindChild(type, MAREA_AST_KIND_QUALIFIED_NAME);
-
-    if ((qualified == MAREA_NULLPTR) || (MAREA_AstNodeGetChildCount(qualified) != 1)) {
+    if ((type == MAREA_NULLPTR) || (MAREA_AstNodeGetKind(type) != MAREA_AST_KIND_NAMED_TYPE)) {
         return MAREA_NULLPTR;
     }
 
-    return MAREA_SemaChildAt(qualified, 0);
+    const MAREA_AstNode *qualified = MAREA_G_FindChild(type, MAREA_AST_KIND_QUALIFIED_NAME);
+
+    return ((qualified != MAREA_NULLPTR) && (MAREA_AstNodeGetChildCount(qualified) == 1)) ? MAREA_SemaChildAt(qualified, 0) : MAREA_NULLPTR;
+}
+
+// INFO: the name of the implemented type when it is one plain segment, else null: a path names a type of another namespace, which this file does not declare.
+static const MAREA_AstNode *MAREA_CALL MAREA_G_TypeName(const MAREA_AstNode *implementation)
+{
+    return MAREA_G_PlainTypeSegment(MAREA_G_FindChild(implementation, MAREA_AST_KIND_NAMED_TYPE));
 }
 
 // INFO: a type of this file must be a structure or an enum. A name this file does not declare is accepted, because the unknown type is reported by another rule.
@@ -131,77 +135,60 @@ typedef struct MAREA_G_OperatorRule
 #define MAREA_G_OPERATOR_UNBOUNDED MAREA_INTEGER_SIZE_MAXIMUM
 
 // INFO: the signature table of the operator tokens. Only the parameter count, the presence of a result, the type of the first parameter and a boolean result are fixed: every other type stays free.
-static const MAREA_G_OperatorRule MAREA_G_OPERATOR_RULES[] = {
-    { "+", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "-", 1, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "*", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "/", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "%", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "**", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "+%", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "-%", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "*%", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "+|", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "-|", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "*|", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "&", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "|", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "^", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "<<", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { ">>", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE },
-    { "==", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { "!=", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { "<", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { "<=", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { ">", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { ">=", 2, 2, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_TRUE },
-    { "~", 1, 1, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "+=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "-=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "*=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "/=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "%=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "**=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "<<=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { ">>=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "&=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "|=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "^=", 2, 2, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "[]", 2, MAREA_G_OPERATOR_UNBOUNDED, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "()", 1, MAREA_G_OPERATOR_UNBOUNDED, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
-    { "convert", 1, 1, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE },
+static const MAREA_G_OperatorRule MAREA_G_OperatorRules[] = {
+    { .token = "+", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "-", .minimum = 1, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "*", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "/", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "%", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "**", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "+%", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "-%", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "*%", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "+|", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "-|", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "*|", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "&", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "|", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "^", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "<<", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = ">>", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "==", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = "!=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = "<", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = "<=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = ">", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = ">=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_TRUE, .returnsBoolean = MAREA_BOOLEAN_TRUE },
+    { .token = "~", .minimum = 1, .maximum = 1, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "+=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "-=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "*=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "/=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "%=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "**=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "<<=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = ">>=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "&=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "|=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "^=", .minimum = 2, .maximum = 2, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "[]", .minimum = 2, .maximum = MAREA_G_OPERATOR_UNBOUNDED, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "()", .minimum = 1, .maximum = MAREA_G_OPERATOR_UNBOUNDED, .needsResult = MAREA_BOOLEAN_FALSE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
+    { .token = "convert", .minimum = 1, .maximum = 1, .needsResult = MAREA_BOOLEAN_TRUE, .firstIsSelf = MAREA_BOOLEAN_FALSE, .returnsBoolean = MAREA_BOOLEAN_FALSE },
 };
 
-// INFO: the one plain name of a type node, or false for a path, a function type or a missing node.
-static MAREA_Boolean MAREA_CALL MAREA_G_PlainTypeName(const MAREA_AstNode *type, const MAREA_Character8 **outText, MAREA_IntegerSize *outLength)
+// INFO: true when a type is one plain name and that name is the given text.
+static MAREA_Boolean MAREA_CALL MAREA_G_IsPlainTypeNamed(const MAREA_AstNode *type, const MAREA_Character8 *text, MAREA_IntegerSize length)
 {
-    if ((type == MAREA_NULLPTR) || (MAREA_AstNodeGetKind(type) != MAREA_AST_KIND_NAMED_TYPE)) {
-        return MAREA_BOOLEAN_FALSE;
-    }
+    const MAREA_AstNode *segment = MAREA_G_PlainTypeSegment(type);
 
-    const MAREA_AstNode *qualified = MAREA_G_FindChild(type, MAREA_AST_KIND_QUALIFIED_NAME);
-
-    if ((qualified == MAREA_NULLPTR) || (MAREA_AstNodeGetChildCount(qualified) != 1)) {
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    const MAREA_AstNode *segment = MAREA_SemaChildAt(qualified, 0);
-
-    if (segment == MAREA_NULLPTR) {
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    *outText = MAREA_AstNodeGetText(segment);
-    *outLength = MAREA_AstNodeGetTextLength(segment);
-
-    return MAREA_BOOLEAN_TRUE;
+    return ((segment != MAREA_NULLPTR) && (MAREA_SemaTextEquals(MAREA_AstNodeGetText(segment), MAREA_AstNodeGetTextLength(segment), text, length) == MAREA_BOOLEAN_TRUE)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
 static const MAREA_G_OperatorRule *MAREA_CALL MAREA_G_FindOperatorRule(const MAREA_AstNode *value)
 {
-    for (MAREA_IntegerSize index = 0; index < (sizeof(MAREA_G_OPERATOR_RULES) / sizeof(MAREA_G_OPERATOR_RULES[0])); ++index) {
-        const MAREA_G_OperatorRule *rule = &MAREA_G_OPERATOR_RULES[index];
+    for (MAREA_IntegerSize index = 0; index < MAREA_ARRAY_SIZE(MAREA_G_OperatorRules); ++index) {
+        const MAREA_G_OperatorRule *rule = &MAREA_G_OperatorRules[index];
 
         if (MAREA_G_IsQuoted(value, rule->token, strlen(rule->token)) == MAREA_BOOLEAN_TRUE) {
             return rule;
@@ -230,18 +217,16 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckOperatorSignature(MAREA_SemaCont
 
     MAREA_Boolean bad = ((COUNT < rule->minimum) || (COUNT > rule->maximum) || ((rule->needsResult == MAREA_BOOLEAN_TRUE) && (result == MAREA_NULLPTR))) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 
-    const MAREA_Character8 *text = MAREA_NULLPTR;
-
-    MAREA_IntegerSize length = 0;
-
-    if ((bad == MAREA_BOOLEAN_FALSE) && (rule->returnsBoolean == MAREA_BOOLEAN_TRUE) && ((MAREA_G_PlainTypeName(result, &text, &length) == MAREA_BOOLEAN_FALSE) || (MAREA_SemaTextEquals(text, length, "boolean", 7) == MAREA_BOOLEAN_FALSE))) {
+    if ((bad == MAREA_BOOLEAN_FALSE) && (rule->returnsBoolean == MAREA_BOOLEAN_TRUE) && (MAREA_G_IsPlainTypeNamed(result, "boolean", 7) == MAREA_BOOLEAN_FALSE)) {
         bad = MAREA_BOOLEAN_TRUE;
     }
 
     if ((bad == MAREA_BOOLEAN_FALSE) && (rule->firstIsSelf == MAREA_BOOLEAN_TRUE)) {
         const MAREA_AstNode *implemented = MAREA_G_TypeName(context->implementation);
 
-        if ((implemented != MAREA_NULLPTR) && (MAREA_G_PlainTypeName(MAREA_SemaChildAt(MAREA_SemaChildAt(parameters, 0), 1), &text, &length) == MAREA_BOOLEAN_TRUE) && (MAREA_SemaTextEquals(text, length, "Self", 4) == MAREA_BOOLEAN_FALSE) && (MAREA_SemaTextEquals(text, length, MAREA_AstNodeGetText(implemented), MAREA_AstNodeGetTextLength(implemented)) == MAREA_BOOLEAN_FALSE)) {
+        const MAREA_AstNode *first = MAREA_SemaChildAt(MAREA_SemaChildAt(parameters, 0), 1);
+
+        if ((implemented != MAREA_NULLPTR) && (MAREA_G_PlainTypeSegment(first) != MAREA_NULLPTR) && (MAREA_G_IsPlainTypeNamed(first, "Self", 4) == MAREA_BOOLEAN_FALSE) && (MAREA_G_IsPlainTypeNamed(first, MAREA_AstNodeGetText(implemented), MAREA_AstNodeGetTextLength(implemented)) == MAREA_BOOLEAN_FALSE)) {
             bad = MAREA_BOOLEAN_TRUE;
         }
     }
@@ -330,9 +315,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_HasLifecycleMember(const MAREA_SemaConte
     return MAREA_BOOLEAN_FALSE;
 }
 
-// INFO: the implemented type of an implementation block, read back through the name table so identity is compared
-// by declaration, not by text: two types of the same name in two namespaces never collide here, as the table holds
-// the declaration of this file only.
+// INFO: the implemented type is read back through the name table, so it is compared by its declaration in this file, never by text.
 static const MAREA_AstNode *MAREA_CALL MAREA_G_ImplementedDeclaration(const MAREA_SemaContext *context, const MAREA_AstNode *implementation)
 {
     const MAREA_AstNode *name = MAREA_G_TypeName(implementation);
@@ -344,6 +327,34 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_ImplementedDeclaration(const MARE
     const MAREA_SemaName *entry = MAREA_SemaNameTableFind(context, MAREA_AstNodeGetText(name), MAREA_AstNodeGetTextLength(name));
 
     return ((entry != MAREA_NULLPTR) && (entry->kind == MAREA_SEMA_NAME_KIND_DECLARATION)) ? entry->declaration : MAREA_NULLPTR;
+}
+
+// INFO: counts the operator functions of one implementation for a token, and keeps the first one found.
+static const MAREA_AstNode *MAREA_CALL MAREA_G_ScanOperators(const MAREA_AstNode *implementation, const MAREA_Character8 *token, MAREA_IntegerSize tokenLength, const MAREA_AstNode *found, MAREA_IntegerSize *outCount)
+{
+    const MAREA_IntegerSize MEMBER_COUNT = MAREA_AstNodeGetChildCount(implementation);
+
+    for (MAREA_IntegerSize index = 0; index < MEMBER_COUNT; ++index) {
+        const MAREA_AstNode *member = MAREA_SemaChildAt(implementation, index);
+
+        if ((member == MAREA_NULLPTR) || (MAREA_AstNodeGetKind(member) != MAREA_AST_KIND_FUNCTION_DECLARATION)) {
+            continue;
+        }
+
+        const MAREA_AstNode *item = MAREA_SemaAttributeFind(MAREA_NULLPTR, member, "operator");
+
+        if (MAREA_G_IsQuoted(MAREA_SemaChildAt(item, 1), token, tokenLength) == MAREA_BOOLEAN_FALSE) {
+            continue;
+        }
+
+        found = (found == MAREA_NULLPTR) ? member : found;
+
+        if (outCount != MAREA_NULLPTR) {
+            *outCount += 1;
+        }
+    }
+
+    return found;
 }
 
 const MAREA_AstNode *MAREA_CALL MAREA_SemaFindOperatorFunction(const MAREA_SemaContext *context, const MAREA_AstNode *typeDeclaration, const MAREA_Character8 *token, MAREA_IntegerSize tokenLength, MAREA_IntegerSize *outCount)
@@ -367,27 +378,7 @@ const MAREA_AstNode *MAREA_CALL MAREA_SemaFindOperatorFunction(const MAREA_SemaC
             continue;
         }
 
-        const MAREA_IntegerSize MEMBER_COUNT = MAREA_AstNodeGetChildCount(implementation);
-
-        for (MAREA_IntegerSize index = 0; index < MEMBER_COUNT; ++index) {
-            const MAREA_AstNode *member = MAREA_SemaChildAt(implementation, index);
-
-            if ((member == MAREA_NULLPTR) || (MAREA_AstNodeGetKind(member) != MAREA_AST_KIND_FUNCTION_DECLARATION)) {
-                continue;
-            }
-
-            const MAREA_AstNode *item = MAREA_SemaAttributeFind(MAREA_NULLPTR, member, "operator");
-
-            if (MAREA_G_IsQuoted(MAREA_SemaChildAt(item, 1), token, tokenLength) == MAREA_BOOLEAN_FALSE) {
-                continue;
-            }
-
-            found = (found == MAREA_NULLPTR) ? member : found;
-
-            if (outCount != MAREA_NULLPTR) {
-                *outCount += 1;
-            }
-        }
+        found = MAREA_G_ScanOperators(implementation, token, tokenLength, found, outCount);
     }
 
     return found;
@@ -425,27 +416,7 @@ const MAREA_AstNode *MAREA_CALL MAREA_SemaFindOperatorFunctionInTree(const MAREA
             continue;
         }
 
-        const MAREA_IntegerSize MEMBER_COUNT = MAREA_AstNodeGetChildCount(implementation);
-
-        for (MAREA_IntegerSize index = 0; index < MEMBER_COUNT; ++index) {
-            const MAREA_AstNode *member = MAREA_SemaChildAt(implementation, index);
-
-            if ((member == MAREA_NULLPTR) || (MAREA_AstNodeGetKind(member) != MAREA_AST_KIND_FUNCTION_DECLARATION)) {
-                continue;
-            }
-
-            const MAREA_AstNode *item = MAREA_SemaAttributeFind(MAREA_NULLPTR, member, "operator");
-
-            if (MAREA_G_IsQuoted(MAREA_SemaChildAt(item, 1), token, tokenLength) == MAREA_BOOLEAN_FALSE) {
-                continue;
-            }
-
-            found = (found == MAREA_NULLPTR) ? member : found;
-
-            if (outCount != MAREA_NULLPTR) {
-                *outCount += 1;
-            }
-        }
+        found = MAREA_G_ScanOperators(implementation, token, tokenLength, found, outCount);
     }
 
     return found;
@@ -456,25 +427,13 @@ const MAREA_AstNode *MAREA_CALL MAREA_SemaFindConstructOperator(const MAREA_Sema
     return MAREA_SemaFindOperatorFunction(context, typeDeclaration, "construct", strlen("construct"), MAREA_NULLPTR);
 }
 
-// INFO: the one plain name segment of an inferred type, or null for a path, a function type or an unknown type.
-static const MAREA_AstNode *MAREA_CALL MAREA_G_PlainTypeSegment(const MAREA_AstNode *type)
-{
-    if ((type == MAREA_NULLPTR) || (MAREA_AstNodeGetKind(type) != MAREA_AST_KIND_NAMED_TYPE)) {
-        return MAREA_NULLPTR;
-    }
-
-    const MAREA_AstNode *qualified = MAREA_G_FindChild(type, MAREA_AST_KIND_QUALIFIED_NAME);
-
-    return ((qualified != MAREA_NULLPTR) && (MAREA_AstNodeGetChildCount(qualified) == 1)) ? MAREA_SemaChildAt(qualified, 0) : MAREA_NULLPTR;
-}
-
 MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckLifecycleCall(MAREA_SemaContext *context, const MAREA_AstNode *call)
 {
     if ((context == MAREA_NULLPTR) || (call == MAREA_NULLPTR)) {
         return MAREA_SEMA_EXCEPT_ERROR_NULL_POINTER;
     }
 
-    const MAREA_AstNode *callee = MAREA_SemaChildAt(call, 0);
+    const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(call, 0));
 
     if (callee == MAREA_NULLPTR) {
         return MAREA_SEMA_EXCEPT_SUCCESS;
@@ -498,15 +457,24 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckLifecycleCall(MAREA_SemaContext *cont
             }
         }
     } else if (MAREA_AstNodeGetKind(callee) == MAREA_AST_KIND_MEMBER_ACCESS) {
-        const MAREA_AstNode *object = MAREA_SemaChildAt(callee, 0);
+        const MAREA_AstNode *object = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(callee, 0));
 
         name = MAREA_SemaChildAt(callee, 1);
 
-        if ((object != MAREA_NULLPTR) && (name != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(object) == MAREA_AST_KIND_IDENTIFIER) && (MAREA_SemaLocalFind(context, MAREA_AstNodeGetText(object), MAREA_AstNodeGetTextLength(object)) == MAREA_NULLPTR)) {
+        if ((object != MAREA_NULLPTR) && (name != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(object) == MAREA_AST_KIND_IDENTIFIER) && (MAREA_SemaLocalFind(context, MAREA_AstNodeGetText(object), MAREA_AstNodeGetTextLength(object)) == MAREA_NULLPTR) && (MAREA_SemaFindConstant(context, object) == MAREA_NULLPTR)) {
             direct = MAREA_G_HasLifecycleMember(context, object, name);
         } else if ((object != MAREA_NULLPTR) && (name != MAREA_NULLPTR)) {
             // INFO: a call on a value. Only a receiver whose inferred type is one plain name of this file is judged; any other receiver is never guessed.
-            const MAREA_AstNode *typeName = MAREA_G_PlainTypeSegment(MAREA_SemaInferType(context, object));
+            const MAREA_AstNode *type = MAREA_SemaInferType(context, object);
+
+            // INFO: the written type also reads a file constant, which the inferred type does not.
+            MAREA_SemaWrittenType written = { .type = MAREA_NULLPTR, .bindings = { .count = 0 } };
+
+            if ((type == MAREA_NULLPTR) && (MAREA_SemaWrittenTypeOf(context, object, &written) == MAREA_BOOLEAN_TRUE)) {
+                type = written.type;
+            }
+
+            const MAREA_AstNode *typeName = MAREA_G_PlainTypeSegment(type);
 
             if (typeName != MAREA_NULLPTR) {
                 direct = MAREA_G_HasLifecycleMember(context, typeName, name);

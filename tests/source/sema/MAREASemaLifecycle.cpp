@@ -15,7 +15,6 @@ namespace
     constexpr MAREA_Uinteger32 OPERATOR_MISMATCH{ MAREA_SEMA_DIAGNOSTIC_CODE_OPERATOR_SIGNATURE_MISMATCH };
     constexpr MAREA_Uinteger32 UNDECLARED{ MAREA_SEMA_DIAGNOSTIC_CODE_UNDECLARED_NAME };
     constexpr MAREA_Uinteger32 DEFAULT_BEFORE_REQUIRED{ MAREA_SEMA_DIAGNOSTIC_CODE_DEFAULT_PARAMETER_BEFORE_REQUIRED };
-    // INFO: operator on a free function is also a misplaced attribute by the placement matrix.
     constexpr MAREA_Uinteger32 MISPLACED{ MAREA_SEMA_DIAGNOSTIC_CODE_MISPLACED_ATTRIBUTE };
 
     const std::string POINT{ "structure Point x: sinteger32; end " };
@@ -218,4 +217,31 @@ TEST(MAREASemaLifecycle, OperatorSignatureInTheTableIsAccepted)
     EXPECT_TRUE(MAREA_codesOf(POINT + "implementation Point #[operator = \"-\"] function negate(self: Point): Point return copy self; end #[operator = \"-\"] function subtract(self: Point, other: Point): Point return copy self; end end").empty()) << "A - with one and with two parameters must raise nothing.";
 
     EXPECT_TRUE(MAREA_codesOf(POINT + "implementation Point #[operator = \"==\"] function same(self: Point, other: Point): boolean return true; end #[operator = \"[]\"] function at(self: Point, index: sinteger32): sinteger32 return 1; end #[operator = \"+=\"] function grow(self: Point, other: Point) end end").empty()) << "A boolean ==, a [] with an index and a += must raise nothing.";
+}
+
+TEST(MAREASemaLifecycle, DirectCallThroughParenthesesIsRejected)
+{
+    GTEST_COUT << "Validating parentheses around the receiver do not hide a direct lifecycle call." << std::endl;
+
+    const std::string HEAD{ POINT + "implementation Point #[operator = \"destroy\"] function drop() end end " };
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() (Point).drop(); end"), Codes{ CALLED_DIRECTLY }) << "A destroy called on a parenthesized type name must raise the direct call code.";
+}
+
+TEST(MAREASemaLifecycle, DirectCallWithAParenthesizedCalleeIsRejected)
+{
+    GTEST_COUT << "Validating parentheses around the callee do not hide a direct lifecycle call." << std::endl;
+
+    const std::string HEAD{ POINT + "implementation Point #[operator = \"destroy\"] function drop() end end " };
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() (Point.drop)(); end"), Codes{ CALLED_DIRECTLY }) << "A parenthesized destroy callee must raise the direct call code.";
+}
+
+TEST(MAREASemaLifecycle, DirectCallOnAConstantIsRejected)
+{
+    GTEST_COUT << "Validating a destroy called on a file constant is a direct call." << std::endl;
+
+    const std::string HEAD{ POINT + "implementation Point #[operator = \"destroy\"] function drop() end end constant ORIGIN: Point = Point{ x = 1 }; " };
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() ORIGIN.drop(); end"), Codes{ CALLED_DIRECTLY }) << "A destroy called on a constant must raise the direct call code.";
 }
