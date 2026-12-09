@@ -13,74 +13,25 @@ MAREA_STATIC_ASSERT((MAREA_Uinteger8)MAREA_HOST_TRAP_DIVISION_BY_ZERO == (MAREA_
 MAREA_STATIC_ASSERT((MAREA_Uinteger8)MAREA_HOST_TRAP_OUT_OF_MEMORY == (MAREA_Uinteger8)MAREA_BYTECODE_TRAP_CODE_OUT_OF_MEMORY, "A host trap must be the vm trap of the same name:");
 MAREA_STATIC_ASSERT((MAREA_Uinteger8)MAREA_HOST_TRAP_TASK_NOT_COMPLETED == (MAREA_Uinteger8)MAREA_BYTECODE_TRAP_CODE_TASK_NOT_COMPLETED, "A host trap must be the vm trap of the same name:");
 
-// INFO: a register holds an address as the bit pattern of a pointer, the same rule the composite opcodes follow.
-static MAREA_Null MAREA_CALL MAREA_G_VmPointerOf(MAREA_Uinteger64 bits)
-{
-    MAREA_Null pointer = MAREA_NULLPTR;
-
-    memcpy(&pointer, &bits, sizeof(pointer));
-
-    return pointer;
-}
-
-static MAREA_Uinteger64 MAREA_CALL MAREA_G_VmBitsOf(const MAREA_Null pointer)
-{
-    MAREA_Uinteger64 bits = MAREA_UINTEGER_64(0);
-
-    memcpy(&bits, &pointer, sizeof(pointer));
-
-    return bits;
-}
-
 static MAREA_Boolean MAREA_CALL MAREA_G_VmNameIs(const MAREA_Character8 *text, MAREA_IntegerSize length, const MAREA_Character8 *expected)
 {
     return ((strlen(expected) == length) && (memcmp(text, expected, length) == 0));
 }
 
-// INFO: a C function writes 8 bytes for a scalar; the register keeps them normalized to the declared type, as an
-// arithmetic opcode does. The type table names a primitive, and the name says how to read the bits.
+// INFO: a C function writes 8 bytes for a scalar; the register keeps them normalized to the declared type, as an arithmetic opcode does.
 static MAREA_Uinteger64 MAREA_CALL MAREA_G_VmNormalizeScalar(const MAREA_Character8 *name, MAREA_IntegerSize length, MAREA_Uinteger64 bits)
 {
+    // INFO: in the order of MAREA_BytecodeNumberKind, so the index of a name is its kind.
+    static const MAREA_Character8 *const NAMES[MAREA_BYTECODE_NUMBER_KIND_COUNT] = { "sinteger8", "sinteger16", "sinteger32", "sinteger64", "uinteger8", "uinteger16", "uinteger32", "uinteger64", "float32", "float64" };
+
     if (MAREA_G_VmNameIs(name, length, "boolean")) {
         return ((bits != MAREA_UINTEGER_64(0)) ? MAREA_UINTEGER_64(1) : MAREA_UINTEGER_64(0));
     }
 
-    if (MAREA_G_VmNameIs(name, length, "sinteger8")) {
-        return (MAREA_Uinteger64)(MAREA_Sinteger64)(MAREA_Sinteger8)bits;
-    }
-
-    if (MAREA_G_VmNameIs(name, length, "sinteger16")) {
-        return (MAREA_Uinteger64)(MAREA_Sinteger64)(MAREA_Sinteger16)bits;
-    }
-
-    if (MAREA_G_VmNameIs(name, length, "sinteger32")) {
-        return (MAREA_Uinteger64)(MAREA_Sinteger64)(MAREA_Sinteger32)bits;
-    }
-
-    if (MAREA_G_VmNameIs(name, length, "uinteger8")) {
-        return (bits & MAREA_UINTEGER_64(0xFF));
-    }
-
-    if (MAREA_G_VmNameIs(name, length, "uinteger16")) {
-        return (bits & MAREA_UINTEGER_64(0xFFFF));
-    }
-
-    if (MAREA_G_VmNameIs(name, length, "uinteger32")) {
-        return (bits & MAREA_UINTEGER_64(0xFFFFFFFF));
-    }
-
-    if (MAREA_G_VmNameIs(name, length, "float32")) {
-        MAREA_Float64 wide = MAREA_FLOAT_64(0.0);
-
-        memcpy(&wide, &bits, sizeof(wide));
-
-        wide = (MAREA_Float64)((MAREA_Float32)wide);
-
-        MAREA_Uinteger64 rounded = MAREA_UINTEGER_64(0);
-
-        memcpy(&rounded, &wide, sizeof(rounded));
-
-        return rounded;
+    for (MAREA_Uinteger8 kind = MAREA_UINTEGER_8(0); kind < MAREA_BYTECODE_NUMBER_KIND_COUNT; kind += MAREA_UINTEGER_8(1)) {
+        if (MAREA_G_VmNameIs(name, length, NAMES[kind])) {
+            return MAREA_VmNormalize(kind, bits);
+        }
     }
 
     return bits;
@@ -165,7 +116,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmCallHost(MAREA_VmContext *context, const MAREA
             continue;
         }
 
-        arguments[index] = MAREA_G_VmPointerOf(*slot);
+        arguments[index] = MAREA_VmPointerOf(*slot);
 
         if (arguments[index] == MAREA_NULLPTR) {
             return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
@@ -185,7 +136,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmCallHost(MAREA_VmContext *context, const MAREA
         }
 
         if (type.kind == MAREA_BYTECODE_TYPE_KIND_STRUCTURE) {
-            result = MAREA_G_VmPointerOf(window[0]);
+            result = MAREA_VmPointerOf(window[0]);
 
             if (result == MAREA_NULLPTR) {
                 return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
@@ -253,7 +204,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmAllocate(const MAREA_VmContext *context, MAREA
 
     memset(block, 0, (MAREA_IntegerSize)ASKED);
 
-    *outAddress = MAREA_G_VmBitsOf(block);
+    *outAddress = MAREA_VmBitsOf(block);
 
     return MAREA_VM_EXCEPT_SUCCESS;
 }
@@ -267,7 +218,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmFree(const MAREA_VmContext *context, MAREA_Uin
     }
 
     if (address != MAREA_UINTEGER_64(0)) {
-        HOST.release(MAREA_G_VmPointerOf(address));
+        HOST.release(MAREA_VmPointerOf(address));
     }
 
     return MAREA_VM_EXCEPT_SUCCESS;

@@ -12,6 +12,8 @@
     #include "marea/bytecode/MAREABytecode.h"
     #include "marea/vm/MAREAVm.h"
 
+    #include <string.h>
+
 MAREA_BEGIN_EXTERN_C
 
     /**
@@ -66,6 +68,43 @@ MAREA_BEGIN_EXTERN_C
         MAREA_DiagnosticSink *sink;
         const MAREA_TypeRegistry *registry;
     } MAREA_VmContext;
+
+    /**
+     * @brief Reads the bits of a register as an address. A register holds an address as the bit pattern of a pointer.
+     * @param bits Register bits.
+     * @return The pointer, null for 0 bits.
+     */
+    MAREA_FORCE_INLINE MAREA_Null MAREA_CALL MAREA_VmPointerOf(MAREA_Uinteger64 bits)
+    {
+        MAREA_Null pointer = MAREA_NULLPTR;
+
+        memcpy(&pointer, &bits, sizeof(pointer));
+
+        return pointer;
+    }
+
+    /**
+     * @brief Gives the register bits of an address, the reverse of MAREA_VmPointerOf.
+     * @param pointer Address to store. May be null.
+     * @return The bits.
+     */
+    MAREA_FORCE_INLINE MAREA_Uinteger64 MAREA_CALL MAREA_VmBitsOf(const MAREA_Null pointer)
+    {
+        MAREA_Uinteger64 bits = MAREA_UINTEGER_64(0);
+
+        memcpy(&bits, &pointer, sizeof(pointer));
+
+        return bits;
+    }
+
+    /**
+     * @brief Brings a value to the register form of a kind: sign extended for a signed integer, zero extended for an
+     * unsigned one, and a float32 as the float64 bit pattern that holds it.
+     * @param kind A MAREA_BytecodeNumberKind. Any other value keeps the bits.
+     * @param bits Register bits to normalize.
+     * @return The normalized bits.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Uinteger64 MAREA_CALL MAREA_VmNormalize(MAREA_Uinteger8 kind, MAREA_Uinteger64 bits);
 
     /**
      * @brief Runs a call of an import: finds the wrapper of the C function in the registry of the context and calls
