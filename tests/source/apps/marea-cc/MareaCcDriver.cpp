@@ -128,3 +128,22 @@ TEST(MareaCcDriver, ListSettingsPrintsEveryPair)
     ASSERT_NE(std::string(contents).find("DEBUG=true"), std::string::npos);
     ASSERT_NE(std::string(contents).find("LEVEL=3"), std::string::npos);
 }
+
+#if defined(__linux__)
+TEST_F(MareaCcDriverExamplesTest, CompileFailsWhenTheTemporaryFileCannotBeWritten)
+{
+    MAREA_SemaTarget target{};
+    MareaTargetDescriptionDetectHost(&target);
+
+    const std::string outputPath = MAREA_scratchPath("-full.o");
+    const std::string temporaryPath = outputPath + ".marea-cc-tmp.c";
+
+    std::filesystem::remove(temporaryPath);
+    std::filesystem::create_symlink("/dev/full", temporaryPath);
+
+    // INFO: "true" stands for a compiler that accepts any input, so only the write can make this call fail.
+    EXPECT_FALSE(MareaCcDriverCompile(FIXTURE_PATH, outputPath.c_str(), MAREA_CC_EMIT_OBJECT, "true", nullptr, MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, stderr)) << "A truncated temporary file must not reach the compiler.";
+
+    std::filesystem::remove(temporaryPath);
+}
+#endif

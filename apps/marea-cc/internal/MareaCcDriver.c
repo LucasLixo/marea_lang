@@ -44,6 +44,31 @@ static MAREA_Boolean MareaCcDriverGenerateText(const char *inputPath, MAREA_Libr
     return MAREA_BOOLEAN_TRUE;
 }
 
+// INFO: writes the generated text, and the stub main of an executable, to the file that the C compiler reads.
+static MAREA_Boolean MareaCcDriverWriteTemporary(const char *path, const MAREA_Character8 *text, MAREA_IntegerSize length, MareaCcEmitMode emit)
+{
+    FILE *file;
+    MAREA_Boolean isWritten;
+
+    file = fopen(path, "wb");
+
+    if (file == NULL) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    isWritten = fwrite(text, 1, (size_t)length, file) == (size_t)length ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+
+    if (emit == MAREA_CC_EMIT_EXECUTABLE && fwrite(MAREA_CC_STUB_MAIN, 1, sizeof(MAREA_CC_STUB_MAIN) - 1, file) != sizeof(MAREA_CC_STUB_MAIN) - 1) {
+        isWritten = MAREA_BOOLEAN_FALSE;
+    }
+
+    if (fclose(file) != 0) {
+        isWritten = MAREA_BOOLEAN_FALSE;
+    }
+
+    return isWritten;
+}
+
 MAREA_Boolean MareaCcDriverGenerateC(const char *inputPath, const char *outputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *errorStream)
 {
     MAREA_Arena *arena;
@@ -142,7 +167,6 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
     const char *compilerPath;
     char command[8192];
     int compilerResult;
-    FILE *temporaryFile;
 
     if (emit == MAREA_CC_EMIT_C) {
         return MareaCcDriverGenerateC(inputPath, outputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, errorStream);
@@ -166,21 +190,13 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
 
     snprintf(temporaryPath, sizeof(temporaryPath), "%s.marea-cc-tmp.c", outputPath);
 
-    temporaryFile = fopen(temporaryPath, "wb");
-
-    if (temporaryFile == NULL) {
+    if (!MareaCcDriverWriteTemporary(temporaryPath, text, textLength, emit)) {
         fprintf(errorStream, "error: cannot write '%s'\n", temporaryPath);
+        remove(temporaryPath);
         MAREA_ArenaDestroy(arena);
         return MAREA_BOOLEAN_FALSE;
     }
 
-    fwrite(text, 1, (size_t)textLength, temporaryFile);
-
-    if (emit == MAREA_CC_EMIT_EXECUTABLE) {
-        fwrite(MAREA_CC_STUB_MAIN, 1, sizeof(MAREA_CC_STUB_MAIN) - 1, temporaryFile);
-    }
-
-    fclose(temporaryFile);
     MAREA_ArenaDestroy(arena);
 
     detectedCompiler = NULL;
