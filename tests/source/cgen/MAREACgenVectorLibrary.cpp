@@ -472,3 +472,15 @@ TEST(MAREACgenVectorLibrary, AConstantThatAConstantOrADefaultNamesHasOneOwner)
     EXPECT_EQ(MAREA_runGeneratedOnly(TABLE + "function f(): uinteger64 return Table.SAME.size(); end"), "");
     EXPECT_EQ(MAREA_runGeneratedOnly(TABLE + "enum Rows Some(items: " + MAREA_V + " = Table.ROWS); None; end function f(): sinteger32 local rows: Rows = Rows.Some(); return 1; end"), "");
 }
+
+TEST(MAREACgenVectorLibrary, AFieldOfAnEnumElementOfAVectorIsWritten)
+{
+    GTEST_COUT << "Validating a write of the data of an enum that a vector holds reaches the element, plain and compound." << std::endl;
+
+    const MAREA_ParityResult RESULT{ MAREA_parityGenerated(MAREA_PRELUDE + "enum Shape Circle(radius: sinteger32); Empty; end structure Item shape: Shape; end function plain(): sinteger32 local v: marea.vector.Vector<Shape> = marea.vector.Vector<Shape>{ Shape.Circle(1) }; v[0].radius = 4; v[0].radius += 1; return v[0].radius; end function nested(): sinteger32 local v: marea.vector.Vector<Item> = marea.vector.Vector<Item>{ Item{ shape = Shape.Circle(1) } }; v[0].shape.radius = 7; return v[0].shape.radius; end", {}) };
+
+    ASSERT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
+
+    EXPECT_EQ(MAREA_parityValue(RESULT.MAREA_outcome("plain()")), 5) << "The element keeps both writes.";
+    EXPECT_EQ(MAREA_parityValue(RESULT.MAREA_outcome("nested()")), 7) << "A field of a structure of the element keeps the write.";
+}
