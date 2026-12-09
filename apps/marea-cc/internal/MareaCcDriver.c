@@ -27,13 +27,10 @@
 #include "MareaFileIo.h"
 #include "MareaFrontend.h"
 
-/* Appended to the generated C text for MAREA_CC_EMIT_EXECUTABLE: cgen never writes "main" and the
- * language has no fixed entry-point convention of its own (see the header's own doc comment), so
- * this only makes the linker happy for the demo binary. */
+// INFO: Appended to the generated C text for MAREA_CC_EMIT_EXECUTABLE: cgen never writes "main" and the language has no fixed entry-point convention of its own (see the header's own doc comment), so this only makes the linker happy for the demo binary.
 static const char MAREA_CC_STUB_MAIN[] = "\nint main(void)\n{\n    return 0;\n}\n";
 
-/* Lowers inputPath to IR then runs cgen, leaving the generated text in outText/outLength (owned by
- * arena). Shared by MareaCcDriverGenerateC and MareaCcDriverCompile. */
+// INFO: Lowers inputPath to IR then runs cgen, leaving the generated text in outText/outLength (owned by arena). Shared by MareaCcDriverGenerateC and MareaCcDriverCompile.
 static MAREA_Boolean MareaCcDriverGenerateText(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, MAREA_Arena *arena, MAREA_DiagnosticSink *sink, FILE *errorStream, const MAREA_Character8 **outText, MAREA_IntegerSize *outLength)
 {
     const MAREA_IrNode *irModule;

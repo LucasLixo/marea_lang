@@ -86,8 +86,7 @@ int main(int argumentCount, char **arguments)
     featureCount = 0;
     listSettings = MAREA_BOOLEAN_FALSE;
 
-    /* arguments[1] is the mode only when it is not itself a flag, so a flag-only invocation such as
-     * "marea-bc --list-settings --settings NAME=value" works with no mode at all. */
+    // INFO: arguments[1] is the mode only when it is not itself a flag, so a flag-only invocation such as "marea-bc --list-settings --settings NAME=value" works with no mode at all.
     if (arguments[1][0] != '-') {
         mode = arguments[1];
     }

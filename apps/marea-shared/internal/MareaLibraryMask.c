@@ -70,7 +70,7 @@ MAREA_Boolean MareaLibraryMaskParse(const MAREA_Character8 *text, MAREA_LibraryM
             return MAREA_BOOLEAN_FALSE;
         }
 
-        /* Skip the comma separator, when one ended this token. */
+        // INFO: Skip the comma separator, when one ended this token.
         if (cursor < length) {
             cursor = cursor + 1;
         }
