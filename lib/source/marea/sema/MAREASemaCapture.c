@@ -421,7 +421,8 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_Scan(MAREA_SemaContext *context, cons
     case MAREA_AST_KIND_INDEX_ACCESS:
     {
         if (MAREA_G_RootOf(node) == MAREA_NULLPTR) {
-            return MAREA_G_ScanChildren(context, node, 0, COUNT);
+            // INFO: the second child of a member access is the member name, which reads no local.
+            return MAREA_G_ScanChildren(context, node, 0, (MAREA_AstNodeGetKind(node) == MAREA_AST_KIND_MEMBER_ACCESS) ? 1 : COUNT);
         }
 
         const MAREA_SemaExcept RESULT = MAREA_G_Mention(context, node, write);

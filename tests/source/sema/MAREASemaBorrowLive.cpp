@@ -182,3 +182,10 @@ TEST(MAREASemaBorrowLive, MethodReceiverInTheForkJoinBlockIsAUse)
 
     EXPECT_EQ(MAREA_codesOf("implementation B function get(self: B): sinteger32 return 1; end end function f() local b: B = B{ inner = make(), other = make() }; local q: P = make(); fork_join spawn w(b.inner, q); local n: sinteger32 = b.get(); end end"), Codes{ PARALLEL }) << "A method on a value whose field a worker writes must raise 3074.";
 }
+
+TEST(MAREASemaBorrowLive, MemberNameIsNoUseInTheForkJoinBlock)
+{
+    GTEST_COUT << "Validating the member name after a call result is not read as a local of the same name." << std::endl;
+
+    EXPECT_TRUE(MAREA_codesOf("function f() local x: P = make(); local q: P = make(); fork_join spawn w(x, q); local n: sinteger32 = make().x; end end").empty()) << "A field of a call result is not the local with the same name.";
+}
