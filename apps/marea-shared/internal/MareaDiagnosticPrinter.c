@@ -27,8 +27,7 @@ MAREA_Boolean MareaDiagnosticPrinterPrint(const MAREA_DiagnosticSink *sink, FILE
         const MAREA_Diagnostic *diagnostic;
         MAREA_SourcePosition position;
 
-        /* TAG: a null diagnostic never occurs for an index inside the sink's own count, but the sink's
-         * own accessor is checked anyway, since this printer never trusts the sink past what it returns. */
+        // INFO: an index below the count always has a diagnostic, but the accessor result is still checked.
         if (MAREA_DiagnosticSinkGetAt(sink, index, &diagnostic) != MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) {
             continue;
         }

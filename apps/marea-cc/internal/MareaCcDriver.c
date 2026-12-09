@@ -1,169 +1,42 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 
+// INFO: access and stat are POSIX, which strict C11 hides without this request.
+#if !defined(_WIN32)
+    #define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "MareaCcDriver.h"
 
+#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 
+#if !defined(_WIN32)
+    #include <sys/stat.h>
+    #include <sys/wait.h>
+    #include <unistd.h>
+#endif
+
 #include "marea/base/MAREAArena.h"
 #include "marea/base/MAREADiagnostic.h"
-#include "marea/lex/MAREALexer.h"
-#include "marea/parse/MAREAParser.h"
-#include "marea/sema/MAREASemaImportResolver.h"
-#include "marea/sema/MAREASemaTypedAst.h"
 #include "marea/ir/MAREAIr.h"
 #include "marea/cgen/MAREACgen.h"
 
 #include "MareaDiagnosticPrinter.h"
 #include "MareaFileIo.h"
-#include "MareaImportResolver.h"
+#include "MareaFrontend.h"
 
-/* Appended to the generated C text for MAREA_CC_EMIT_EXECUTABLE: cgen never writes "main" and the
- * language has no fixed entry-point convention of its own (see the header's own doc comment), so
- * this only makes the linker happy for the demo binary. */
+// INFO: Appended to the generated C text for MAREA_CC_EMIT_EXECUTABLE: cgen never writes "main" and the language has no fixed entry-point convention of its own (see the header's own doc comment), so this only makes the linker happy for the demo binary.
 static const char MAREA_CC_STUB_MAIN[] = "\nint main(void)\n{\n    return 0;\n}\n";
 
-/* Returns a heap-allocated copy of the directory part of path (everything before the last '/'), or
- * "." when path has no '/'. The caller frees the result. Mirrors MareaBcDriverDirectoryOf. */
-static char *MareaCcDriverDirectoryOf(const char *path)
-{
-    const char *lastSlash;
-    MAREA_IntegerSize length;
-    char *directory;
-
-    lastSlash = strrchr(path, '/');
-
-    if (lastSlash == NULL) {
-        directory = (char *)malloc(2);
-
-        if (directory != NULL) {
-            directory[0] = '.';
-            directory[1] = '\0';
-        }
-
-        return directory;
-    }
-
-    length = (MAREA_IntegerSize)(lastSlash - path);
-    directory = (char *)malloc(length + 1);
-
-    if (directory != NULL) {
-        memcpy(directory, path, length);
-        directory[length] = '\0';
-    }
-
-    return directory;
-}
-
-/* Lexes source (already read from inputPath) with the real file path set on the context, so a
- * diagnostic's own position and the namespace-matches-file-path check both see the real path instead
- * of the lexer's own "<source>" default. Mirrors MareaBcDriverLexFile. */
-static MAREA_LexExcept MareaCcDriverLexFile(MAREA_Arena *arena, MAREA_DiagnosticSink *sink, const char *inputPath, const MAREA_Character8 *source, MAREA_IntegerSize sourceLength, MAREA_TokenList **outTokens)
-{
-    MAREA_LexContext *lexContext;
-
-    if (MAREA_LexContextCreate(arena, sink, &lexContext) != MAREA_LEX_EXCEPT_SUCCESS) {
-        return MAREA_LEX_EXCEPT_ERROR_NULL_POINTER;
-    }
-
-    if (MAREA_LexContextSetFileName(lexContext, (const MAREA_Character8 *)inputPath) != MAREA_LEX_EXCEPT_SUCCESS) {
-        return MAREA_LEX_EXCEPT_ERROR_NULL_POINTER;
-    }
-
-    return MAREA_LexTokenize(lexContext, source, sourceLength, outTokens);
-}
-
-/* The lex/parse/sema/ir pipeline that both MareaCcDriverGenerateC and a future caller run. Fills
- * *outIrModule and leaves the arena and sink the caller gave it holding every diagnostic. Returns
- * MAREA_BOOLEAN_FALSE as soon as one stage's own error count is not 0, after printing that stage's
- * diagnostics. */
-static MAREA_Boolean MareaCcDriverLowerToIr(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, MAREA_Arena *arena, MAREA_DiagnosticSink *sink, FILE *errorStream, const MAREA_IrNode **outIrModule)
-{
-    const MAREA_Character8 *source;
-    MAREA_IntegerSize sourceLength;
-    MAREA_TokenList *tokens;
-    MAREA_ParseContext *parseContext;
-    const MAREA_AstNode *root;
-    MAREA_TypeRegistry *registry;
-    MareaImportResolverState resolverState;
-    MAREA_SemaImportResolver *resolver;
-    MAREA_SemaContext *semaContext;
-    const MAREA_SemaTypedNode *typedRoot;
-    MAREA_IrContext *irContext;
-    char *primaryDirectory;
-
-    if (!MareaFileIoReadAll(arena, inputPath, &source, &sourceLength)) {
-        fprintf(errorStream, "error: cannot read '%s'\n", inputPath);
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    if (MareaCcDriverLexFile(arena, sink, inputPath, source, sourceLength, &tokens) != MAREA_LEX_EXCEPT_SUCCESS || MAREA_DiagnosticSinkGetErrorCount(sink) != 0) {
-        MareaDiagnosticPrinterPrint(sink, errorStream);
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    if (MAREA_ParseContextCreate(arena, sink, &parseContext) != MAREA_PARSE_EXCEPT_SUCCESS || MAREA_ParseCompilationUnit(parseContext, tokens, &root) != MAREA_PARSE_EXCEPT_SUCCESS || MAREA_DiagnosticSinkGetErrorCount(sink) != 0) {
-        MareaDiagnosticPrinterPrint(sink, errorStream);
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    if (MAREA_TypeRegistryCreate(arena, libraryMask, &registry) != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        fprintf(errorStream, "error: cannot create the type registry\n");
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    primaryDirectory = MareaCcDriverDirectoryOf(inputPath);
-    MareaImportResolverInit(&resolverState, arena, sink, includeDirectories, includeDirectoryCount, (const MAREA_Character8 *)primaryDirectory);
-
-    if (MAREA_SemaImportResolverCreate(arena, MareaImportResolverResolve, &resolverState, &resolver) != MAREA_SEMA_IMPORT_RESOLVER_EXCEPT_SUCCESS) {
-        free(primaryDirectory);
-        fprintf(errorStream, "error: cannot create the import resolver\n");
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    if (MAREA_SemaContextCreate(arena, sink, resolver, &semaContext) != MAREA_SEMA_EXCEPT_SUCCESS) {
-        free(primaryDirectory);
-        fprintf(errorStream, "error: cannot create the sema context\n");
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    if (MAREA_SemaContextSetTypeRegistry(semaContext, registry) != MAREA_SEMA_EXCEPT_SUCCESS || MAREA_SemaContextSetTarget(semaContext, target) != MAREA_SEMA_EXCEPT_SUCCESS || MAREA_SemaContextSetSettings(semaContext, &settings) != MAREA_SEMA_EXCEPT_SUCCESS) {
-        free(primaryDirectory);
-        fprintf(errorStream, "error: cannot configure the sema context\n");
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    if (MAREA_SemaCheckCompilationUnit(semaContext, root) != MAREA_SEMA_EXCEPT_SUCCESS || MAREA_DiagnosticSinkGetErrorCount(sink) != 0) {
-        free(primaryDirectory);
-        MareaDiagnosticPrinterPrint(sink, errorStream);
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    if (MAREA_SemaBuildTypedAst(semaContext, root, &typedRoot) != MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS || MAREA_DiagnosticSinkGetErrorCount(sink) != 0) {
-        free(primaryDirectory);
-        MareaDiagnosticPrinterPrint(sink, errorStream);
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    free(primaryDirectory);
-
-    if (MAREA_IrContextCreate(arena, sink, &irContext) != MAREA_IR_EXCEPT_SUCCESS || MAREA_IrLowerCompilationUnit(irContext, typedRoot, outIrModule) != MAREA_IR_EXCEPT_SUCCESS || MAREA_DiagnosticSinkGetErrorCount(sink) != 0) {
-        MareaDiagnosticPrinterPrint(sink, errorStream);
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    return MAREA_BOOLEAN_TRUE;
-}
-
-/* Lowers inputPath to IR then runs cgen, leaving the generated text in outText/outLength (owned by
- * arena). Shared by MareaCcDriverGenerateC and MareaCcDriverCompile. */
+// INFO: Lowers inputPath to IR then runs cgen, leaving the generated text in outText/outLength (owned by arena). Shared by MareaCcDriverGenerateC and MareaCcDriverCompile.
 static MAREA_Boolean MareaCcDriverGenerateText(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, MAREA_Arena *arena, MAREA_DiagnosticSink *sink, FILE *errorStream, const MAREA_Character8 **outText, MAREA_IntegerSize *outLength)
 {
     const MAREA_IrNode *irModule;
     MAREA_CgenContext *cgenContext;
 
-    if (!MareaCcDriverLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule)) {
+    if (!MareaFrontendLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule)) {
         return MAREA_BOOLEAN_FALSE;
     }
 
@@ -178,6 +51,127 @@ static MAREA_Boolean MareaCcDriverGenerateText(const char *inputPath, MAREA_Libr
     }
 
     return MAREA_BOOLEAN_TRUE;
+}
+
+// INFO: writes the generated text, and the stub main of an executable, to the file that the C compiler reads.
+static MAREA_Boolean MareaCcDriverWriteTemporary(const char *path, const MAREA_Character8 *text, MAREA_IntegerSize length, MareaCcEmitMode emit)
+{
+    FILE *file;
+    MAREA_Boolean isWritten;
+
+    file = fopen(path, "wb");
+
+    if (file == NULL) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    isWritten = fwrite(text, 1, (size_t)length, file) == (size_t)length ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+
+    if (emit == MAREA_CC_EMIT_EXECUTABLE && fwrite(MAREA_CC_STUB_MAIN, 1, sizeof(MAREA_CC_STUB_MAIN) - 1, file) != sizeof(MAREA_CC_STUB_MAIN) - 1) {
+        isWritten = MAREA_BOOLEAN_FALSE;
+    }
+
+    if (fclose(file) != 0) {
+        isWritten = MAREA_BOOLEAN_FALSE;
+    }
+
+    return isWritten;
+}
+
+// INFO: formats into a heap string of the exact size, so no path or flag list is ever cut. The caller frees it.
+static char *MareaCcDriverFormat(const char *format, ...)
+{
+    va_list arguments;
+    int length;
+    char *text;
+
+    va_start(arguments, format);
+    length = vsnprintf(NULL, 0, format, arguments);
+    va_end(arguments);
+
+    if (length < 0) {
+        return NULL;
+    }
+
+    text = (char *)malloc((size_t)length + 1);
+
+    if (text != NULL) {
+        va_start(arguments, format);
+        vsnprintf(text, (size_t)length + 1, format, arguments);
+        va_end(arguments);
+    }
+
+    return text;
+}
+
+// INFO: returns text as one shell word on the heap. The POSIX shell expands nothing between single quotes; cmd.exe knows double quotes only.
+static char *MareaCcDriverQuote(const char *text)
+{
+#if defined(_WIN32)
+    return MareaCcDriverFormat("\"%s\"", text);
+#else
+    char *quoted;
+    char *cursor;
+
+    // INFO: the worst case is a text of quotes only, each one written as the four bytes '\''.
+    quoted = (char *)malloc(strlen(text) * 4 + 3);
+
+    if (quoted == NULL) {
+        return NULL;
+    }
+
+    cursor = quoted;
+    *cursor++ = '\'';
+
+    for (; *text != '\0'; text = text + 1) {
+        if (*text == '\'') {
+            memcpy(cursor, "'\\''", 4);
+            cursor = cursor + 4;
+        } else {
+            *cursor++ = *text;
+        }
+    }
+
+    *cursor++ = '\'';
+    *cursor = '\0';
+
+    return quoted;
+#endif
+}
+
+// INFO: builds the whole compiler command, or returns null when the memory ends. The flags stay unquoted, since the shell splits them.
+static char *MareaCcDriverBuildCommand(const char *compilerPath, const char *cflags, const char *sourcePath, const char *outputPath, MareaCcEmitMode emit)
+{
+    char *quotedCompiler;
+    char *quotedSource;
+    char *quotedOutput;
+    char *command;
+
+    quotedCompiler = MareaCcDriverQuote(compilerPath);
+    quotedSource = MareaCcDriverQuote(sourcePath);
+    quotedOutput = MareaCcDriverQuote(outputPath);
+    command = NULL;
+
+    // INFO: a function that uses "**" or "%" on a float calls pow or fmod, so a linked executable needs libm; an object does not link.
+    if (quotedCompiler != NULL && quotedSource != NULL && quotedOutput != NULL) {
+        command = MareaCcDriverFormat("%s -std=c11 %s %s %s -o %s %s", quotedCompiler, emit == MAREA_CC_EMIT_OBJECT ? "-c" : "", cflags != NULL ? cflags : "", quotedSource, quotedOutput, emit == MAREA_CC_EMIT_OBJECT ? "" : "-lm");
+    }
+
+    free(quotedCompiler);
+    free(quotedSource);
+    free(quotedOutput);
+
+    return command;
+}
+
+// INFO: system gives a wait status on POSIX and the exit code on Windows. A process that did not exit keeps the raw status.
+static int MareaCcDriverExitCode(int status)
+{
+#if defined(_WIN32)
+    return status;
+#else
+    return WIFEXITED(status) ? WEXITSTATUS(status) : status;
+#endif
 }
 
 MAREA_Boolean MareaCcDriverGenerateC(const char *inputPath, const char *outputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *errorStream)
@@ -213,6 +207,25 @@ MAREA_Boolean MareaCcDriverGenerateC(const char *inputPath, const char *outputPa
     return result;
 }
 
+// INFO: a compiler is a regular file that this process can run. Windows has no execute bit, so a file that opens is enough there.
+static MAREA_Boolean MareaCcDriverCanRun(const char *path)
+{
+#if defined(_WIN32)
+    FILE *probe = fopen(path, "rb");
+
+    if (probe == NULL) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    fclose(probe);
+    return MAREA_BOOLEAN_TRUE;
+#else
+    struct stat information;
+
+    return (stat(path, &information) == 0 && S_ISREG(information.st_mode) && access(path, X_OK) == 0) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+#endif
+}
+
 MAREA_Boolean MareaCcDriverDetectCompiler(char **outPath)
 {
     static const char *const CANDIDATES[] = { "clang", "gcc" };
@@ -242,10 +255,7 @@ MAREA_Boolean MareaCcDriverDetectCompiler(char **outPath)
             char candidatePath[4096];
 
             if (((size_t)snprintf(candidatePath, sizeof(candidatePath), "%s/%s", directory, CANDIDATES[candidateIndex])) < sizeof(candidatePath)) {
-                FILE *probe = fopen(candidatePath, "rb");
-
-                if (probe != NULL) {
-                    fclose(probe);
+                if (MareaCcDriverCanRun(candidatePath)) {
                     free(pathCopy);
                     *outPath = (char *)malloc(strlen(candidatePath) + 1);
 
@@ -269,96 +279,82 @@ MAREA_Boolean MareaCcDriverDetectCompiler(char **outPath)
 
 MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath, MareaCcEmitMode emit, const char *ccOverride, const char *cflags, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *errorStream)
 {
+    MAREA_Arena *arena;
+    MAREA_DiagnosticSink *sink;
+    const MAREA_Character8 *text;
+    MAREA_IntegerSize textLength;
+    char *temporaryPath;
+    char *detectedCompiler;
+    const char *compilerPath;
+    char *command;
+    int compilerResult;
+
     if (emit == MAREA_CC_EMIT_C) {
         return MareaCcDriverGenerateC(inputPath, outputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, errorStream);
     }
 
-    {
-        MAREA_Arena *arena;
-        MAREA_DiagnosticSink *sink;
-        const MAREA_Character8 *text;
-        MAREA_IntegerSize textLength;
-        char temporaryPath[4096];
-        char *detectedCompiler;
-        const char *compilerPath;
-        char command[8192];
-        int compilerResult;
-        MAREA_Boolean result;
-        FILE *temporaryFile;
-
-        if (MAREA_ArenaCreate(0, &arena) != MAREA_ARENA_EXCEPT_SUCCESS) {
-            fprintf(errorStream, "error: cannot create the arena\n");
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        if (MAREA_DiagnosticSinkCreate(arena, &sink) != MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) {
-            MAREA_ArenaDestroy(arena);
-            fprintf(errorStream, "error: cannot create the diagnostic sink\n");
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        if (!MareaCcDriverGenerateText(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &text, &textLength)) {
-            MAREA_ArenaDestroy(arena);
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        snprintf(temporaryPath, sizeof(temporaryPath), "%s.marea-cc-tmp.c", outputPath);
-
-        temporaryFile = fopen(temporaryPath, "wb");
-
-        if (temporaryFile == NULL) {
-            fprintf(errorStream, "error: cannot write '%s'\n", temporaryPath);
-            MAREA_ArenaDestroy(arena);
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        fwrite(text, 1, (size_t)textLength, temporaryFile);
-
-        if (emit == MAREA_CC_EMIT_EXECUTABLE) {
-            fwrite(MAREA_CC_STUB_MAIN, 1, sizeof(MAREA_CC_STUB_MAIN) - 1, temporaryFile);
-        }
-
-        fclose(temporaryFile);
-        MAREA_ArenaDestroy(arena);
-
-        detectedCompiler = NULL;
-
-        if (ccOverride != NULL) {
-            compilerPath = ccOverride;
-        } else if (MareaCcDriverDetectCompiler(&detectedCompiler)) {
-            compilerPath = detectedCompiler;
-        } else {
-            fprintf(errorStream, "error: no C compiler found on PATH (tried clang, gcc); use --cc to override\n");
-            remove(temporaryPath);
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        snprintf(
-            command,
-            sizeof(command),
-            "\"%s\" -std=c11 %s %s \"%s\" -o \"%s\" %s",
-            compilerPath,
-            emit == MAREA_CC_EMIT_OBJECT ? "-c" : "",
-            cflags != NULL ? cflags : "",
-            temporaryPath,
-            outputPath,
-            /* INFO: the generated C of a function that uses "**" or "%" on a float calls the libc pow/fmod,
-             * so the executable mode needs libm on the link line; -c (object) mode never links. */
-            emit == MAREA_CC_EMIT_OBJECT ? "" : "-lm");
-
-        compilerResult = system(command);
-
-        free(detectedCompiler);
-        remove(temporaryPath);
-
-        if (compilerResult != 0) {
-            fprintf(errorStream, "error: the C compiler failed (exit %d)\n", compilerResult);
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        result = MAREA_BOOLEAN_TRUE;
-        return result;
+    if (MAREA_ArenaCreate(0, &arena) != MAREA_ARENA_EXCEPT_SUCCESS) {
+        fprintf(errorStream, "error: cannot create the arena\n");
+        return MAREA_BOOLEAN_FALSE;
     }
+
+    if (MAREA_DiagnosticSinkCreate(arena, &sink) != MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) {
+        MAREA_ArenaDestroy(arena);
+        fprintf(errorStream, "error: cannot create the diagnostic sink\n");
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    if (!MareaCcDriverGenerateText(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &text, &textLength)) {
+        MAREA_ArenaDestroy(arena);
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    temporaryPath = MareaCcDriverFormat("%s.marea-cc-tmp.c", outputPath);
+
+    if (temporaryPath == NULL) {
+        fprintf(errorStream, "error: out of memory\n");
+        MAREA_ArenaDestroy(arena);
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    if (!MareaCcDriverWriteTemporary(temporaryPath, text, textLength, emit)) {
+        fprintf(errorStream, "error: cannot write '%s'\n", temporaryPath);
+        remove(temporaryPath);
+        free(temporaryPath);
+        MAREA_ArenaDestroy(arena);
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    MAREA_ArenaDestroy(arena);
+
+    detectedCompiler = NULL;
+
+    if (ccOverride != NULL) {
+        compilerPath = ccOverride;
+    } else if (MareaCcDriverDetectCompiler(&detectedCompiler)) {
+        compilerPath = detectedCompiler;
+    } else {
+        fprintf(errorStream, "error: no C compiler found on PATH (tried clang, gcc); use --cc to override\n");
+        remove(temporaryPath);
+        free(temporaryPath);
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    command = MareaCcDriverBuildCommand(compilerPath, cflags, temporaryPath, outputPath, emit);
+
+    compilerResult = command != NULL ? system(command) : -1;
+
+    free(command);
+    free(detectedCompiler);
+    remove(temporaryPath);
+    free(temporaryPath);
+
+    if (compilerResult != 0) {
+        fprintf(errorStream, "error: the C compiler failed (exit %d)\n", MareaCcDriverExitCode(compilerResult));
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    return MAREA_BOOLEAN_TRUE;
 }
 
 void MareaCcDriverListSettings(MAREA_SemaSettings settings, FILE *outStream)

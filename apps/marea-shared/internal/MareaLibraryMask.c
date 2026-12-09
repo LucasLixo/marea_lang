@@ -11,8 +11,7 @@ typedef struct MareaLibraryMaskEntry
     MAREA_LibraryFlag flag;
 } MareaLibraryMaskEntry;
 
-/* TAG: one entry per MAREA_KNOWN_LIBRARIES name of cmake/settings/ConfigureMareaFunctions.cmake, kept in
- * step with it by hand, since the CMake list and this table name the same shipped libraries. */
+// INFO: one entry per name of MAREA_KNOWN_LIBRARIES (cmake/settings/ConfigureMareaFunctions.cmake), kept by hand.
 static const MareaLibraryMaskEntry MAREA_LIBRARY_MASK_TABLE[] = {
     { "marea.array", MAREA_LIBRARY_FLAG_MAREA_ARRAY },
     { "marea.vector", MAREA_LIBRARY_FLAG_MAREA_VECTOR },
@@ -71,7 +70,7 @@ MAREA_Boolean MareaLibraryMaskParse(const MAREA_Character8 *text, MAREA_LibraryM
             return MAREA_BOOLEAN_FALSE;
         }
 
-        /* Skip the comma separator, when one ended this token. */
+        // INFO: Skip the comma separator, when one ended this token.
         if (cursor < length) {
             cursor = cursor + 1;
         }
