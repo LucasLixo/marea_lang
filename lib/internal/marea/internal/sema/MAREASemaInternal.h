@@ -2293,6 +2293,8 @@ MAREA_BEGIN_EXTERN_C
 
     /**
      * @brief Tells whether a member name is one of the library calls that change their receiver in place.
+     * @param method Member name node of a method callee. Null or a node that is not an identifier gives false.
+     * @return MAREA_BOOLEAN_TRUE when the name is one of those calls, else MAREA_BOOLEAN_FALSE.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_SemaIsChangingMethod(const MAREA_AstNode *method);
 
