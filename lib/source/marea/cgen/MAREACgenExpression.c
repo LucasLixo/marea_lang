@@ -352,17 +352,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEnumField(MAREA_CgenGenerator *g
     const MAREA_IntegerSize COUNT = entry->memberCount;
     const MAREA_Boolean PACKED = entry->packed;
 
-    MAREA_Uinteger32 type = MAREA_CGEN_KIND_NONE;
-
-    for (MAREA_IntegerSize variant = MAREA_INTEGER_SIZE(0); (type == MAREA_CGEN_KIND_NONE) && (variant < COUNT); variant = (variant + MAREA_INTEGER_SIZE(1))) {
-        for (MAREA_IntegerSize field = MAREA_INTEGER_SIZE(0); field < variants[variant].fieldCount; field = (field + MAREA_INTEGER_SIZE(1))) {
-            if (MAREA_CgenSameText(variants[variant].fields[field].name, variants[variant].fields[field].nameLength, MAREA_IrNodeGetText(member), MAREA_IrNodeGetTextLength(member)) == MAREA_BOOLEAN_TRUE) {
-                type = variants[variant].fields[field].type;
-
-                break;
-            }
-        }
-    }
+    const MAREA_Uinteger32 type = MAREA_CgenVariantFieldType(generator, base->type, MAREA_IrNodeGetText(member), MAREA_IrNodeGetTextLength(member));
 
     if (type == MAREA_CGEN_KIND_NONE) {
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNRESOLVED_NAME, "No variant of the enum has a field of this name.");

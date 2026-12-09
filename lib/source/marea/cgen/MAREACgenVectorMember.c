@@ -6,14 +6,6 @@
 // INFO: the members, the literal and the index of a vector. The storage of a vector is changed only by the runtime
 // of marea/base/MAREAVectorRuntime.h, which the vm calls too; the elements are written here.
 
-static void MAREA_CALL MAREA_G_SetResult(MAREA_CgenValue *value, const MAREA_Character8 *text, MAREA_Uinteger32 type)
-{
-    value->text = text;
-    value->type = type;
-    value->stable = MAREA_BOOLEAN_TRUE;
-    value->unaligned = MAREA_BOOLEAN_FALSE;
-}
-
 // INFO: an element of no size has no storage of its own, so every one of them is the same zeroed byte of the function.
 const MAREA_Character8 *MAREA_CALL MAREA_CgenElementText(MAREA_CgenGenerator *generator, const MAREA_Character8 *vector, MAREA_Uinteger32 element, const MAREA_Character8 *index)
 {
@@ -100,7 +92,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteVectorIndex(MAREA_CgenGenerator *gene
 
     MAREA_G_WriteIndexGuard(generator, MAREA_CGEN_JOIN(generator, index, " >= (", base->text, ").size"));
 
-    MAREA_G_SetResult(outPlace, MAREA_CgenElementText(generator, base->text, ELEMENT, index), ELEMENT);
+    MAREA_CgenSetStable(outPlace, MAREA_CgenElementText(generator, base->text, ELEMENT, index), ELEMENT);
 
     outPlace->stable = MAREA_BOOLEAN_FALSE;
 
@@ -158,7 +150,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteTaken(MAREA_CgenGenerator *gener
 
     MAREA_CgenValue taken = { 0 };
 
-    MAREA_G_SetResult(&taken, MAREA_CgenElementText(generator, receiver->text, ELEMENT, index), ELEMENT);
+    MAREA_CgenSetStable(&taken, MAREA_CgenElementText(generator, receiver->text, ELEMENT, index), ELEMENT);
 
     MAREA_CgenSnapshot(generator, &taken);
 
@@ -289,30 +281,6 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteResize(MAREA_CgenGenerator *gene
     return MAREA_CGEN_EXCEPT_SUCCESS;
 }
 
-static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteSwap(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_CgenValue *receiver, const MAREA_IrNode *arguments)
-{
-    MAREA_CgenValue other = { 0 };
-
-    MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, MAREA_CgenChildAt(arguments, MAREA_INTEGER_SIZE(0)), receiver->type, &other));
-
-    if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
-        return MAREA_CGEN_EXCEPT_SUCCESS;
-    }
-
-    if (other.type != receiver->type) {
-        return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A swap takes a vector of the same type.");
-    }
-
-    MAREA_CgenValue held = *receiver;
-
-    MAREA_CgenSnapshot(generator, &held);
-
-    MAREA_CgenStore(generator, receiver->text, receiver->type, other.text);
-    MAREA_CgenStore(generator, other.text, receiver->type, held.text);
-
-    return MAREA_CGEN_EXCEPT_SUCCESS;
-}
-
 // INFO: the members that give a value: the two counts, the empty test, the largest size and the two ends.
 static MAREA_Boolean MAREA_CALL MAREA_G_WriteQuery(MAREA_CgenGenerator *generator, const MAREA_CgenValue *receiver, const MAREA_IrNode *member, MAREA_CgenValue *outValue)
 {
@@ -330,7 +298,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_WriteQuery(MAREA_CgenGenerator *generato
         const MAREA_Character8 *index = (MAREA_CgenTextIs(member, "front") == MAREA_BOOLEAN_TRUE) ? "0u" : MAREA_CGEN_JOIN(generator, "(", receiver->text, ").size - 1u");
 
         // INFO: the result is a copy of the element, so a later write of the vector does not change it.
-        MAREA_G_SetResult(outValue, MAREA_CgenElementText(generator, receiver->text, ELEMENT, index), ELEMENT);
+        MAREA_CgenSetStable(outValue, MAREA_CgenElementText(generator, receiver->text, ELEMENT, index), ELEMENT);
 
         MAREA_CgenSnapshot(generator, outValue);
     } else {
@@ -346,7 +314,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteVectorCall(MAREA_CgenGenerator *gener
 
     generator->usesVector = MAREA_BOOLEAN_TRUE;
 
-    MAREA_G_SetResult(outValue, "0", MAREA_CGEN_KIND_VOID);
+    MAREA_CgenSetStable(outValue, "0", MAREA_CGEN_KIND_VOID);
 
     if (MAREA_G_WriteQuery(generator, receiver, member, outValue) == MAREA_BOOLEAN_TRUE) {
         return MAREA_CGEN_EXCEPT_SUCCESS;
@@ -413,7 +381,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteVectorCall(MAREA_CgenGenerator *gener
     }
 
     if (MAREA_CgenTextIs(member, "swap") == MAREA_BOOLEAN_TRUE) {
-        return MAREA_G_WriteSwap(generator, node, receiver, arguments);
+        return MAREA_CgenWriteSwap(generator, node, receiver, arguments);
     }
 
     return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_CONSTRUCT, "A member of a vector is not written.");

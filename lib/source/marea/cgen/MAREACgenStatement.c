@@ -5,7 +5,6 @@
 
 #include "marea/parse/MAREAAst.h"
 
-
 static MAREA_Boolean MAREA_CALL MAREA_G_IsShiftAssignment(MAREA_TokenKind token)
 {
     return ((token == MAREA_TOKEN_KIND_SHIFT_LEFT_EQUAL) || (token == MAREA_TOKEN_KIND_SHIFT_RIGHT_EQUAL));
@@ -81,23 +80,6 @@ static void MAREA_CALL MAREA_G_WriteVariantStore(MAREA_CgenGenerator *generator,
     MAREA_CgenWriteText(generator->buffer, "}\n");
 }
 
-static MAREA_Uinteger32 MAREA_CALL MAREA_G_VariantFieldType(const MAREA_CgenGenerator *generator, MAREA_Uinteger32 type, const MAREA_IrNode *member)
-{
-    const MAREA_CgenType *entry = MAREA_CgenTypeAt(generator, type);
-
-    for (MAREA_IntegerSize variant = MAREA_INTEGER_SIZE(0); variant < entry->memberCount; variant = (variant + MAREA_INTEGER_SIZE(1))) {
-        for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < entry->variants[variant].fieldCount; index = (index + MAREA_INTEGER_SIZE(1))) {
-            const MAREA_CgenField *row = &entry->variants[variant].fields[index];
-
-            if (MAREA_CgenSameText(row->name, row->nameLength, MAREA_IrNodeGetText(member), MAREA_IrNodeGetTextLength(member)) == MAREA_BOOLEAN_TRUE) {
-                return row->type;
-            }
-        }
-    }
-
-    return MAREA_CGEN_KIND_NONE;
-}
-
 // INFO: the right side of a compound assignment runs before the target is read, and a fault of the operator stops the run before the store. ioValue holds the right side and receives the result.
 static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteCombined(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_CgenValue *current, MAREA_CgenValue *ioValue)
 {
@@ -117,7 +99,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEnumAssignment(MAREA_CgenGenerat
     const MAREA_IrNode *target = MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(0));
     const MAREA_IrNode *member = MAREA_CgenChildAt(target, MAREA_INTEGER_SIZE(1));
 
-    const MAREA_Uinteger32 TYPE = MAREA_G_VariantFieldType(generator, base->type, member);
+    const MAREA_Uinteger32 TYPE = MAREA_CgenVariantFieldType(generator, base->type, MAREA_IrNodeGetText(member), MAREA_IrNodeGetTextLength(member));
 
     if (TYPE == MAREA_CGEN_KIND_NONE) {
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNRESOLVED_NAME, "No variant of the enum has a field of this name.");

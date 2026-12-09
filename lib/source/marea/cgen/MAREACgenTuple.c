@@ -123,25 +123,5 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteTupleCall(MAREA_CgenGenerator *genera
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_CONSTRUCT, "swap is the only method of a tuple.");
     }
 
-    MAREA_CgenValue other = { 0 };
-
-    MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, MAREA_CgenChildAt(arguments, MAREA_INTEGER_SIZE(0)), receiver->type, &other));
-
-    if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
-        return MAREA_CGEN_EXCEPT_SUCCESS;
-    }
-
-    if (other.type != receiver->type) {
-        return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "swap needs two tuples of one type.");
-    }
-
-    MAREA_CgenValue held = *receiver;
-
-    held.stable = MAREA_BOOLEAN_FALSE;
-
-    MAREA_CgenSnapshot(generator, &held);
-    MAREA_CgenStore(generator, receiver->text, receiver->type, other.text);
-    MAREA_CgenStore(generator, other.text, other.type, held.text);
-
-    return MAREA_CGEN_EXCEPT_SUCCESS;
+    return MAREA_CgenWriteSwap(generator, node, receiver, arguments);
 }

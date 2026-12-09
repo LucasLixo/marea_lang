@@ -616,6 +616,11 @@ MAREA_BEGIN_EXTERN_C
     MAREA_EXTERN_DECL void MAREA_CALL MAREA_CgenStore(MAREA_CgenGenerator * generator, const MAREA_Character8 *target, MAREA_Uinteger32 type, const MAREA_Character8 *value);
 
     /**
+     * @brief Sets a value that no later write can change.
+     */
+    MAREA_EXTERN_DECL void MAREA_CALL MAREA_CgenSetStable(MAREA_CgenValue * outValue, const MAREA_Character8 *text, MAREA_Uinteger32 type);
+
+    /**
      * @brief Copies a value into a new temporary, so a later change of its storage cannot reach it.
      */
     MAREA_EXTERN_DECL void MAREA_CALL MAREA_CgenSnapshot(MAREA_CgenGenerator * generator, MAREA_CgenValue * ioValue);
@@ -671,6 +676,11 @@ MAREA_BEGIN_EXTERN_C
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteTupleComparison(MAREA_CgenGenerator * generator, const MAREA_IrNode *node, MAREA_Uinteger32 type, MAREA_CgenValue *outValue);
 
     /**
+     * @brief Writes swap of an array, a vector or a tuple with the place that the first argument names.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteSwap(MAREA_CgenGenerator * generator, const MAREA_IrNode *node, const MAREA_CgenValue *receiver, const MAREA_IrNode *arguments);
+
+    /**
      * @brief Writes the call of swap on a tuple.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteTupleCall(MAREA_CgenGenerator * generator, const MAREA_IrNode *node, const MAREA_CgenValue *receiver, const MAREA_IrNode *member, const MAREA_IrNode *arguments, MAREA_CgenValue *outValue);
@@ -721,6 +731,12 @@ MAREA_BEGIN_EXTERN_C
      * @return MAREA_BOOLEAN_FALSE when the type is no enum or has no variant of that name.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_CgenFindVariant(const MAREA_CgenGenerator *generator, MAREA_Uinteger32 type, const MAREA_Character8 *name, MAREA_IntegerSize length, MAREA_IntegerSize *outVariant);
+
+    /**
+     * @brief Finds the type of the first field of this name in the variants of an enum type.
+     * @return The type, or MAREA_CGEN_KIND_NONE when no variant has the field. The type must be an enum.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Uinteger32 MAREA_CALL MAREA_CgenVariantFieldType(const MAREA_CgenGenerator *generator, MAREA_Uinteger32 type, const MAREA_Character8 *name, MAREA_IntegerSize length);
 
     /**
      * @brief Finds a field of a structure type by name.

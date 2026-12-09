@@ -9,5 +9,5 @@ package: dev.marea
 version:
   major: 5 # Breaks the public API
   minor: 0 # Adds to the public API
-  patch: 8 # No public API impact
-  build: 559 # Bumped once per commit, regardless of major/minor/patch
+  patch: 9 # No public API impact
+  build: 560 # Bumped once per commit, regardless of major/minor/patch
