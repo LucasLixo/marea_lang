@@ -71,6 +71,6 @@ MAREA_Boolean MareaFileIoWriteAll(const char *path, const void *data, MAREA_Inte
         return MAREA_BOOLEAN_FALSE;
     }
 
-    fclose(file);
-    return MAREA_BOOLEAN_TRUE;
+    // INFO: the bytes can stay in the buffer until the close, so the close tells whether they were written.
+    return fclose(file) == 0 ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
