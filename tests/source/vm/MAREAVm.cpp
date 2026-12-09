@@ -7,15 +7,11 @@
 #include "tests/MAREAVmHelpers.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 
 namespace
 {
-    // INFO: a fixture that hand-builds a module through the public MAREA_BytecodeModule API (the way
-    // MAREA_BytecodeFixture already does for the bytecode stage's own tests), then runs it on a real
-    // MAREA_VmContext. Used for the composite opcodes and shapes no accepted program can write yet: a tuple or
-    // an array has no shipped library to name one with (fixture descriptors stand in for them, as the apply's own
-    // context says), and a tagged-union enum variant with data has no construction syntax lowered yet either.
     struct MAREA_RawVmFixture : MAREA_BytecodeFixture
     {
         MAREA_VmContext *context{ nullptr };
@@ -86,6 +82,21 @@ TEST(MAREAVm, ContextCreateRejectsNullArguments)
     EXPECT_EQ(MAREA_VmContextGetArena(nullptr), nullptr) << "A null context gives a null arena.";
 
     EXPECT_EQ(MAREA_VmContextGetDiagnostics(nullptr), nullptr) << "A null context gives a null sink.";
+}
+
+TEST(MAREAVm, VmResultHasAnExplicitLayout)
+{
+    GTEST_COUT << "Validating the open result structure of the vm has the same layout on every target." << std::endl;
+
+    EXPECT_EQ(sizeof(MAREA_VmResult), 16U) << "The structure has no implicit padding.";
+
+    EXPECT_EQ(offsetof(MAREA_VmResult, value), 0U) << "The 64-bit value comes first.";
+
+    EXPECT_EQ(offsetof(MAREA_VmResult, trap), 8U) << "The trap code follows the value.";
+
+    EXPECT_EQ(offsetof(MAREA_VmResult, trapped), 12U) << "The flag follows the trap code.";
+
+    EXPECT_EQ(offsetof(MAREA_VmResult, padding), 13U) << "The padding closes the structure.";
 }
 
 TEST(MAREAVm, CallOfAnUnknownNameIsReported)
