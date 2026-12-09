@@ -205,3 +205,12 @@ TEST(MAREASemaBorrowLive, TwoFieldsOfOneLoopElementDoNotOverlap)
 
     EXPECT_EQ(MAREA_codesOf("function f(#[semantics = reference_mutable] v: vector<B>) for each item in mutable v do w(item.inner, item.inner); end end"), Codes{ EXCLUSIVE }) << "One field of one element passed twice must raise 3019.";
 }
+
+TEST(MAREASemaBorrowLive, LiteralIndicesCompareByValue)
+{
+    GTEST_COUT << "Validating one element written with two spellings of its index is one element." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("function f(#[semantics = reference_mutable] v: vector<P>) w(v[1], v[0x1]); end"), Codes{ EXCLUSIVE }) << "One element under two spellings must raise 3019.";
+
+    EXPECT_TRUE(MAREA_codesOf("function f(#[semantics = reference_mutable] v: vector<P>) w(v[(0)], v[1]); end").empty()) << "A literal index in parentheses is still a literal.";
+}

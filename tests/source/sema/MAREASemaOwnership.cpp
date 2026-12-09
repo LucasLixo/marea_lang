@@ -654,3 +654,10 @@ TEST(MAREASemaOwnership, MoveInADoWhileConditionRunsAgainOnTheNextTurn)
 
     EXPECT_EQ(MAREA_codesOf(SHAPE + TAKE + "function f(s: demo.owned<Shape>, c: boolean) do local t: demo.owned<Shape> = move s; while c end end"), Codes{ MOVED_AGAIN }) << "A move in the body is reported one time only.";
 }
+
+TEST(MAREASemaOwnership, MovedElementIsFoundByTheValueOfItsIndex)
+{
+    GTEST_COUT << "Validating a moved element is the same element under another spelling of its index." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(v: demo.owned<demo.vector<Shape>>): float32 local s: Shape = move v[1]; return v[(0x1)].x; end"), Codes{ PARTLY_MOVED }) << "A read of the moved element must raise USE_OF_PARTIALLY_MOVED_VALUE.";
+}

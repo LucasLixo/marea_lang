@@ -62,16 +62,20 @@ static MAREA_Boolean MAREA_CALL MAREA_G_LinksDiffer(const MAREA_AstNode *left, c
         return MAREA_BOOLEAN_FALSE;
     }
 
-    const MAREA_AstNode *leftKey = MAREA_SemaChildAt(left, 1);
+    const MAREA_AstNode *leftKey = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(left, 1));
 
-    const MAREA_AstNode *rightKey = MAREA_SemaChildAt(right, 1);
+    const MAREA_AstNode *rightKey = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(right, 1));
 
     if ((leftKey == MAREA_NULLPTR) || (rightKey == MAREA_NULLPTR)) {
         return MAREA_BOOLEAN_FALSE;
     }
 
-    if ((MAREA_AstNodeGetKind(left) == MAREA_AST_KIND_INDEX_ACCESS) && ((MAREA_G_IsKind(leftKey, MAREA_AST_KIND_INTEGER_LITERAL) == MAREA_BOOLEAN_FALSE) || (MAREA_G_IsKind(rightKey, MAREA_AST_KIND_INTEGER_LITERAL) == MAREA_BOOLEAN_FALSE))) {
-        return MAREA_BOOLEAN_FALSE;
+    if (MAREA_AstNodeGetKind(left) == MAREA_AST_KIND_INDEX_ACCESS) {
+        MAREA_Uinteger64 leftValue = 0;
+
+        MAREA_Uinteger64 rightValue = 0;
+
+        return ((MAREA_SemaReadIntegerLiteral(leftKey, &leftValue) == MAREA_BOOLEAN_TRUE) && (MAREA_SemaReadIntegerLiteral(rightKey, &rightValue) == MAREA_BOOLEAN_TRUE) && (leftValue != rightValue)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
     }
 
     return (MAREA_SemaTextEquals(MAREA_AstNodeGetText(leftKey), MAREA_AstNodeGetTextLength(leftKey), MAREA_AstNodeGetText(rightKey), MAREA_AstNodeGetTextLength(rightKey)) == MAREA_BOOLEAN_TRUE) ? MAREA_BOOLEAN_FALSE : MAREA_BOOLEAN_TRUE;
