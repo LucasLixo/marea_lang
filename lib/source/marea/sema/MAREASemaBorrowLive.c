@@ -248,7 +248,7 @@ MAREA_Boolean MAREA_CALL MAREA_SemaIsChangingMethod(const MAREA_AstNode *method)
         return MAREA_BOOLEAN_FALSE;
     }
 
-    for (MAREA_IntegerSize index = 0; index < (sizeof(NAMES) / sizeof(NAMES[0])); ++index) {
+    for (MAREA_IntegerSize index = 0; index < MAREA_ARRAY_SIZE(NAMES); ++index) {
         if (MAREA_SemaTextEquals(MAREA_AstNodeGetText(method), MAREA_AstNodeGetTextLength(method), NAMES[index], strlen(NAMES[index])) == MAREA_BOOLEAN_TRUE) {
             return MAREA_BOOLEAN_TRUE;
         }

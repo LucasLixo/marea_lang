@@ -187,7 +187,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsPlainTypeNamed(const MAREA_AstNode *ty
 
 static const MAREA_G_OperatorRule *MAREA_CALL MAREA_G_FindOperatorRule(const MAREA_AstNode *value)
 {
-    for (MAREA_IntegerSize index = 0; index < (sizeof(MAREA_G_OperatorRules) / sizeof(MAREA_G_OperatorRules[0])); ++index) {
+    for (MAREA_IntegerSize index = 0; index < MAREA_ARRAY_SIZE(MAREA_G_OperatorRules); ++index) {
         const MAREA_G_OperatorRule *rule = &MAREA_G_OperatorRules[index];
 
         if (MAREA_G_IsQuoted(value, rule->token, strlen(rule->token)) == MAREA_BOOLEAN_TRUE) {
