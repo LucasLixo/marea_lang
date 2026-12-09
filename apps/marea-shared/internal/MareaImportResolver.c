@@ -3,12 +3,13 @@
 
 #include "MareaImportResolver.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "marea/lex/MAREALexer.h"
 #include "marea/parse/MAREAParser.h"
+
+#include "MareaFileIo.h"
 
 void MareaImportResolverInit(MareaImportResolverState *state, MAREA_Arena *arena, MAREA_DiagnosticSink *sink, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, const MAREA_Character8 *primaryDirectory)
 {
@@ -66,49 +67,6 @@ static char *MareaImportResolverBuildPath(const char *directory, const MAREA_Cha
     path[cursor] = '\0';
 
     return path;
-}
-
-/* Reads the whole content of path into the arena, NUL terminated. Returns null, with *outLength
- * unset, when the file does not exist or cannot be read. */
-static const MAREA_Character8 *MareaImportResolverReadFile(MAREA_Arena *arena, const char *path, MAREA_IntegerSize *outLength)
-{
-    FILE *file;
-    long size;
-    MAREA_Null memory;
-
-    file = fopen(path, "rb");
-
-    if (file == NULL) {
-        return NULL;
-    }
-
-    if (fseek(file, 0, SEEK_END) != 0) {
-        fclose(file);
-        return NULL;
-    }
-
-    size = ftell(file);
-
-    if (size < 0 || fseek(file, 0, SEEK_SET) != 0) {
-        fclose(file);
-        return NULL;
-    }
-
-    if (MAREA_ArenaAllocate(arena, (MAREA_IntegerSize)size + 1, 1, &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
-        fclose(file);
-        return NULL;
-    }
-
-    if (size > 0 && fread(memory, 1, (size_t)size, file) != (size_t)size) {
-        fclose(file);
-        return NULL;
-    }
-
-    fclose(file);
-    ((char *)memory)[size] = '\0';
-    *outLength = (MAREA_IntegerSize)size;
-
-    return (const MAREA_Character8 *)memory;
 }
 
 static MAREA_Boolean MareaImportResolverFindCached(MareaImportResolverState *state, const MAREA_Character8 *namespaceText, MAREA_IntegerSize namespaceLength, MareaImportResolverCacheEntry *outEntry)
@@ -171,6 +129,7 @@ static MAREA_Boolean MareaImportResolverTryDirectory(MareaImportResolverState *s
     MAREA_LexContext *lexContext;
     MAREA_TokenList *tokens;
     MAREA_ParseContext *parseContext;
+    MAREA_Boolean isRead;
 
     path = MareaImportResolverBuildPath(directory, namespaceText, namespaceLength);
 
@@ -178,10 +137,10 @@ static MAREA_Boolean MareaImportResolverTryDirectory(MareaImportResolverState *s
         return MAREA_BOOLEAN_FALSE;
     }
 
-    source = MareaImportResolverReadFile(state->arena, path, &sourceLength);
+    isRead = MareaFileIoReadAll(state->arena, path, &source, &sourceLength);
     free(path);
 
-    if (source == NULL) {
+    if (!isRead) {
         return MAREA_BOOLEAN_FALSE;
     }
 
