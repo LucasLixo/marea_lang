@@ -96,6 +96,66 @@ static char *MareaCcDriverFormat(const char *format, ...)
     return text;
 }
 
+// INFO: returns text as one shell word on the heap. The POSIX shell expands nothing between single quotes; cmd.exe knows double quotes only.
+static char *MareaCcDriverQuote(const char *text)
+{
+#if defined(_WIN32)
+    return MareaCcDriverFormat("\"%s\"", text);
+#else
+    char *quoted;
+    char *cursor;
+
+    // INFO: the worst case is a text of quotes only, each one written as the four bytes '\''.
+    quoted = (char *)malloc(strlen(text) * 4 + 3);
+
+    if (quoted == NULL) {
+        return NULL;
+    }
+
+    cursor = quoted;
+    *cursor++ = '\'';
+
+    for (; *text != '\0'; text = text + 1) {
+        if (*text == '\'') {
+            memcpy(cursor, "'\\''", 4);
+            cursor = cursor + 4;
+        } else {
+            *cursor++ = *text;
+        }
+    }
+
+    *cursor++ = '\'';
+    *cursor = '\0';
+
+    return quoted;
+#endif
+}
+
+// INFO: builds the whole compiler command, or returns null when the memory ends. The flags stay unquoted, since the shell splits them.
+static char *MareaCcDriverBuildCommand(const char *compilerPath, const char *cflags, const char *sourcePath, const char *outputPath, MareaCcEmitMode emit)
+{
+    char *quotedCompiler;
+    char *quotedSource;
+    char *quotedOutput;
+    char *command;
+
+    quotedCompiler = MareaCcDriverQuote(compilerPath);
+    quotedSource = MareaCcDriverQuote(sourcePath);
+    quotedOutput = MareaCcDriverQuote(outputPath);
+    command = NULL;
+
+    // INFO: a function that uses "**" or "%" on a float calls pow or fmod, so a linked executable needs libm; an object does not link.
+    if (quotedCompiler != NULL && quotedSource != NULL && quotedOutput != NULL) {
+        command = MareaCcDriverFormat("%s -std=c11 %s %s %s -o %s %s", quotedCompiler, emit == MAREA_CC_EMIT_OBJECT ? "-c" : "", cflags != NULL ? cflags : "", quotedSource, quotedOutput, emit == MAREA_CC_EMIT_OBJECT ? "" : "-lm");
+    }
+
+    free(quotedCompiler);
+    free(quotedSource);
+    free(quotedOutput);
+
+    return command;
+}
+
 MAREA_Boolean MareaCcDriverGenerateC(const char *inputPath, const char *outputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *errorStream)
 {
     MAREA_Arena *arena;
@@ -246,16 +306,7 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
         return MAREA_BOOLEAN_FALSE;
     }
 
-    command = MareaCcDriverFormat(
-        "\"%s\" -std=c11 %s %s \"%s\" -o \"%s\" %s",
-        compilerPath,
-        emit == MAREA_CC_EMIT_OBJECT ? "-c" : "",
-        cflags != NULL ? cflags : "",
-        temporaryPath,
-        outputPath,
-        /* INFO: the generated C of a function that uses "**" or "%" on a float calls the libc pow/fmod,
-         * so the executable mode needs libm on the link line; -c (object) mode never links. */
-        emit == MAREA_CC_EMIT_OBJECT ? "" : "-lm");
+    command = MareaCcDriverBuildCommand(compilerPath, cflags, temporaryPath, outputPath, emit);
 
     compilerResult = command != NULL ? system(command) : -1;
 

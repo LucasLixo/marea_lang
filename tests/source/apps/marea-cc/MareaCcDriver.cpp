@@ -166,3 +166,21 @@ TEST_F(MareaCcDriverExamplesTest, CompileKeepsEveryByteOfALongFlagList)
 
     EXPECT_TRUE(std::filesystem::exists(outputPath)) << "The object file must be at the requested path.";
 }
+
+#if !defined(_WIN32)
+TEST_F(MareaCcDriverExamplesTest, CompileGivesTheShellTheOutputPathAsItIs)
+{
+    MAREA_SemaTarget target{};
+    MareaTargetDescriptionDetectHost(&target);
+
+    const std::string outputPath = MAREA_scratchPath("-it's-$MAREA_NOT_SET-`true`.o");
+
+    std::filesystem::remove(outputPath);
+
+    EXPECT_TRUE(MareaCcDriverCompile(FIXTURE_PATH, outputPath.c_str(), MAREA_CC_EMIT_OBJECT, nullptr, nullptr, MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, stderr)) << "A shell character in a path is only a character.";
+
+    EXPECT_TRUE(std::filesystem::exists(outputPath)) << "The object file must be at the literal path.";
+
+    std::filesystem::remove(outputPath);
+}
+#endif
