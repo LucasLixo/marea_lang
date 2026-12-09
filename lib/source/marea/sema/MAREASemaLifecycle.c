@@ -498,7 +498,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckLifecycleCall(MAREA_SemaContext *cont
             }
         }
     } else if (MAREA_AstNodeGetKind(callee) == MAREA_AST_KIND_MEMBER_ACCESS) {
-        const MAREA_AstNode *object = MAREA_SemaChildAt(callee, 0);
+        const MAREA_AstNode *object = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(callee, 0));
 
         name = MAREA_SemaChildAt(callee, 1);
 

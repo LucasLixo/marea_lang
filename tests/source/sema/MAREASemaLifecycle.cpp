@@ -219,3 +219,12 @@ TEST(MAREASemaLifecycle, OperatorSignatureInTheTableIsAccepted)
 
     EXPECT_TRUE(MAREA_codesOf(POINT + "implementation Point #[operator = \"==\"] function same(self: Point, other: Point): boolean return true; end #[operator = \"[]\"] function at(self: Point, index: sinteger32): sinteger32 return 1; end #[operator = \"+=\"] function grow(self: Point, other: Point) end end").empty()) << "A boolean ==, a [] with an index and a += must raise nothing.";
 }
+
+TEST(MAREASemaLifecycle, DirectCallThroughParenthesesIsRejected)
+{
+    GTEST_COUT << "Validating parentheses around the receiver do not hide a direct lifecycle call." << std::endl;
+
+    const std::string HEAD{ POINT + "implementation Point #[operator = \"destroy\"] function drop() end end " };
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() (Point).drop(); end"), Codes{ CALLED_DIRECTLY }) << "A destroy called on a parenthesized type name must raise the direct call code.";
+}
