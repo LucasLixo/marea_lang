@@ -660,3 +660,16 @@ TEST(MAREASemaOwnership, MovedElementIsFoundByTheValueOfItsIndex)
 
     EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(v: demo.owned<demo.vector<Shape>>): float32 local s: Shape = move v[1]; return v[(0x1)].x; end"), Codes{ PARTLY_MOVED }) << "A read of the moved element must raise USE_OF_PARTIALLY_MOVED_VALUE.";
 }
+
+TEST(MAREASemaOwnership, FieldOfABorrowCannotBeStored)
+{
+    GTEST_COUT << "Validating a field of a borrow that is not by value cannot be stored in a field or appended." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer) local kept: Outer = Outer{ inner = o.inner }; end"), Codes{ ESCAPES }) << "A field of a borrow in a literal field must raise REFERENCE_ESCAPES_SCOPE.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer, #[semantics = reference_mutable] target: Outer) target.inner = (o).inner; end"), (Codes{ ESCAPES, NEEDS_WORD })) << "A field of a borrow assigned to a field must raise the escape and the missing word.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer, #[semantics = reference_mutable] all: vector<Shape>) all.append(o.inner); end"), Codes{ ESCAPES }) << "A field of a borrow appended to a vector must raise REFERENCE_ESCAPES_SCOPE.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f(o: Outer, #[semantics = reference_mutable] all: vector<float32>) local kept: Shape = Shape{ x = o.inner.x }; all.append(o.inner.x); end").empty()) << "A field that is a value can be stored.";
+}

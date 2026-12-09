@@ -376,6 +376,16 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsEscapingField(const MAREA_SemaContext 
     return (MAREA_SemaTypeIsByValue(context, type, MAREA_BOOLEAN_TRUE) == MAREA_BOOLEAN_FALSE) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
+// INFO: a field of a borrow that is stored keeps a view of the borrow, the same as a field that is returned.
+static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckStoredField(MAREA_SemaContext *context, const MAREA_AstNode *value, const MAREA_Character8 *prefix)
+{
+    if (MAREA_G_IsEscapingField(context, value) == MAREA_BOOLEAN_FALSE) {
+        return MAREA_SEMA_EXCEPT_SUCCESS;
+    }
+
+    return MAREA_G_ReportEscape(context, MAREA_G_RootOf(value), prefix);
+}
+
 static MAREA_Boolean MAREA_CALL MAREA_G_DeclaresLocal(const MAREA_AstNode *node, const MAREA_AstNode *name)
 {
     if (node == MAREA_NULLPTR) {
@@ -447,6 +457,12 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckAppendArguments(MAREA_SemaContex
         const MAREA_AstNode *argument = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(arguments, index));
 
         if (MAREA_G_IsConfinedName(context, argument) == MAREA_BOOLEAN_FALSE) {
+            const MAREA_SemaExcept FIELD_RESULT = MAREA_G_CheckStoredField(context, argument, "a field of a reference cannot be stored in a vector:");
+
+            if (FIELD_RESULT != MAREA_SEMA_EXCEPT_SUCCESS) {
+                return FIELD_RESULT;
+            }
+
             continue;
         }
 
@@ -576,7 +592,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckOwnership(MAREA_SemaContext *context,
             return MAREA_G_ReportEscape(context, value, "a reference cannot be stored in a field:");
         }
 
-        return MAREA_SEMA_EXCEPT_SUCCESS;
+        return MAREA_G_CheckStoredField(context, value, "a field of a reference cannot be stored in a field:");
     }
     case MAREA_AST_KIND_ASSIGNMENT:
     {
@@ -604,8 +620,8 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckOwnership(MAREA_SemaContext *context,
             return MAREA_SEMA_EXCEPT_SUCCESS;
         }
 
-        if ((MAREA_AstNodeGetKind(target) == MAREA_AST_KIND_MEMBER_ACCESS) && (MAREA_G_IsConfinedName(context, value) == MAREA_BOOLEAN_TRUE)) {
-            const MAREA_SemaExcept ESCAPE_RESULT = MAREA_G_ReportEscape(context, value, "a reference cannot be stored in a field:");
+        if (MAREA_AstNodeGetKind(target) == MAREA_AST_KIND_MEMBER_ACCESS) {
+            const MAREA_SemaExcept ESCAPE_RESULT = (MAREA_G_IsConfinedName(context, value) == MAREA_BOOLEAN_TRUE) ? MAREA_G_ReportEscape(context, value, "a reference cannot be stored in a field:") : MAREA_G_CheckStoredField(context, value, "a field of a reference cannot be stored in a field:");
 
             if (ESCAPE_RESULT != MAREA_SEMA_EXCEPT_SUCCESS) {
                 return ESCAPE_RESULT;
