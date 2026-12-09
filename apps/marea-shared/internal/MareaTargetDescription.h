@@ -29,6 +29,15 @@ MAREA_BEGIN_EXTERN_C
      */
     void MareaTargetDescriptionApplyFeatures(MAREA_SemaTarget * target, const MAREA_Character8 *const *features, MAREA_IntegerSize featureCount);
 
+    /**
+     * @brief Reads the value of --target-pointer-width: decimal digits only, from 1 to the largest
+     * uinteger32.
+     * @param text NUL-terminated value. Must not be null.
+     * @param outWidth Receives the width. Must not be null. Left unchanged on failure.
+     * @return MAREA_BOOLEAN_TRUE on success, MAREA_BOOLEAN_FALSE otherwise.
+     */
+    MAREA_Boolean MareaTargetDescriptionParsePointerWidth(const char *text, MAREA_Uinteger32 *outWidth);
+
 MAREA_END_EXTERN_C
 
 #endif /* MAREA_APPS_SHARED_MAREATARGETDESCRIPTION_H */

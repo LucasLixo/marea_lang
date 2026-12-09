@@ -104,3 +104,25 @@ TEST(MareaTargetDescription, ApplyFeaturesDropsTheHostFeaturesForAnotherArchitec
 
     EXPECT_EQ(target.featureCount, 0U) << "The host has no say about the features of another architecture.";
 }
+
+TEST(MareaTargetDescription, ParsePointerWidthReadsAPositiveDecimalNumber)
+{
+    MAREA_Uinteger32 width = 0;
+
+    EXPECT_TRUE(MareaTargetDescriptionParsePointerWidth("32", &width)) << "A decimal number is a width.";
+
+    EXPECT_EQ(width, 32U) << "The width is the number of the text.";
+}
+
+TEST(MareaTargetDescription, ParsePointerWidthRejectsATextThatIsNotAWidth)
+{
+    const char *rejected[] = { "", "banana", "64bits", "-64", "+64", " 64", "0", "4294967296", "99999999999999999999" };
+
+    for (const char *text : rejected) {
+        MAREA_Uinteger32 width = 7;
+
+        EXPECT_FALSE(MareaTargetDescriptionParsePointerWidth(text, &width)) << "Not a width: " << text;
+
+        EXPECT_EQ(width, 7U) << "A rejected text leaves the width as it was: " << text;
+    }
+}

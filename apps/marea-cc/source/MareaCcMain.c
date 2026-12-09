@@ -2,7 +2,6 @@
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "marea/base/MAREAArena.h"
@@ -144,7 +143,12 @@ int main(int argumentCount, char **arguments)
             target.endianness = (const MAREA_Character8 *)arguments[index + 1];
             index = index + 1;
         } else if (strcmp(argument, "--target-pointer-width") == 0 && index + 1 < argumentCount) {
-            target.pointerWidth = (MAREA_Uinteger32)atoi(arguments[index + 1]);
+            if (!MareaTargetDescriptionParsePointerWidth(arguments[index + 1], &target.pointerWidth)) {
+                fprintf(stderr, "error: malformed --target-pointer-width '%s' (expected a positive number)\n", arguments[index + 1]);
+                MAREA_ArenaDestroy(argumentArena);
+                return 1;
+            }
+
             index = index + 1;
         } else if (strcmp(argument, "--target-feature") == 0 && index + 1 < argumentCount && featureCount < MAREA_ARRAY_SIZE(features)) {
             features[featureCount] = arguments[index + 1];

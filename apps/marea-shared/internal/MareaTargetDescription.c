@@ -3,6 +3,7 @@
 
 #include "MareaTargetDescription.h"
 
+#include <stdint.h>
 #include <string.h>
 
 static const MAREA_Character8 *MareaTargetDescriptionArchitecture(void)
@@ -117,4 +118,37 @@ void MareaTargetDescriptionApplyFeatures(MAREA_SemaTarget *target, const MAREA_C
         target->features = NULL;
         target->featureCount = 0;
     }
+}
+
+MAREA_Boolean MareaTargetDescriptionParsePointerWidth(const char *text, MAREA_Uinteger32 *outWidth)
+{
+    MAREA_Uinteger64 width;
+
+    if (text == NULL || outWidth == NULL) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    width = 0;
+
+    for (; *text != '\0'; text = text + 1) {
+        if (*text < '0' || *text > '9') {
+            return MAREA_BOOLEAN_FALSE;
+        }
+
+        width = (width * 10) + (MAREA_Uinteger64)(*text - '0');
+
+        // INFO: the check inside the loop keeps the accumulator far from its own overflow.
+        if (width > UINT32_MAX) {
+            return MAREA_BOOLEAN_FALSE;
+        }
+    }
+
+    // INFO: an empty text ends here too, and sema reads 0 as no width at all.
+    if (width == 0) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    *outWidth = (MAREA_Uinteger32)width;
+
+    return MAREA_BOOLEAN_TRUE;
 }
