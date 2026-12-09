@@ -15,7 +15,6 @@ namespace
     constexpr MAREA_Uinteger32 OPERATOR_MISMATCH{ MAREA_SEMA_DIAGNOSTIC_CODE_OPERATOR_SIGNATURE_MISMATCH };
     constexpr MAREA_Uinteger32 UNDECLARED{ MAREA_SEMA_DIAGNOSTIC_CODE_UNDECLARED_NAME };
     constexpr MAREA_Uinteger32 DEFAULT_BEFORE_REQUIRED{ MAREA_SEMA_DIAGNOSTIC_CODE_DEFAULT_PARAMETER_BEFORE_REQUIRED };
-    // INFO: operator on a free function is also a misplaced attribute by the placement matrix.
     constexpr MAREA_Uinteger32 MISPLACED{ MAREA_SEMA_DIAGNOSTIC_CODE_MISPLACED_ATTRIBUTE };
 
     const std::string POINT{ "structure Point x: sinteger32; end " };

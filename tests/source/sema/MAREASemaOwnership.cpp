@@ -64,7 +64,6 @@ namespace
         return nullptr;
     }
 
-    // INFO: the passing mode of the first parameter of the first function that has one, or the value 99 when the source does not check or has none.
     MAREA_Uinteger32 MAREA_firstParameterSemantics(const std::string &body)
     {
         MAREA_SemaFixture fixture([](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; });
