@@ -114,7 +114,8 @@ MAREA_BEGIN_EXTERN_C
      * @param argumentCount Number of arguments.
      * @param depth Number of frames above this one, including this one, used against MAREA_VM_CALL_DEPTH_LIMIT.
      * @param outResult Receives the outcome. Must not be null.
-     * @return MAREA_VM_EXCEPT_SUCCESS, or MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE for a vm limit or a malformed module.
+     * @return MAREA_VM_EXCEPT_SUCCESS, MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE for a vm limit or a malformed module, or
+     * MAREA_VM_EXCEPT_ERROR_UNPAIRED_ALLOCATOR when the run allocates or frees with one replaced hook only.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext * context, const MAREA_BytecodeModule *module, MAREA_Uinteger32 functionIndex, const MAREA_Uinteger64 *arguments, MAREA_Uinteger32 argumentCount, MAREA_Uinteger32 depth, MAREA_VmResult *outResult);
 
