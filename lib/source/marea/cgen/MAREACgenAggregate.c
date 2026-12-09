@@ -3,6 +3,16 @@
 
 #include "marea/internal/cgen/MAREACgenInternal.h"
 
+// INFO: a later entry may name the same element, so the value that the element holds is destroyed before the store.
+static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteArraySlot(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_Character8 *slot, MAREA_Uinteger32 type, const MAREA_Character8 *value)
+{
+    MAREA_CGEN_TRY(MAREA_CgenWriteDrop(generator, node, slot, type, MAREA_BOOLEAN_FALSE));
+
+    MAREA_CgenStore(generator, slot, type, value);
+
+    return MAREA_CGEN_EXCEPT_SUCCESS;
+}
+
 // INFO: writes the entry of a literal at one position of an array. The position is checked here when it is a constant, since sema accepts only a literal count.
 static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteElement(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_Character8 *target, MAREA_Uinteger32 type, MAREA_Uinteger64 position, const MAREA_IrNode *value)
 {
@@ -16,9 +26,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteElement(MAREA_CgenGenerator *gen
 
     MAREA_CGEN_TRY(MAREA_CgenWriteOwned(generator, value, ELEMENT, &element));
 
-    MAREA_CgenStore(generator, MAREA_CGEN_JOIN(generator, "(", target, ").items[", MAREA_CgenNumber(generator, position), "]"), ELEMENT, element.text);
-
-    return MAREA_CGEN_EXCEPT_SUCCESS;
+    return MAREA_G_WriteArraySlot(generator, node, MAREA_CGEN_JOIN(generator, "(", target, ").items[", MAREA_CgenNumber(generator, position), "]"), ELEMENT, element.text);
 }
 
 // INFO: an indexed entry with an index that is not a literal is checked when the program runs.
@@ -49,9 +57,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteIndexedElement(MAREA_CgenGenerat
 
     MAREA_CGEN_TRY(MAREA_CgenWriteOwned(generator, MAREA_CgenChildAt(entry, MAREA_INTEGER_SIZE(1)), ELEMENT, &element));
 
-    MAREA_CgenStore(generator, MAREA_CGEN_JOIN(generator, "(", target, ").items[", name, "]"), ELEMENT, element.text);
-
-    return MAREA_CGEN_EXCEPT_SUCCESS;
+    return MAREA_G_WriteArraySlot(generator, entry, MAREA_CGEN_JOIN(generator, "(", target, ").items[", name, "]"), ELEMENT, element.text);
 }
 
 static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteFieldEntry(MAREA_CgenGenerator *generator, const MAREA_IrNode *entry, const MAREA_Character8 *target, MAREA_Uinteger32 type)

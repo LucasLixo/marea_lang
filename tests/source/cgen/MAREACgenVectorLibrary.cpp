@@ -500,3 +500,12 @@ TEST(MAREACgenVectorLibrary, AComparedTemporaryTupleThatHoldsAVectorIsDestroyed)
 
     EXPECT_EQ(MAREA_runGeneratedOnly("require marea.tuple; " + MAREA_HOLDER + "function f(): boolean return " + PAIR + "{ Holder.Some(" + MAREA_V + "{ 1 }), 1 } == " + PAIR + "{ Holder.Some(" + MAREA_V + "{ 2 }), 1 }; end"), "");
 }
+
+TEST(MAREACgenVectorLibrary, AnArrayLiteralThatWritesAnElementTwiceDestroysTheFirstValue)
+{
+    GTEST_COUT << "Validating a later entry of an array literal for the same element, by a constant or a computed index, gives the first storage back." << std::endl;
+
+    const std::string PAIR{ "marea.array.Array<" + MAREA_V + ", 2>" };
+
+    EXPECT_EQ(MAREA_runGeneratedOnly("require marea.array; function constant_index(): uinteger64 local a: " + PAIR + " = " + PAIR + "{ [0] = " + MAREA_V + "{ 1 }, [0] = " + MAREA_V + "{ 2 } }; return a[0].size(); end function computed_index(): uinteger64 local at: uinteger64 = 0; local a: " + PAIR + " = " + PAIR + "{ " + MAREA_V + "{ 1 }, [at] = " + MAREA_V + "{ 2 } }; return a[0].size(); end"), "");
+}
