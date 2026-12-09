@@ -23,3 +23,14 @@ TEST(MareaFrontend, DirectoryOfReturnsThePartBeforeTheLastSlash)
     std::free(nested);
     std::free(plain);
 }
+
+TEST(MareaFrontend, DirectoryOfAFileAtTheRootIsTheRoot)
+{
+    char *root = MareaFrontendDirectoryOf("/a.marea");
+
+    ASSERT_NE(root, nullptr) << "The directory of a file at the root must be allocated.";
+
+    EXPECT_STREQ(root, "/") << "An empty text would make the resolver search the current directory.";
+
+    std::free(root);
+}

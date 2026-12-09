@@ -33,7 +33,8 @@ char *MareaFrontendDirectoryOf(const char *path)
         return directory;
     }
 
-    length = (MAREA_IntegerSize)(lastSlash - path);
+    // INFO: the slash of a file at the root is the directory itself.
+    length = lastSlash == path ? 1 : (MAREA_IntegerSize)(lastSlash - path);
     directory = (char *)malloc(length + 1);
 
     if (directory != NULL) {
