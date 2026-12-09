@@ -20,26 +20,6 @@ static MAREA_Boolean MAREA_CALL MAREA_G_VmIsSignedKind(MAREA_Uinteger8 kind)
     return (kind < MAREA_BYTECODE_NUMBER_KIND_UINTEGER_8);
 }
 
-static MAREA_Uinteger64 MAREA_CALL MAREA_G_VmNormalize(MAREA_Uinteger8 kind, MAREA_Uinteger64 bits)
-{
-    switch (kind) {
-    case MAREA_BYTECODE_NUMBER_KIND_SINTEGER_8:
-        return (MAREA_Uinteger64)(MAREA_Sinteger64)(MAREA_Sinteger8)bits;
-    case MAREA_BYTECODE_NUMBER_KIND_SINTEGER_16:
-        return (MAREA_Uinteger64)(MAREA_Sinteger64)(MAREA_Sinteger16)bits;
-    case MAREA_BYTECODE_NUMBER_KIND_SINTEGER_32:
-        return (MAREA_Uinteger64)(MAREA_Sinteger64)(MAREA_Sinteger32)bits;
-    case MAREA_BYTECODE_NUMBER_KIND_UINTEGER_8:
-        return (bits & MAREA_UINTEGER_64(0xFF));
-    case MAREA_BYTECODE_NUMBER_KIND_UINTEGER_16:
-        return (bits & MAREA_UINTEGER_64(0xFFFF));
-    case MAREA_BYTECODE_NUMBER_KIND_UINTEGER_32:
-        return (bits & MAREA_UINTEGER_64(0xFFFFFFFF));
-    default:
-        return bits;
-    }
-}
-
 static MAREA_Float64 MAREA_CALL MAREA_G_VmAsDouble(MAREA_Uinteger64 bits)
 {
     MAREA_Float64 value = MAREA_FLOAT_64(0.0);
@@ -62,6 +42,28 @@ static MAREA_Uinteger64 MAREA_CALL MAREA_G_VmFromDouble(MAREA_Uinteger8 kind, MA
     memcpy(&bits, &stored, sizeof(bits));
 
     return bits;
+}
+
+MAREA_Uinteger64 MAREA_CALL MAREA_VmNormalize(MAREA_Uinteger8 kind, MAREA_Uinteger64 bits)
+{
+    switch (kind) {
+    case MAREA_BYTECODE_NUMBER_KIND_SINTEGER_8:
+        return (MAREA_Uinteger64)(MAREA_Sinteger64)(MAREA_Sinteger8)bits;
+    case MAREA_BYTECODE_NUMBER_KIND_SINTEGER_16:
+        return (MAREA_Uinteger64)(MAREA_Sinteger64)(MAREA_Sinteger16)bits;
+    case MAREA_BYTECODE_NUMBER_KIND_SINTEGER_32:
+        return (MAREA_Uinteger64)(MAREA_Sinteger64)(MAREA_Sinteger32)bits;
+    case MAREA_BYTECODE_NUMBER_KIND_UINTEGER_8:
+        return (bits & MAREA_UINTEGER_64(0xFF));
+    case MAREA_BYTECODE_NUMBER_KIND_UINTEGER_16:
+        return (bits & MAREA_UINTEGER_64(0xFFFF));
+    case MAREA_BYTECODE_NUMBER_KIND_UINTEGER_32:
+        return (bits & MAREA_UINTEGER_64(0xFFFFFFFF));
+    case MAREA_BYTECODE_NUMBER_KIND_FLOAT_32:
+        return MAREA_G_VmFromDouble(kind, MAREA_G_VmAsDouble(bits));
+    default:
+        return bits;
+    }
 }
 
 static MAREA_Uinteger64 MAREA_CALL MAREA_G_VmKindMinimum(MAREA_Uinteger8 kind)
@@ -156,6 +158,14 @@ static void MAREA_CALL MAREA_G_VmMultiplyWide(MAREA_Uinteger64 a, MAREA_Uinteger
 static MAREA_Uinteger64 MAREA_CALL MAREA_G_VmSaturatingMultiply(MAREA_Uinteger8 kind, MAREA_Uinteger64 a, MAREA_Uinteger64 b)
 {
     if ((kind != MAREA_BYTECODE_NUMBER_KIND_SINTEGER_64) && (kind != MAREA_BYTECODE_NUMBER_KIND_UINTEGER_64)) {
+        // INFO: two uinteger32 values give a product that only an unsigned 64-bit integer holds.
+        if (!MAREA_G_VmIsSignedKind(kind)) {
+            const MAREA_Uinteger64 UNSIGNED_PRODUCT = (a * b);
+            const MAREA_Uinteger64 UNSIGNED_MAXIMUM = MAREA_G_VmKindMaximum(kind);
+
+            return ((UNSIGNED_PRODUCT > UNSIGNED_MAXIMUM) ? UNSIGNED_MAXIMUM : UNSIGNED_PRODUCT);
+        }
+
         const MAREA_Sinteger64 WIDE_A = (MAREA_Sinteger64)a;
         const MAREA_Sinteger64 WIDE_B = (MAREA_Sinteger64)b;
         const MAREA_Sinteger64 PRODUCT = (WIDE_A * WIDE_B);
@@ -198,11 +208,8 @@ static MAREA_Uinteger64 MAREA_CALL MAREA_G_VmSaturatingMultiply(MAREA_Uinteger8 
     const MAREA_Boolean RESULT_NEGATIVE = (A_NEGATIVE != B_NEGATIVE);
     const MAREA_Boolean LOW_SIGN_BIT = (((MAREA_Sinteger64)low) < MAREA_SINTEGER_64(0));
 
-    if ((!RESULT_NEGATIVE) && (high == MAREA_UINTEGER_64(0)) && (!LOW_SIGN_BIT)) {
-        return low;
-    }
-
-    if (RESULT_NEGATIVE && (high == MAREA_UINTEGER_64_MAXIMUM) && LOW_SIGN_BIT) {
+    // INFO: the product fits when the high half only repeats the sign of the low half, also for a product of zero.
+    if (high == (LOW_SIGN_BIT ? MAREA_UINTEGER_64_MAXIMUM : MAREA_UINTEGER_64(0))) {
         return low;
     }
 
@@ -303,12 +310,15 @@ static MAREA_Uinteger64 MAREA_CALL MAREA_G_VmIntegerPower(MAREA_Boolean negative
     return result;
 }
 
-typedef struct MAREA_VmFrame
+// INFO: bytes that load and store move for each MAREA_BytecodeNumberKind.
+static const MAREA_Uinteger8 MAREA_G_VM_KIND_BYTES[MAREA_BYTECODE_NUMBER_KIND_COUNT] = { 1, 2, 4, 8, 1, 2, 4, 8, 4, 8 };
+
+typedef struct MAREA_G_VmFrame
 {
     MAREA_Uinteger64 registers[MAREA_VM_FRAME_REGISTER_LIMIT];
     MAREA_ALIGNED(MAREA_VM_FRAME_MEMORY_ALIGNMENT)
     MAREA_Byte memory[MAREA_VM_FRAME_MEMORY_LIMIT];
-} MAREA_VmFrame;
+} MAREA_G_VmFrame;
 
 // INFO: an address a composite opcode reads is always the bit pattern of a pointer into the memory area of some
 // frame still on the call chain (this one, or an ancestor that passed it down as an argument, directly or as the
@@ -316,29 +326,15 @@ typedef struct MAREA_VmFrame
 // such an address, so a null one only comes from a malformed module: reported as a vm limit, never dereferenced.
 static MAREA_Boolean MAREA_CALL MAREA_G_VmAddressDecode(MAREA_Uinteger64 address, MAREA_Byte **outPointer)
 {
-    MAREA_Byte *pointer = MAREA_NULLPTR;
+    *outPointer = MAREA_VmPointerOf(address);
 
-    memcpy(&pointer, &address, sizeof(pointer));
-
-    *outPointer = pointer;
-
-    return (pointer != MAREA_NULLPTR);
-}
-
-static MAREA_Uinteger64 MAREA_CALL MAREA_G_VmAddressOf(MAREA_Byte *pointer)
-{
-    MAREA_Uinteger64 address = MAREA_UINTEGER_64(0);
-
-    memcpy(&address, &pointer, sizeof(pointer));
-
-    return address;
+    return (*outPointer != MAREA_NULLPTR);
 }
 
 static MAREA_VmResult MAREA_CALL MAREA_G_VmTrapResult(MAREA_BytecodeTrapCode trap)
 {
     MAREA_VmResult result = { 0 };
 
-    result.value = MAREA_UINTEGER_64(0);
     result.trap = trap;
     result.trapped = MAREA_BOOLEAN_TRUE;
 
@@ -350,8 +346,6 @@ static MAREA_VmResult MAREA_CALL MAREA_G_VmValueResult(MAREA_Uinteger64 value)
     MAREA_VmResult result = { 0 };
 
     result.value = value;
-    result.trap = MAREA_BYTECODE_TRAP_CODE_NONE;
-    result.trapped = MAREA_BOOLEAN_FALSE;
 
     return result;
 }
@@ -376,7 +370,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
         return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
     }
 
-    MAREA_VmFrame frame;
+    MAREA_G_VmFrame frame;
 
     memset(frame.registers, 0, sizeof(frame.registers));
     memset(frame.memory, 0, sizeof(frame.memory));
@@ -495,7 +489,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                     computed = (frame.registers[A] * frame.registers[B]);
                 }
 
-                frame.registers[A] = MAREA_G_VmNormalize(KIND, computed);
+                frame.registers[A] = MAREA_VmNormalize(KIND, computed);
             }
 
             break;
@@ -527,9 +521,9 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                 if (instruction.opcode == MAREA_BYTECODE_OPCODE_DIV) {
                     // INFO: dividing the lowest value by -1 wraps back to the lowest value; negation through
                     // unsigned subtraction gives the same wrapped bits with no undefined behavior.
-                    frame.registers[A] = MAREA_G_VmNormalize(KIND, ((RIGHT == MAREA_SINTEGER_64(-1)) ? (MAREA_UINTEGER_64(0) - (MAREA_Uinteger64)LEFT) : (MAREA_Uinteger64)(LEFT / RIGHT)));
+                    frame.registers[A] = MAREA_VmNormalize(KIND, ((RIGHT == MAREA_SINTEGER_64(-1)) ? (MAREA_UINTEGER_64(0) - (MAREA_Uinteger64)LEFT) : (MAREA_Uinteger64)(LEFT / RIGHT)));
                 } else {
-                    frame.registers[A] = MAREA_G_VmNormalize(KIND, ((RIGHT == MAREA_SINTEGER_64(-1)) ? MAREA_UINTEGER_64(0) : (MAREA_Uinteger64)(LEFT % RIGHT)));
+                    frame.registers[A] = MAREA_VmNormalize(KIND, ((RIGHT == MAREA_SINTEGER_64(-1)) ? MAREA_UINTEGER_64(0) : (MAREA_Uinteger64)(LEFT % RIGHT)));
                 }
             } else {
                 const MAREA_Uinteger64 LEFT = frame.registers[A];
@@ -541,7 +535,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                     return MAREA_VM_EXCEPT_SUCCESS;
                 }
 
-                frame.registers[A] = MAREA_G_VmNormalize(KIND, ((instruction.opcode == MAREA_BYTECODE_OPCODE_DIV) ? (LEFT / RIGHT) : (LEFT % RIGHT)));
+                frame.registers[A] = MAREA_VmNormalize(KIND, ((instruction.opcode == MAREA_BYTECODE_OPCODE_DIV) ? (LEFT / RIGHT) : (LEFT % RIGHT)));
             }
 
             break;
@@ -569,9 +563,9 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                 const MAREA_Boolean NEGATIVE = (BASE < MAREA_SINTEGER_64(0));
                 const MAREA_Uinteger64 MAGNITUDE = (NEGATIVE ? (MAREA_UINTEGER_64(0) - (MAREA_Uinteger64)BASE) : (MAREA_Uinteger64)BASE);
 
-                frame.registers[A] = MAREA_G_VmNormalize(KIND, MAREA_G_VmIntegerPower(NEGATIVE, MAGNITUDE, (MAREA_Uinteger64)EXPONENT));
+                frame.registers[A] = MAREA_VmNormalize(KIND, MAREA_G_VmIntegerPower(NEGATIVE, MAGNITUDE, (MAREA_Uinteger64)EXPONENT));
             } else {
-                frame.registers[A] = MAREA_G_VmNormalize(KIND, MAREA_G_VmIntegerPower(MAREA_BOOLEAN_FALSE, frame.registers[A], frame.registers[B]));
+                frame.registers[A] = MAREA_VmNormalize(KIND, MAREA_G_VmIntegerPower(MAREA_BOOLEAN_FALSE, frame.registers[A], frame.registers[B]));
             }
 
             break;
@@ -634,11 +628,11 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
             }
 
             if (instruction.opcode == MAREA_BYTECODE_OPCODE_SHIFT_LEFT) {
-                frame.registers[A] = MAREA_G_VmNormalize(KIND, (frame.registers[A] << COUNT));
+                frame.registers[A] = MAREA_VmNormalize(KIND, (frame.registers[A] << COUNT));
             } else if (MAREA_G_VmIsSignedKind(KIND)) {
-                frame.registers[A] = MAREA_G_VmNormalize(KIND, (MAREA_Uinteger64)(((MAREA_Sinteger64)frame.registers[A]) >> COUNT));
+                frame.registers[A] = MAREA_VmNormalize(KIND, (MAREA_Uinteger64)(((MAREA_Sinteger64)frame.registers[A]) >> COUNT));
             } else {
-                frame.registers[A] = MAREA_G_VmNormalize(KIND, (frame.registers[A] >> COUNT));
+                frame.registers[A] = MAREA_VmNormalize(KIND, (frame.registers[A] >> COUNT));
             }
 
             break;
@@ -654,7 +648,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
             if (MAREA_G_VmIsFloatKind(KIND)) {
                 frame.registers[A] = MAREA_G_VmFromDouble(KIND, (-MAREA_G_VmAsDouble(frame.registers[B])));
             } else {
-                frame.registers[A] = MAREA_G_VmNormalize(KIND, (MAREA_UINTEGER_64(0) - frame.registers[B]));
+                frame.registers[A] = MAREA_VmNormalize(KIND, (MAREA_UINTEGER_64(0) - frame.registers[B]));
             }
 
             break;
@@ -664,7 +658,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                 return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
             }
 
-            frame.registers[A] = MAREA_G_VmNormalize((MAREA_Uinteger8)C, (~frame.registers[B]));
+            frame.registers[A] = MAREA_VmNormalize((MAREA_Uinteger8)C, (~frame.registers[B]));
 
             break;
         case MAREA_BYTECODE_OPCODE_NOT:
@@ -693,13 +687,16 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                 const MAREA_Float64 MINIMUM = (MAREA_Float64)(MAREA_Sinteger64)MAREA_G_VmKindMinimum(TARGET_KIND);
                 const MAREA_Float64 MAXIMUM = MAREA_G_VmIsSignedKind(TARGET_KIND) ? (MAREA_Float64)(MAREA_Sinteger64)MAREA_G_VmKindMaximum(TARGET_KIND) : (MAREA_Float64)MAREA_G_VmKindMaximum(TARGET_KIND);
 
-                if (isnan(VALUE) || (VALUE < MINIMUM) || (VALUE > MAXIMUM)) {
+                // INFO: a 64-bit maximum rounds up to a power of two as a double, which is already out of range.
+                const MAREA_Boolean ROUNDED_UP = ((TARGET_KIND == MAREA_BYTECODE_NUMBER_KIND_SINTEGER_64) || (TARGET_KIND == MAREA_BYTECODE_NUMBER_KIND_UINTEGER_64));
+
+                if (isnan(VALUE) || (VALUE < MINIMUM) || (VALUE > MAXIMUM) || (ROUNDED_UP && (VALUE == MAXIMUM))) {
                     *outResult = MAREA_G_VmTrapResult(MAREA_BYTECODE_TRAP_CODE_CONVERT_OUT_OF_RANGE);
 
                     return MAREA_VM_EXCEPT_SUCCESS;
                 }
 
-                frame.registers[A] = MAREA_G_VmNormalize(TARGET_KIND, MAREA_G_VmIsSignedKind(TARGET_KIND) ? (MAREA_Uinteger64)(MAREA_Sinteger64)VALUE : (MAREA_Uinteger64)VALUE);
+                frame.registers[A] = MAREA_VmNormalize(TARGET_KIND, MAREA_G_VmIsSignedKind(TARGET_KIND) ? (MAREA_Uinteger64)(MAREA_Sinteger64)VALUE : (MAREA_Uinteger64)VALUE);
             } else if (TARGET_FLOAT) {
                 const MAREA_Float64 VALUE = MAREA_G_VmIsSignedKind(SOURCE_KIND) ? (MAREA_Float64)(MAREA_Sinteger64)frame.registers[B] : (MAREA_Float64)frame.registers[B];
 
@@ -711,7 +708,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                     return MAREA_VM_EXCEPT_SUCCESS;
                 }
 
-                frame.registers[A] = MAREA_G_VmNormalize(TARGET_KIND, frame.registers[B]);
+                frame.registers[A] = MAREA_VmNormalize(TARGET_KIND, frame.registers[B]);
             }
 
             break;
@@ -844,7 +841,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                 return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
             }
 
-            memset(pointer, 0, (size_t)B);
+            memset(pointer, 0, (MAREA_IntegerSize)B);
 
             break;
         }
@@ -854,7 +851,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                 return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
             }
 
-            frame.registers[A] = MAREA_G_VmAddressOf(&frame.memory[B]);
+            frame.registers[A] = MAREA_VmBitsOf(&frame.memory[B]);
 
             break;
         }
@@ -870,7 +867,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                 return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
             }
 
-            frame.registers[A] = MAREA_G_VmAddressOf((pointer + C));
+            frame.registers[A] = MAREA_VmBitsOf((pointer + C));
 
             break;
         }
@@ -905,12 +902,11 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
 
                 frame.registers[A] = bits;
             } else {
-                const MAREA_Uinteger32 WIDTHS[MAREA_BYTECODE_NUMBER_KIND_COUNT] = { 1, 2, 4, 8, 1, 2, 4, 8, 4, 8 };
                 MAREA_Uinteger64 bits = MAREA_UINTEGER_64(0);
 
-                memcpy(&bits, pointer, (size_t)WIDTHS[KIND]);
+                memcpy(&bits, pointer, (MAREA_IntegerSize)MAREA_G_VM_KIND_BYTES[KIND]);
 
-                frame.registers[A] = MAREA_G_VmNormalize(KIND, bits);
+                frame.registers[A] = MAREA_VmNormalize(KIND, bits);
             }
 
             break;
@@ -933,14 +929,12 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                 return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
             }
 
-            const MAREA_Uinteger32 WIDTHS[MAREA_BYTECODE_NUMBER_KIND_COUNT] = { 1, 2, 4, 8, 1, 2, 4, 8, 4, 8 };
-
             if (KIND == MAREA_BYTECODE_NUMBER_KIND_FLOAT_32) {
                 const MAREA_Float32 NARROW = (MAREA_Float32)MAREA_G_VmAsDouble(frame.registers[B]);
 
                 memcpy(pointer, &NARROW, sizeof(NARROW));
             } else {
-                memcpy(pointer, &frame.registers[B], (size_t)WIDTHS[KIND]);
+                memcpy(pointer, &frame.registers[B], (MAREA_IntegerSize)MAREA_G_VM_KIND_BYTES[KIND]);
             }
 
             break;
@@ -958,7 +952,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                 return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
             }
 
-            memmove(destination, source, (size_t)C);
+            memmove(destination, source, (MAREA_IntegerSize)C);
 
             break;
         }
@@ -978,7 +972,7 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
             }
 
             if (size > MAREA_INTEGER_SIZE(0)) {
-                memcpy(pointer, bytes, (size_t)size);
+                memcpy(pointer, bytes, size);
             }
 
             break;
