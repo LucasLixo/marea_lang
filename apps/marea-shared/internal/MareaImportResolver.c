@@ -118,6 +118,21 @@ static void MareaImportResolverAppendCache(MareaImportResolverState *state, cons
     state->cacheCount = state->cacheCount + 1;
 }
 
+// INFO: every position of the tree points at the file name, so the name must live as long as the arena.
+static MAREA_Boolean MareaImportResolverNameSource(MAREA_Arena *arena, MAREA_LexContext *lexContext, const char *path)
+{
+    MAREA_Null memory;
+    const MAREA_IntegerSize size = (MAREA_IntegerSize)strlen(path) + 1;
+
+    if (MAREA_ArenaAllocate(arena, size, 1, &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    memcpy(memory, path, size);
+
+    return MAREA_LexContextSetFileName(lexContext, (const MAREA_Character8 *)memory) == MAREA_LEX_EXCEPT_SUCCESS ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+}
+
 /* Tries to lex and parse the ".marea" file this namespace maps to under one directory. Returns
  * MAREA_BOOLEAN_TRUE and fills *outRoot when the file exists and parses; MAREA_BOOLEAN_FALSE when the
  * file does not exist under this directory (not found is not an error). */
@@ -129,7 +144,6 @@ static MAREA_Boolean MareaImportResolverTryDirectory(MareaImportResolverState *s
     MAREA_LexContext *lexContext;
     MAREA_TokenList *tokens;
     MAREA_ParseContext *parseContext;
-    MAREA_Boolean isRead;
 
     path = MareaImportResolverBuildPath(directory, namespaceText, namespaceLength);
 
@@ -137,16 +151,12 @@ static MAREA_Boolean MareaImportResolverTryDirectory(MareaImportResolverState *s
         return MAREA_BOOLEAN_FALSE;
     }
 
-    isRead = MareaFileIoReadAll(state->arena, path, &source, &sourceLength);
+    if (!MareaFileIoReadAll(state->arena, path, &source, &sourceLength) || MAREA_LexContextCreate(state->arena, state->sink, &lexContext) != MAREA_LEX_EXCEPT_SUCCESS || !MareaImportResolverNameSource(state->arena, lexContext, path)) {
+        free(path);
+        return MAREA_BOOLEAN_FALSE;
+    }
+
     free(path);
-
-    if (!isRead) {
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    if (MAREA_LexContextCreate(state->arena, state->sink, &lexContext) != MAREA_LEX_EXCEPT_SUCCESS) {
-        return MAREA_BOOLEAN_FALSE;
-    }
 
     if (MAREA_LexTokenize(lexContext, source, sourceLength, &tokens) != MAREA_LEX_EXCEPT_SUCCESS) {
         return MAREA_BOOLEAN_FALSE;
