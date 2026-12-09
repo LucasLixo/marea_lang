@@ -107,10 +107,10 @@ static MAREA_Boolean MAREA_CALL MAREA_G_Alias(const MAREA_AstNode *left, const M
     return MAREA_BOOLEAN_TRUE;
 }
 
-// INFO: the loop name of a for each is the last name before the source, and it stands for an element of the source.
-static const MAREA_AstNode *MAREA_CALL MAREA_G_LoopSource(const MAREA_SemaContext *context, const MAREA_AstNode *root)
+// INFO: the loop name of a for each stands for an element of the source. Only the entries below the limit are read, and the limit drops to the entry found, so a chain of loops ends.
+static const MAREA_AstNode *MAREA_CALL MAREA_G_LoopSource(const MAREA_SemaContext *context, const MAREA_AstNode *root, MAREA_IntegerSize *limit)
 {
-    for (MAREA_IntegerSize index = context->references.count; index > 0; --index) {
+    for (MAREA_IntegerSize index = *limit; index > 0; --index) {
         const MAREA_SemaName *entry = &context->references.entries[(index - 1)];
 
         if (MAREA_SemaTextEquals(entry->text, entry->length, MAREA_AstNodeGetText(root), MAREA_AstNodeGetTextLength(root)) == MAREA_BOOLEAN_FALSE) {
@@ -121,12 +121,33 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_LoopSource(const MAREA_SemaContex
             return MAREA_NULLPTR;
         }
 
-        const MAREA_IntegerSize COUNT = MAREA_AstNodeGetChildCount(entry->declaration);
+        *limit = (index - 1);
 
-        return MAREA_SemaChildAt(entry->declaration, (COUNT - 2));
+        return MAREA_SemaChildAt(entry->declaration, (MAREA_AstNodeGetChildCount(entry->declaration) - 2));
     }
 
     return MAREA_NULLPTR;
+}
+
+// INFO: the place that a place stands for: while its root is a loop name, the source of that loop takes its place.
+static const MAREA_AstNode *MAREA_CALL MAREA_G_BorrowedPlace(const MAREA_SemaContext *context, const MAREA_AstNode *place)
+{
+    MAREA_IntegerSize limit = context->references.count;
+
+    const MAREA_AstNode *root = MAREA_G_RootOf(place);
+
+    while (root != MAREA_NULLPTR) {
+        const MAREA_AstNode *source = MAREA_G_LoopSource(context, root, &limit);
+
+        if (source == MAREA_NULLPTR) {
+            break;
+        }
+
+        place = source;
+        root = MAREA_G_RootOf(source);
+    }
+
+    return place;
 }
 
 static const MAREA_AstNode *MAREA_CALL MAREA_G_ArgumentPlace(const MAREA_SemaContext *context, const MAREA_AstNode *argument, MAREA_Boolean *outMoved)
@@ -146,15 +167,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_ArgumentPlace(const MAREA_SemaCon
         place = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(place, 0));
     }
 
-    const MAREA_AstNode *root = MAREA_G_RootOf(place);
-
-    if (root == MAREA_NULLPTR) {
-        return MAREA_NULLPTR;
-    }
-
-    const MAREA_AstNode *source = MAREA_G_LoopSource(context, root);
-
-    return (source != MAREA_NULLPTR) ? source : place;
+    return (MAREA_G_RootOf(place) == MAREA_NULLPTR) ? MAREA_NULLPTR : MAREA_G_BorrowedPlace(context, place);
 }
 
 MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckAliasedArguments(MAREA_SemaContext *context, const MAREA_AstNode *call, const MAREA_AstNode *parameters, const MAREA_AstNode *arguments)

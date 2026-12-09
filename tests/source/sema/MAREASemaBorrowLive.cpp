@@ -189,3 +189,10 @@ TEST(MAREASemaBorrowLive, MemberNameIsNoUseInTheForkJoinBlock)
 
     EXPECT_TRUE(MAREA_codesOf("function f() local x: P = make(); local q: P = make(); fork_join spawn w(x, q); local n: sinteger32 = make().x; end end").empty()) << "A field of a call result is not the local with the same name.";
 }
+
+TEST(MAREASemaBorrowLive, LoopNameOverALoopNameStandsForTheOuterSource)
+{
+    GTEST_COUT << "Validating the element of an inner loop over an outer loop name is part of the outer source." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("function both(#[semantics = reference_mutable] item: P, all: vector<P>) end function f(#[semantics = reference_mutable] vv: vector<vector<P>>) for each a in mutable vv do for each item in mutable a do both(item, a); end end end"), Codes{ EXCLUSIVE }) << "An inner element and its own collection in one call must raise 3019.";
+}
