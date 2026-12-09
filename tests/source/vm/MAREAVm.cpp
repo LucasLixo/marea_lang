@@ -417,6 +417,21 @@ TEST(MAREAVm, UnsignedSaturatingMultiplyOfWideIntegersClamps)
     EXPECT_EQ(RESULT.value, MAREA_UINTEGER_64_MAXIMUM) << "8000000000 * 8000000000 overflows uinteger64 and clamps to its maximum.";
 }
 
+TEST(MAREAVm, UnsignedSaturatingMultiplyOfThirtyTwoBitIntegersClamps)
+{
+    GTEST_COUT << "Validating a saturating multiply of two large uinteger32 values clamps to the maximum." << std::endl;
+
+    MAREA_VmFixture fixture;
+
+    ASSERT_TRUE(fixture.MAREA_build("function f(a: uinteger32, b: uinteger32): uinteger32 return a *| b; end")) << "The unit must generate.";
+
+    const MAREA_VmResult RESULT{ fixture.MAREA_call("f", { 4294967295ULL, 4294967295ULL }) };
+
+    EXPECT_FALSE(RESULT.trapped) << "A saturating multiply never traps.";
+
+    EXPECT_EQ(RESULT.value, 4294967295ULL) << "The product is above the maximum of uinteger32.";
+}
+
 TEST(MAREAVm, DeepRecursionTrapsWithStackOverflowInsteadOfCrashing)
 {
     GTEST_COUT << "Validating a call chain deeper than the vm's own limit is a defined trap, never a crash." << std::endl;

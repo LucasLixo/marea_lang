@@ -259,8 +259,6 @@ of `docs/bytecode/marea-bytecode.md`), and every other fault is a `MAREA_VmExcep
   constant, not yet read from a build setting.
 - The parity test with `cgen` (see [marea-cgen.md](../cgen/marea-cgen.md), "Parity with the vm") compares only
   what this interpreter runs, so each construct that it cannot run is outside the comparison.
-- A saturating multiply of two large `uinteger32` values gives 0 instead of the maximum, since the product is
-  computed in a signed 64-bit integer.
 - A float of exactly 2^63 or 2^64 passes the range check of a conversion to a 64-bit integer, which then gives a
   value instead of `CONVERT_OUT_OF_RANGE`.
 - `MAREA_VmCall` trusts the function index it is given once it is in range; it does not call

@@ -156,6 +156,14 @@ static void MAREA_CALL MAREA_G_VmMultiplyWide(MAREA_Uinteger64 a, MAREA_Uinteger
 static MAREA_Uinteger64 MAREA_CALL MAREA_G_VmSaturatingMultiply(MAREA_Uinteger8 kind, MAREA_Uinteger64 a, MAREA_Uinteger64 b)
 {
     if ((kind != MAREA_BYTECODE_NUMBER_KIND_SINTEGER_64) && (kind != MAREA_BYTECODE_NUMBER_KIND_UINTEGER_64)) {
+        // INFO: two uinteger32 values give a product that only an unsigned 64-bit integer holds.
+        if (!MAREA_G_VmIsSignedKind(kind)) {
+            const MAREA_Uinteger64 UNSIGNED_PRODUCT = (a * b);
+            const MAREA_Uinteger64 UNSIGNED_MAXIMUM = MAREA_G_VmKindMaximum(kind);
+
+            return ((UNSIGNED_PRODUCT > UNSIGNED_MAXIMUM) ? UNSIGNED_MAXIMUM : UNSIGNED_PRODUCT);
+        }
+
         const MAREA_Sinteger64 WIDE_A = (MAREA_Sinteger64)a;
         const MAREA_Sinteger64 WIDE_B = (MAREA_Sinteger64)b;
         const MAREA_Sinteger64 PRODUCT = (WIDE_A * WIDE_B);
