@@ -436,7 +436,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsPartStoredOutside(const MAREA_SemaCont
 // INFO: append is the one library call that stores its argument and that sema knows by name; any other library call that stores is not seen.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckAppendArguments(MAREA_SemaContext *context, const MAREA_AstNode *call)
 {
-    const MAREA_AstNode *callee = MAREA_SemaChildAt(call, 0);
+    const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(call, 0));
 
     if ((callee == MAREA_NULLPTR) || (MAREA_AstNodeGetKind(callee) != MAREA_AST_KIND_MEMBER_ACCESS)) {
         return MAREA_SEMA_EXCEPT_SUCCESS;

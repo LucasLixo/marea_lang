@@ -474,7 +474,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckLifecycleCall(MAREA_SemaContext *cont
         return MAREA_SEMA_EXCEPT_ERROR_NULL_POINTER;
     }
 
-    const MAREA_AstNode *callee = MAREA_SemaChildAt(call, 0);
+    const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(call, 0));
 
     if (callee == MAREA_NULLPTR) {
         return MAREA_SEMA_EXCEPT_SUCCESS;

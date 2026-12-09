@@ -187,7 +187,7 @@ static const MAREA_SemaCapture *MAREA_CALL MAREA_G_FindConflict(const MAREA_Sema
 
 static const MAREA_AstNode *MAREA_CALL MAREA_G_CalleeParameters(const MAREA_SemaContext *context, const MAREA_AstNode *call)
 {
-    const MAREA_AstNode *callee = MAREA_SemaChildAt(call, 0);
+    const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(call, 0));
 
     if ((MAREA_G_IsKind(callee, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_FALSE) || (MAREA_SemaLocalFind(context, MAREA_AstNodeGetText(callee), MAREA_AstNodeGetTextLength(callee)) != MAREA_NULLPTR)) {
         return MAREA_NULLPTR;
@@ -356,7 +356,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ScanCall(MAREA_SemaContext *context, 
     const MAREA_AstNode *parameters = MAREA_G_CalleeParameters(context, call);
 
     for (MAREA_IntegerSize index = 0; index < MAREA_AstNodeGetChildCount(call); ++index) {
-        const MAREA_AstNode *child = MAREA_SemaChildAt(call, index);
+        const MAREA_AstNode *child = (index == 0) ? MAREA_SemaUnparenthesize(MAREA_SemaChildAt(call, 0)) : MAREA_SemaChildAt(call, index);
 
         MAREA_SemaExcept result = MAREA_SEMA_EXCEPT_SUCCESS;
 

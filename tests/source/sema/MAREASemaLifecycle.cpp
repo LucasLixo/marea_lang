@@ -228,3 +228,12 @@ TEST(MAREASemaLifecycle, DirectCallThroughParenthesesIsRejected)
 
     EXPECT_EQ(MAREA_codesOf(HEAD + "function f() (Point).drop(); end"), Codes{ CALLED_DIRECTLY }) << "A destroy called on a parenthesized type name must raise the direct call code.";
 }
+
+TEST(MAREASemaLifecycle, DirectCallWithAParenthesizedCalleeIsRejected)
+{
+    GTEST_COUT << "Validating parentheses around the callee do not hide a direct lifecycle call." << std::endl;
+
+    const std::string HEAD{ POINT + "implementation Point #[operator = \"destroy\"] function drop() end end " };
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() (Point.drop)(); end"), Codes{ CALLED_DIRECTLY }) << "A parenthesized destroy callee must raise the direct call code.";
+}

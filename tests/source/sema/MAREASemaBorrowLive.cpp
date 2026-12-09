@@ -164,3 +164,14 @@ TEST(MAREASemaBorrowLive, CollectionOfAForEachIsNoReference)
 
     EXPECT_TRUE(MAREA_codesOf("function f(): vector<P> local v: vector<P> = vector<P>{}; for each item in v do return v; end return vector<P>{}; end").empty()) << "A local that is walked is no borrow, so it can be returned.";
 }
+
+TEST(MAREASemaBorrowLive, ParenthesizedCalleeIsTheSameMethod)
+{
+    GTEST_COUT << "Validating parentheses around a method callee hide nothing from the escape and fork_join rules." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("function f(#[semantics = reference_mutable] all: vector<P>, p: P) (all.append)(p); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_REFERENCE_ESCAPES_SCOPE }) << "A borrow stored by a parenthesized append must raise 3018.";
+
+    EXPECT_EQ(MAREA_codesOf("function g(#[semantics = reference_read_only] all: vector<P>) end function f() local v: vector<P> = vector<P>{}; fork_join spawn g(v); (v.append)(make()); end end"), Codes{ PARALLEL }) << "A parenthesized append to a vector that a worker reads must raise 3074.";
+
+    EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); local q: P = make(); fork_join spawn r(p, p); (w)(p, q); end end"), Codes{ PARALLEL }) << "A parenthesized callee must keep the write borrows of its parameters.";
+}
