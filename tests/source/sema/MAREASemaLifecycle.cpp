@@ -237,3 +237,12 @@ TEST(MAREASemaLifecycle, DirectCallWithAParenthesizedCalleeIsRejected)
 
     EXPECT_EQ(MAREA_codesOf(HEAD + "function f() (Point.drop)(); end"), Codes{ CALLED_DIRECTLY }) << "A parenthesized destroy callee must raise the direct call code.";
 }
+
+TEST(MAREASemaLifecycle, DirectCallOnAConstantIsRejected)
+{
+    GTEST_COUT << "Validating a destroy called on a file constant is a direct call." << std::endl;
+
+    const std::string HEAD{ POINT + "implementation Point #[operator = \"destroy\"] function drop() end end constant ORIGIN: Point = Point{ x = 1 }; " };
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() ORIGIN.drop(); end"), Codes{ CALLED_DIRECTLY }) << "A destroy called on a constant must raise the direct call code.";
+}

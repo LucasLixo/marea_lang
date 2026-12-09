@@ -502,11 +502,20 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckLifecycleCall(MAREA_SemaContext *cont
 
         name = MAREA_SemaChildAt(callee, 1);
 
-        if ((object != MAREA_NULLPTR) && (name != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(object) == MAREA_AST_KIND_IDENTIFIER) && (MAREA_SemaLocalFind(context, MAREA_AstNodeGetText(object), MAREA_AstNodeGetTextLength(object)) == MAREA_NULLPTR)) {
+        if ((object != MAREA_NULLPTR) && (name != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(object) == MAREA_AST_KIND_IDENTIFIER) && (MAREA_SemaLocalFind(context, MAREA_AstNodeGetText(object), MAREA_AstNodeGetTextLength(object)) == MAREA_NULLPTR) && (MAREA_SemaFindConstant(context, object) == MAREA_NULLPTR)) {
             direct = MAREA_G_HasLifecycleMember(context, object, name);
         } else if ((object != MAREA_NULLPTR) && (name != MAREA_NULLPTR)) {
             // INFO: a call on a value. Only a receiver whose inferred type is one plain name of this file is judged; any other receiver is never guessed.
-            const MAREA_AstNode *typeName = MAREA_G_PlainTypeSegment(MAREA_SemaInferType(context, object));
+            const MAREA_AstNode *type = MAREA_SemaInferType(context, object);
+
+            // INFO: the written type also reads a file constant, which the inferred type does not.
+            MAREA_SemaWrittenType written = { .type = MAREA_NULLPTR, .bindings = { .count = 0 } };
+
+            if ((type == MAREA_NULLPTR) && (MAREA_SemaWrittenTypeOf(context, object, &written) == MAREA_BOOLEAN_TRUE)) {
+                type = written.type;
+            }
+
+            const MAREA_AstNode *typeName = MAREA_G_PlainTypeSegment(type);
 
             if (typeName != MAREA_NULLPTR) {
                 direct = MAREA_G_HasLifecycleMember(context, typeName, name);
