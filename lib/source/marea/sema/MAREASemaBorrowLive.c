@@ -150,7 +150,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_BorrowedPlace(const MAREA_SemaCon
     return place;
 }
 
-static const MAREA_AstNode *MAREA_CALL MAREA_G_ArgumentPlace(const MAREA_SemaContext *context, const MAREA_AstNode *argument, MAREA_Boolean *outMoved)
+static const MAREA_AstNode *MAREA_CALL MAREA_G_ArgumentPlace(const MAREA_AstNode *argument, MAREA_Boolean *outMoved)
 {
     const MAREA_AstNode *place = MAREA_SemaUnparenthesize(argument);
 
@@ -167,7 +167,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_ArgumentPlace(const MAREA_SemaCon
         place = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(place, 0));
     }
 
-    return (MAREA_G_RootOf(place) == MAREA_NULLPTR) ? MAREA_NULLPTR : MAREA_G_BorrowedPlace(context, place);
+    return (MAREA_G_RootOf(place) == MAREA_NULLPTR) ? MAREA_NULLPTR : place;
 }
 
 MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckAliasedArguments(MAREA_SemaContext *context, const MAREA_AstNode *call, const MAREA_AstNode *parameters, const MAREA_AstNode *arguments)
@@ -183,7 +183,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckAliasedArguments(MAREA_SemaContext *c
 
         MAREA_Boolean leftMoved = MAREA_BOOLEAN_FALSE;
 
-        const MAREA_AstNode *leftPlace = MAREA_G_ArgumentPlace(context, left, &leftMoved);
+        const MAREA_AstNode *leftPlace = MAREA_G_ArgumentPlace(left, &leftMoved);
 
         const MAREA_AstNode *leftParameter = MAREA_SemaChildAt(parameters, first);
 
@@ -203,17 +203,30 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckAliasedArguments(MAREA_SemaContext *c
 
             MAREA_Boolean rightMoved = MAREA_BOOLEAN_FALSE;
 
-            const MAREA_AstNode *rightPlace = MAREA_G_ArgumentPlace(context, right, &rightMoved);
+            const MAREA_AstNode *rightPlace = MAREA_G_ArgumentPlace(right, &rightMoved);
 
             const MAREA_AstNode *rightParameter = MAREA_SemaChildAt(parameters, second);
 
             const MAREA_Boolean RIGHT_WRITE = ((rightMoved == MAREA_BOOLEAN_TRUE) || ((rightParameter != MAREA_NULLPTR) && (MAREA_SemaGetParameterSemantics(context, rightParameter) == MAREA_SEMA_PARAMETER_SEMANTICS_REFERENCE_MUTABLE))) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 
-            if ((rightPlace == MAREA_NULLPTR) || ((LEFT_WRITE == MAREA_BOOLEAN_FALSE) && (RIGHT_WRITE == MAREA_BOOLEAN_FALSE)) || (MAREA_G_Alias(leftPlace, rightPlace) == MAREA_BOOLEAN_FALSE)) {
+            if ((rightPlace == MAREA_NULLPTR) || ((LEFT_WRITE == MAREA_BOOLEAN_FALSE) && (RIGHT_WRITE == MAREA_BOOLEAN_FALSE))) {
                 continue;
             }
 
-            const MAREA_AstNode *root = MAREA_G_RootOf(leftPlace);
+            // INFO: two places of one name compare as written, so two fields of one loop element stay apart; two names compare by what they stand for.
+            const MAREA_AstNode *leftRoot = MAREA_G_RootOf(leftPlace);
+
+            const MAREA_AstNode *rightRoot = MAREA_G_RootOf(rightPlace);
+
+            const MAREA_Boolean ONE_NAME = MAREA_SemaTextEquals(MAREA_AstNodeGetText(leftRoot), MAREA_AstNodeGetTextLength(leftRoot), MAREA_AstNodeGetText(rightRoot), MAREA_AstNodeGetTextLength(rightRoot));
+
+            const MAREA_AstNode *leftBorrowed = (ONE_NAME == MAREA_BOOLEAN_TRUE) ? leftPlace : MAREA_G_BorrowedPlace(context, leftPlace);
+
+            if (MAREA_G_Alias(leftBorrowed, (ONE_NAME == MAREA_BOOLEAN_TRUE) ? rightPlace : MAREA_G_BorrowedPlace(context, rightPlace)) == MAREA_BOOLEAN_FALSE) {
+                continue;
+            }
+
+            const MAREA_AstNode *root = MAREA_G_RootOf(leftBorrowed);
 
             return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_EXCLUSIVE_BORROW_CONFLICT, MAREA_AstNodeGetPosition(call), "a write borrow is passed together with another use of", MAREA_AstNodeGetText(root), MAREA_AstNodeGetTextLength(root));
         }

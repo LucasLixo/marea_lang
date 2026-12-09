@@ -196,3 +196,12 @@ TEST(MAREASemaBorrowLive, LoopNameOverALoopNameStandsForTheOuterSource)
 
     EXPECT_EQ(MAREA_codesOf("function both(#[semantics = reference_mutable] item: P, all: vector<P>) end function f(#[semantics = reference_mutable] vv: vector<vector<P>>) for each a in mutable vv do for each item in mutable a do both(item, a); end end end"), Codes{ EXCLUSIVE }) << "An inner element and its own collection in one call must raise 3019.";
 }
+
+TEST(MAREASemaBorrowLive, TwoFieldsOfOneLoopElementDoNotOverlap)
+{
+    GTEST_COUT << "Validating two fields of one loop element are two places, and one field twice is one place." << std::endl;
+
+    EXPECT_TRUE(MAREA_codesOf("function f(#[semantics = reference_mutable] v: vector<B>) for each item in mutable v do w(item.inner, item.other); end end").empty()) << "Two fields of one element must raise nothing.";
+
+    EXPECT_EQ(MAREA_codesOf("function f(#[semantics = reference_mutable] v: vector<B>) for each item in mutable v do w(item.inner, item.inner); end end"), Codes{ EXCLUSIVE }) << "One field of one element passed twice must raise 3019.";
+}
