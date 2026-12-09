@@ -5,7 +5,6 @@
 
 #include "marea/base/MAREAHostContext.h"
 #include "marea/base/MAREAHostFunction.h"
-#include "marea/internal/base/MAREAHostContextInternal.h"
 
 #include <stdlib.h>
 #include <string.h>
