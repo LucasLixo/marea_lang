@@ -432,6 +432,21 @@ TEST(MAREAVm, UnsignedSaturatingMultiplyOfThirtyTwoBitIntegersClamps)
     EXPECT_EQ(RESULT.value, 4294967295ULL) << "The product is above the maximum of uinteger32.";
 }
 
+TEST(MAREAVm, SaturatingMultiplyOfANegativeWideIntegerByZeroIsZero)
+{
+    GTEST_COUT << "Validating a saturating multiply of a negative sinteger64 value and zero gives zero in both orders." << std::endl;
+
+    MAREA_VmFixture fixture;
+
+    ASSERT_TRUE(fixture.MAREA_build("function f(a: sinteger64, b: sinteger64): sinteger64 return a *| b; end")) << "The unit must generate.";
+
+    const std::uint64_t NEGATIVE{ static_cast<std::uint64_t>(-5LL) };
+
+    EXPECT_EQ(fixture.MAREA_call("f", { NEGATIVE, 0 }).value, 0U) << "-5 *| 0 is 0.";
+
+    EXPECT_EQ(fixture.MAREA_call("f", { 0, NEGATIVE }).value, 0U) << "0 *| -5 is 0.";
+}
+
 TEST(MAREAVm, DeepRecursionTrapsWithStackOverflowInsteadOfCrashing)
 {
     GTEST_COUT << "Validating a call chain deeper than the vm's own limit is a defined trap, never a crash." << std::endl;

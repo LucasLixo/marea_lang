@@ -206,11 +206,8 @@ static MAREA_Uinteger64 MAREA_CALL MAREA_G_VmSaturatingMultiply(MAREA_Uinteger8 
     const MAREA_Boolean RESULT_NEGATIVE = (A_NEGATIVE != B_NEGATIVE);
     const MAREA_Boolean LOW_SIGN_BIT = (((MAREA_Sinteger64)low) < MAREA_SINTEGER_64(0));
 
-    if ((!RESULT_NEGATIVE) && (high == MAREA_UINTEGER_64(0)) && (!LOW_SIGN_BIT)) {
-        return low;
-    }
-
-    if (RESULT_NEGATIVE && (high == MAREA_UINTEGER_64_MAXIMUM) && LOW_SIGN_BIT) {
+    // INFO: the product fits when the high half only repeats the sign of the low half, also for a product of zero.
+    if (high == (LOW_SIGN_BIT ? MAREA_UINTEGER_64_MAXIMUM : MAREA_UINTEGER_64(0))) {
         return low;
     }
 
