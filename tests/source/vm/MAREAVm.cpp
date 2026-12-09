@@ -447,6 +447,25 @@ TEST(MAREAVm, SaturatingMultiplyOfANegativeWideIntegerByZeroIsZero)
     EXPECT_EQ(fixture.MAREA_call("f", { 0, NEGATIVE }).value, 0U) << "0 *| -5 is 0.";
 }
 
+TEST(MAREAVm, ConvertOfAFloatJustAboveAWideIntegerTraps)
+{
+    GTEST_COUT << "Validating a float of 2^63 or 2^64 does not convert to a 64-bit integer." << std::endl;
+
+    MAREA_VmFixture fixture;
+
+    ASSERT_TRUE(fixture.MAREA_build("function s(a: float64): sinteger64 return convert<sinteger64>(a); end function u(a: float64): uinteger64 return convert<uinteger64>(a); end")) << "The unit must generate.";
+
+    const MAREA_VmResult SIGNED_RESULT{ fixture.MAREA_call("s", { MAREA_fromFloat64(std::ldexp(1.0, 63)) }) };
+
+    EXPECT_EQ(SIGNED_RESULT.trap, MAREA_BYTECODE_TRAP_CODE_CONVERT_OUT_OF_RANGE) << "2^63 is above the maximum of sinteger64.";
+
+    const MAREA_VmResult UNSIGNED_RESULT{ fixture.MAREA_call("u", { MAREA_fromFloat64(std::ldexp(1.0, 64)) }) };
+
+    EXPECT_EQ(UNSIGNED_RESULT.trap, MAREA_BYTECODE_TRAP_CODE_CONVERT_OUT_OF_RANGE) << "2^64 is above the maximum of uinteger64.";
+
+    EXPECT_FALSE(fixture.MAREA_call("s", { MAREA_fromFloat64(-std::ldexp(1.0, 63)) }).trapped) << "-2^63 is the minimum of sinteger64.";
+}
+
 TEST(MAREAVm, DeepRecursionTrapsWithStackOverflowInsteadOfCrashing)
 {
     GTEST_COUT << "Validating a call chain deeper than the vm's own limit is a defined trap, never a crash." << std::endl;

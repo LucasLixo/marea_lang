@@ -698,7 +698,10 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
                 const MAREA_Float64 MINIMUM = (MAREA_Float64)(MAREA_Sinteger64)MAREA_G_VmKindMinimum(TARGET_KIND);
                 const MAREA_Float64 MAXIMUM = MAREA_G_VmIsSignedKind(TARGET_KIND) ? (MAREA_Float64)(MAREA_Sinteger64)MAREA_G_VmKindMaximum(TARGET_KIND) : (MAREA_Float64)MAREA_G_VmKindMaximum(TARGET_KIND);
 
-                if (isnan(VALUE) || (VALUE < MINIMUM) || (VALUE > MAXIMUM)) {
+                // INFO: a 64-bit maximum rounds up to a power of two as a double, which is already out of range.
+                const MAREA_Boolean ROUNDED_UP = ((TARGET_KIND == MAREA_BYTECODE_NUMBER_KIND_SINTEGER_64) || (TARGET_KIND == MAREA_BYTECODE_NUMBER_KIND_UINTEGER_64));
+
+                if (isnan(VALUE) || (VALUE < MINIMUM) || (VALUE > MAXIMUM) || (ROUNDED_UP && (VALUE == MAXIMUM))) {
                     *outResult = MAREA_G_VmTrapResult(MAREA_BYTECODE_TRAP_CODE_CONVERT_OUT_OF_RANGE);
 
                     return MAREA_VM_EXCEPT_SUCCESS;
