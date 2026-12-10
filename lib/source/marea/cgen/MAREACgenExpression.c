@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 
-#include "marea/internal/base/MAREAStringLiteral.h"
 #include "marea/internal/cgen/MAREACgenInternal.h"
+#include "marea/internal/base/MAREAStringLiteral.h"
 
 #include <locale.h>
 #include <stdlib.h>
