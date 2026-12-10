@@ -43,7 +43,7 @@ Not in this repo yet: the registration macro that exposes a function to the lang
 - Never expose an internal path in a public header.
 - A `.c` or `.h` includes exactly the headers whose symbols it uses and nothing else. Never include a header only to reach another one transitively. There is no umbrella header.
 - Include order: engine headers (core headers first, then the other `marea/...` headers), then standard library headers. System headers that need warning control go between `MAREA_BEGIN_IGNORE_PRAGMA_PACK` and `MAREA_END_IGNORE_PRAGMA`.
-- Not in this repo yet: a force-included settings header, a `marea/Marea.h` umbrella and an automatic include checker.
+- Not in this repo yet: a `marea/Marea.h` umbrella and an automatic include checker.
 
 ## Include guards
 
@@ -74,7 +74,7 @@ Never use a raw keyword or compiler built-in when a `MAREA_` macro for it exists
 - **Warnings:** `MAREA_BEGIN_IGNORE_PRAGMA_PACK`, `MAREA_BEGIN_IGNORE_UNUSED_AND_INIT_WARNINGS`, closed by `MAREA_END_IGNORE_PRAGMA`.
 - **Misc:** `MAREA_IGNORE(expr)`, `MAREA_ARRAY_SIZE(arr)`, `MAREA_STRINGIFY(x)`, `MAREA_CONCATENATE(x,y)`, `MAREA_BUILD_DEBUG` (0 or 1). `MAREA_SHORT_LIFE_BLOCK` is in `marea/base/MAREACTypes.h`.
 
-Not in this repo yet: cast macros (use a plain C cast), `MAREA_CONSTEXPR`, `MAREA_NOEXCEPT`, `MAREA_SPECIALIZATION_INLINE`, `MAREA_EXTERN_MAIN`, platform macros `MAREA_PLATFORM_*`, and every `SETTING_*` source: the headers test `SETTING_BUILD_DEBUG`, `SETTING_USE_STRUCTS_PACKED` and `SETTING_USE_SHORT_LIFE_BLOCK`, but nothing defines them yet, so the default is off. Raw platform defines (`_WIN32`, `__linux__`) stay inside `MAREAMacros.h` until `MAREA_PLATFORM_*` exists.
+Not in this repo yet: cast macros (use a plain C cast), `MAREA_CONSTEXPR`, `MAREA_NOEXCEPT`, `MAREA_SPECIALIZATION_INLINE`, `MAREA_EXTERN_MAIN`, and platform macros `MAREA_PLATFORM_*`. The `SETTING_*` switches the headers test come from the generated, force-included settings header ([cmake-style](../cmake-style/SKILL.md) owns it): `SETTING_BUILD_DEBUG` is on in a Debug configure, `SETTING_USE_STRUCTS_PACKED` and `SETTING_USE_SHORT_LIFE_BLOCK` are off. Raw platform defines (`_WIN32`, `__linux__`) stay inside `MAREAMacros.h` until `MAREA_PLATFORM_*` exists.
 
 ## Mandatory macros on declarations
 
