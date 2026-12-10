@@ -197,20 +197,20 @@
         #endif
     #endif
 
-    #if defined(_MSC_VER)
-        #define MAREA_ASM(symbol)
-        #define MAREA_HAS_ASM_LABEL 0
-    #elif defined(__clang__) || defined(__GNUC__)
-        #define MAREA_ASM(symbol)   __asm__(symbol)
-        #define MAREA_HAS_ASM_LABEL 1
-    #endif
-
     #if !defined(MAREA_ASM)
-        #define MAREA_ASM(symbol)
+        #if !defined(_MSC_VER) && (defined(__clang__) || defined(__GNUC__))
+            #define MAREA_ASM(symbol) __asm__(symbol)
+        #else
+            #define MAREA_ASM(symbol)
+        #endif
     #endif
 
     #if !defined(MAREA_HAS_ASM_LABEL)
-        #define MAREA_HAS_ASM_LABEL 0
+        #if !defined(_MSC_VER) && (defined(__clang__) || defined(__GNUC__))
+            #define MAREA_HAS_ASM_LABEL 1
+        #else
+            #define MAREA_HAS_ASM_LABEL 0
+        #endif
     #endif
 
     #if !defined(MAREA_INLINE_ASM)
@@ -317,16 +317,14 @@
         #endif
     #endif
 
-    #if defined(__GNUC__) && __GNUC__ < 5
-        #define MAREA_THREAD_LOCAL __thread
-    #elif defined(_MSC_VER)
-        #define MAREA_THREAD_LOCAL __declspec(thread)
-    #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L && !defined(__STDC_NO_THREADS__)
-        #define MAREA_THREAD_LOCAL _Thread_local
-    #endif
-
     #if !defined(MAREA_THREAD_LOCAL)
-        #if defined(__GNUC__)
+        #if defined(__GNUC__) && __GNUC__ < 5
+            #define MAREA_THREAD_LOCAL __thread
+        #elif defined(_MSC_VER)
+            #define MAREA_THREAD_LOCAL __declspec(thread)
+        #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L && !defined(__STDC_NO_THREADS__)
+            #define MAREA_THREAD_LOCAL _Thread_local
+        #elif defined(__GNUC__)
             #define MAREA_THREAD_LOCAL __thread
         #else
             #define MAREA_THREAD_LOCAL "MAREA_THREAD_LOCAL: no thread-local storage on this compiler (needs C11, GCC, or MSVC); pre-define MAREA_THREAD_LOCAL to override."
