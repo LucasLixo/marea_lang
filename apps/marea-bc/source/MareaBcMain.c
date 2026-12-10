@@ -10,6 +10,7 @@
 #include "marea/sema/MAREASema.h"
 
 #include "MareaBcDriver.h"
+#include "MareaCommandLine.h"
 #include "MareaLibraryMask.h"
 #include "MareaSettingsBuilder.h"
 #include "MareaTargetDescription.h"
@@ -110,9 +111,12 @@ int main(int argumentCount, char **arguments)
             }
 
             index = index + 1;
-        } else if (strcmp(argument, "--include") == 0 && index + 1 < argumentCount && includeDirectoryCount < MAREA_ARRAY_SIZE(includeDirectories)) {
-            includeDirectories[includeDirectoryCount] = arguments[index + 1];
-            includeDirectoryCount = includeDirectoryCount + 1;
+        } else if (strcmp(argument, "--include") == 0 && index + 1 < argumentCount) {
+            if (!MareaCommandLineAppend(includeDirectories, MAREA_ARRAY_SIZE(includeDirectories), &includeDirectoryCount, arguments[index + 1], "--include", stderr)) {
+                MAREA_ArenaDestroy(argumentArena);
+                return 1;
+            }
+
             index = index + 1;
         } else if (strcmp(argument, "--target-architecture") == 0 && index + 1 < argumentCount) {
             target.architecture = (const MAREA_Character8 *)arguments[index + 1];
@@ -134,9 +138,12 @@ int main(int argumentCount, char **arguments)
             }
 
             index = index + 1;
-        } else if (strcmp(argument, "--target-feature") == 0 && index + 1 < argumentCount && featureCount < MAREA_ARRAY_SIZE(features)) {
-            features[featureCount] = arguments[index + 1];
-            featureCount = featureCount + 1;
+        } else if (strcmp(argument, "--target-feature") == 0 && index + 1 < argumentCount) {
+            if (!MareaCommandLineAppend(features, MAREA_ARRAY_SIZE(features), &featureCount, arguments[index + 1], "--target-feature", stderr)) {
+                MAREA_ArenaDestroy(argumentArena);
+                return 1;
+            }
+
             index = index + 1;
         } else if (strcmp(argument, "--list-settings") == 0) {
             listSettings = MAREA_BOOLEAN_TRUE;
