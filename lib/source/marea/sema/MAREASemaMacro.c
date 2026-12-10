@@ -26,21 +26,21 @@ typedef struct MAREA_G_MacroRule
 
 // INFO: line gives a uinteger32. include_bytes takes its type from the macro that the registry holds for marea.array, so its value is unknown here.
 static const MAREA_G_MacroRule MAREA_G_MACROS[] = {
-    { "assert", MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "debug_assert", MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "unreachable", MAREA_G_MACRO_SHAPE_NONE, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "compile_error", MAREA_G_MACRO_SHAPE_TEXT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "static_assert", MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "include_bytes", MAREA_G_MACRO_SHAPE_TEXT, MAREA_SEMA_MACRO_VALUE_UNKNOWN },
-    { "include_text", MAREA_G_MACRO_SHAPE_TEXT, MAREA_SEMA_MACRO_VALUE_STRING },
-    { "format", MAREA_G_MACRO_SHAPE_FORMAT, MAREA_SEMA_MACRO_VALUE_STRING },
-    { "print", MAREA_G_MACRO_SHAPE_FORMAT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "log", MAREA_G_MACRO_SHAPE_LEVEL_AND_FORMAT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "line", MAREA_G_MACRO_SHAPE_NONE, MAREA_SEMA_MACRO_VALUE_UINTEGER_32 },
-    { "file", MAREA_G_MACRO_SHAPE_NONE, MAREA_SEMA_MACRO_VALUE_STRING },
-    { "namespace", MAREA_G_MACRO_SHAPE_NONE, MAREA_SEMA_MACRO_VALUE_STRING },
+    { .name = "assert", .shape = MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "debug_assert", .shape = MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "unreachable", .shape = MAREA_G_MACRO_SHAPE_NONE, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "compile_error", .shape = MAREA_G_MACRO_SHAPE_TEXT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "static_assert", .shape = MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "include_bytes", .shape = MAREA_G_MACRO_SHAPE_TEXT, .value = MAREA_SEMA_MACRO_VALUE_UNKNOWN },
+    { .name = "include_text", .shape = MAREA_G_MACRO_SHAPE_TEXT, .value = MAREA_SEMA_MACRO_VALUE_STRING },
+    { .name = "format", .shape = MAREA_G_MACRO_SHAPE_FORMAT, .value = MAREA_SEMA_MACRO_VALUE_STRING },
+    { .name = "print", .shape = MAREA_G_MACRO_SHAPE_FORMAT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "log", .shape = MAREA_G_MACRO_SHAPE_LEVEL_AND_FORMAT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "line", .shape = MAREA_G_MACRO_SHAPE_NONE, .value = MAREA_SEMA_MACRO_VALUE_UINTEGER_32 },
+    { .name = "file", .shape = MAREA_G_MACRO_SHAPE_NONE, .value = MAREA_SEMA_MACRO_VALUE_STRING },
+    { .name = "namespace", .shape = MAREA_G_MACRO_SHAPE_NONE, .value = MAREA_SEMA_MACRO_VALUE_STRING },
     // INFO: build_value takes its type from its second argument, so MAREA_SemaMacroTypeOf types it and the value here is unknown.
-    { "build_value", MAREA_G_MACRO_SHAPE_BUILD_VALUE, MAREA_SEMA_MACRO_VALUE_UNKNOWN },
+    { .name = "build_value", .shape = MAREA_G_MACRO_SHAPE_BUILD_VALUE, .value = MAREA_SEMA_MACRO_VALUE_UNKNOWN },
 };
 
 // INFO: the log levels. The language docs do not list them, so this list is an assumption that the user must confirm.
@@ -306,19 +306,19 @@ typedef struct MAREA_G_BuildPrimitive
 } MAREA_G_BuildPrimitive;
 
 static const MAREA_G_BuildPrimitive MAREA_G_BUILD_PRIMITIVES[] = {
-    { "boolean", MAREA_G_BUILD_KIND_BOOLEAN, 0 },
-    { "sinteger8", MAREA_G_BUILD_KIND_SIGNED, 8 },
-    { "sinteger16", MAREA_G_BUILD_KIND_SIGNED, 16 },
-    { "sinteger32", MAREA_G_BUILD_KIND_SIGNED, 32 },
-    { "sinteger64", MAREA_G_BUILD_KIND_SIGNED, 64 },
-    { "uinteger8", MAREA_G_BUILD_KIND_UNSIGNED, 8 },
-    { "uinteger16", MAREA_G_BUILD_KIND_UNSIGNED, 16 },
-    { "uinteger32", MAREA_G_BUILD_KIND_UNSIGNED, 32 },
-    { "uinteger64", MAREA_G_BUILD_KIND_UNSIGNED, 64 },
-    { "float32", MAREA_G_BUILD_KIND_FLOAT, 32 },
-    { "float64", MAREA_G_BUILD_KIND_FLOAT, 64 },
-    { "string", MAREA_G_BUILD_KIND_STRING, 0 },
-    { "character", MAREA_G_BUILD_KIND_CHARACTER, 0 },
+    { .name = "boolean", .kind = MAREA_G_BUILD_KIND_BOOLEAN, .bits = 0 },
+    { .name = "sinteger8", .kind = MAREA_G_BUILD_KIND_SIGNED, .bits = 8 },
+    { .name = "sinteger16", .kind = MAREA_G_BUILD_KIND_SIGNED, .bits = 16 },
+    { .name = "sinteger32", .kind = MAREA_G_BUILD_KIND_SIGNED, .bits = 32 },
+    { .name = "sinteger64", .kind = MAREA_G_BUILD_KIND_SIGNED, .bits = 64 },
+    { .name = "uinteger8", .kind = MAREA_G_BUILD_KIND_UNSIGNED, .bits = 8 },
+    { .name = "uinteger16", .kind = MAREA_G_BUILD_KIND_UNSIGNED, .bits = 16 },
+    { .name = "uinteger32", .kind = MAREA_G_BUILD_KIND_UNSIGNED, .bits = 32 },
+    { .name = "uinteger64", .kind = MAREA_G_BUILD_KIND_UNSIGNED, .bits = 64 },
+    { .name = "float32", .kind = MAREA_G_BUILD_KIND_FLOAT, .bits = 32 },
+    { .name = "float64", .kind = MAREA_G_BUILD_KIND_FLOAT, .bits = 64 },
+    { .name = "string", .kind = MAREA_G_BUILD_KIND_STRING, .bits = 0 },
+    { .name = "character", .kind = MAREA_G_BUILD_KIND_CHARACTER, .bits = 0 },
 };
 
 // INFO: every variant field of the enum needs a default, because no text from the build can give a value for a field (decision 53). A field has the name, the type and an optional default.
