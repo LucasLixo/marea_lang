@@ -381,8 +381,8 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_PrefixContinues(MAREA_IrContext *contex
     return MAREA_IR_EXCEPT_SUCCESS;
 }
 
-// INFO: gives a hidden local the name prefix and its number, and adds one to the counter, so two hidden locals of one kind in one function never share a name. The name ends with a NUL byte, as every reference to it needs.
-static MAREA_IrExcept MAREA_CALL MAREA_G_CreateNumberedName(MAREA_IrContext *context, const MAREA_Character8 *prefix, MAREA_IntegerSize *counter, const MAREA_Character8 **outName)
+// INFO: the one counter of two hidden locals of a kind in one function gives them different numbers. The name ends with a NUL byte, as every reference to it needs.
+MAREA_IrExcept MAREA_CALL MAREA_IrCreateNumberedName(MAREA_IrContext *context, const MAREA_Character8 *prefix, MAREA_IntegerSize *counter, const MAREA_Character8 *suffix, MAREA_IntegerSize suffixLength, const MAREA_Character8 **outName)
 {
     MAREA_Character8 digits[MAREA_G_BOUND_DIGITS];
 
@@ -399,9 +399,14 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_CreateNumberedName(MAREA_IrContext *con
 
     const MAREA_IntegerSize PREFIX_LENGTH = strlen(prefix);
 
+    const MAREA_IntegerSize NUMBERED_LENGTH = (PREFIX_LENGTH + digitCount);
+
+    // INFO: a suffix follows an underscore.
+    const MAREA_IntegerSize TAIL_LENGTH = (suffixLength == MAREA_INTEGER_SIZE(0)) ? MAREA_INTEGER_SIZE(0) : (suffixLength + MAREA_INTEGER_SIZE(1));
+
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(context->arena, ((PREFIX_LENGTH + digitCount) + MAREA_INTEGER_SIZE(1)), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(context->arena, ((NUMBERED_LENGTH + TAIL_LENGTH) + MAREA_INTEGER_SIZE(1)), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_IR_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
@@ -413,7 +418,13 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_CreateNumberedName(MAREA_IrContext *con
         name[(PREFIX_LENGTH + index)] = digits[((digitCount - MAREA_INTEGER_SIZE(1)) - index)];
     }
 
-    name[(PREFIX_LENGTH + digitCount)] = '\0';
+    if (TAIL_LENGTH != MAREA_INTEGER_SIZE(0)) {
+        name[NUMBERED_LENGTH] = '_';
+
+        memcpy((name + (NUMBERED_LENGTH + MAREA_INTEGER_SIZE(1))), suffix, suffixLength);
+    }
+
+    name[(NUMBERED_LENGTH + TAIL_LENGTH)] = '\0';
 
     *outName = name;
 
@@ -423,7 +434,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_CreateNumberedName(MAREA_IrContext *con
 // INFO: gives the next for-range loop of the function the name of its hidden bound, "$last" and its number.
 static MAREA_IrExcept MAREA_CALL MAREA_G_CreateBoundName(MAREA_IrContext *context, const MAREA_Character8 **outName)
 {
-    return MAREA_G_CreateNumberedName(context, MAREA_G_BoundPrefix, &context->loopCount, outName);
+    return MAREA_IrCreateNumberedName(context, MAREA_G_BoundPrefix, &context->loopCount, MAREA_NULLPTR, MAREA_INTEGER_SIZE(0), outName);
 }
 
 // INFO: for name in first .. last do body end becomes BLOCK(LOCAL name = first, LOCAL $lastN = last, WHILE name <= $lastN: body, step), where N is the number of the loop in its function, the outer loop first.
@@ -857,7 +868,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_CreateSwitchScope(MAREA_IrContext *cont
 
     const MAREA_Character8 *name = MAREA_NULLPTR;
 
-    result = MAREA_G_CreateNumberedName(context, MAREA_G_SwitchPrefix, &context->switchCount, &name);
+    result = MAREA_IrCreateNumberedName(context, MAREA_G_SwitchPrefix, &context->switchCount, MAREA_NULLPTR, MAREA_INTEGER_SIZE(0), &name);
 
     if (result != MAREA_IR_EXCEPT_SUCCESS) {
         return result;
@@ -1490,7 +1501,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_HoistReturnValue(MAREA_IrContext *conte
 
     const MAREA_Character8 *name = MAREA_NULLPTR;
 
-    result = MAREA_G_CreateNumberedName(context, MAREA_G_ReturnPrefix, &context->returnCount, &name);
+    result = MAREA_IrCreateNumberedName(context, MAREA_G_ReturnPrefix, &context->returnCount, MAREA_NULLPTR, MAREA_INTEGER_SIZE(0), &name);
 
     if (result != MAREA_IR_EXCEPT_SUCCESS) {
         return result;

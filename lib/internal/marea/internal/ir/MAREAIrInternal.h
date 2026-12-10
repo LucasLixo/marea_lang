@@ -478,6 +478,19 @@ MAREA_BEGIN_EXTERN_C
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_IrExcept MAREA_CALL MAREA_IrLocalReserve(MAREA_IrContext * context, const MAREA_Character8 *text, MAREA_IntegerSize length);
 
     /**
+     * @brief Builds a hidden name in the arena: the prefix, the number of the counter, which then goes up by one,
+     * and, when a suffix is given, an underscore and the suffix. A terminator follows the name.
+     * @param context Context that owns the arena. Must not be null.
+     * @param prefix Start of the name, which begins with a dollar sign.
+     * @param counter Counter of the function. Must not be null.
+     * @param suffix Text that ends the name. May be null when suffixLength is 0.
+     * @param suffixLength Byte length of suffix.
+     * @param outName Receives the name. Must not be null.
+     * @return MAREA_IR_EXCEPT_SUCCESS or ERROR_OUT_OF_MEMORY.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_IrExcept MAREA_CALL MAREA_IrCreateNumberedName(MAREA_IrContext * context, const MAREA_Character8 *prefix, MAREA_IntegerSize * counter, const MAREA_Character8 *suffix, MAREA_IntegerSize suffixLength, const MAREA_Character8 **outName);
+
+    /**
      * @brief Replaces Self by the type it stands for while a default is filled at a call. Any other name, and any name
      * at another time, is left as it is.
      * @param context Context of the run. Must not be null.

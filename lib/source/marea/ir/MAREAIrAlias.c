@@ -3,11 +3,10 @@
 
 #include "marea/internal/ir/MAREAIrInternal.h"
 
-#include <stdio.h>
 #include <string.h>
 
-// INFO: room for "$shadow", the digits of any size, the underscore and the terminator.
-#define MAREA_G_SHADOW_PREFIX_CAPACITY MAREA_INTEGER_SIZE(32)
+// INFO: the start of the name of a declaration that hides another one, "$shadowN_name"; the dollar sign cannot start a source identifier, and N is unique in the function.
+static const MAREA_Character8 MAREA_G_ShadowPrefix[] = "$shadow";
 
 // INFO: the room for the locals in scope before the stack first grows.
 #define MAREA_G_LOCALS_FIRST_CAPACITY MAREA_INTEGER_SIZE(16)
@@ -501,29 +500,6 @@ const MAREA_IrLocalName *MAREA_CALL MAREA_IrLocalFind(const MAREA_IrContext *con
     return MAREA_NULLPTR;
 }
 
-// INFO: the name of a declaration that hides another one, "$shadowN_name": the dollar sign cannot start a source identifier, and N is unique in the function.
-static MAREA_IrExcept MAREA_CALL MAREA_G_CreateShadowName(MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length, const MAREA_Character8 **outName, MAREA_IntegerSize *outLength)
-{
-    const MAREA_IntegerSize CAPACITY = (length + MAREA_G_SHADOW_PREFIX_CAPACITY);
-
-    MAREA_Null memory = MAREA_NULLPTR;
-
-    if (MAREA_ArenaAllocate(context->arena, CAPACITY, MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
-        return MAREA_IR_EXCEPT_ERROR_OUT_OF_MEMORY;
-    }
-
-    MAREA_Character8 *name = memory;
-
-    const int WRITTEN = snprintf(name, CAPACITY, "$shadow%zu_%.*s", context->shadowCount, (int)length, text);
-
-    context->shadowCount = (context->shadowCount + MAREA_INTEGER_SIZE(1));
-
-    *outName = name;
-    *outLength = (MAREA_IntegerSize)WRITTEN;
-
-    return MAREA_IR_EXCEPT_SUCCESS;
-}
-
 // INFO: puts one entry on top of the stack of the locals in scope, growing the stack in the arena.
 static MAREA_IrExcept MAREA_CALL MAREA_G_PushLocal(MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
 {
@@ -562,11 +538,13 @@ MAREA_IrExcept MAREA_CALL MAREA_IrLocalDeclare(MAREA_IrContext *context, const M
     MAREA_IntegerSize nameLength = length;
 
     if (MAREA_IrLocalFind(context, text, length) != MAREA_NULLPTR) {
-        const MAREA_IrExcept result = MAREA_G_CreateShadowName(context, text, length, &name, &nameLength);
+        const MAREA_IrExcept result = MAREA_IrCreateNumberedName(context, MAREA_G_ShadowPrefix, &context->shadowCount, text, length, &name);
 
         if (result != MAREA_IR_EXCEPT_SUCCESS) {
             return result;
         }
+
+        nameLength = strlen(name);
     }
 
     const MAREA_IrExcept result = MAREA_G_PushLocal(context, text, length, name, nameLength);
