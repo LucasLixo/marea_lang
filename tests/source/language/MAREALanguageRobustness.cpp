@@ -231,6 +231,14 @@ namespace
             return "namespace main;\nconstant x: sinteger32 = 1" + MAREA_repeat(" + 1", depth) + ";\n";
         }
 
+        if (shape == "calls") {
+            return "namespace main;\nconstant x: sinteger32 = f" + MAREA_repeat("()", depth) + ";\n";
+        }
+
+        if (shape == "indexes") {
+            return "namespace main;\nconstant x: sinteger32 = a" + MAREA_repeat("[0]", depth) + ";\n";
+        }
+
         if (shape == "blocks") {
             return "namespace main;\nfunction f()\n" + MAREA_repeat("do\n", depth) + MAREA_repeat("end\n", depth) + "end\n";
         }
@@ -250,7 +258,7 @@ namespace
         return "namespace main;\nfunction f(values: " + MAREA_repeat("c.array<", depth);
     }
 
-    const std::vector<std::string> SHAPES{ "parentheses", "unary", "binary", "blocks", "if", "generic-arguments", "unclosed-parentheses", "unclosed-generic-arguments" };
+    const std::vector<std::string> SHAPES{ "parentheses", "unary", "binary", "calls", "indexes", "blocks", "if", "generic-arguments", "unclosed-parentheses", "unclosed-generic-arguments" };
 
     // Collects the failure of each case, so one run lists every defect.
     class MAREA_Sweep
@@ -378,14 +386,20 @@ TEST(MAREALanguageRobustness, TenThousandParenthesesAndUnaryOperatorsReturn)
     }
 }
 
-// INFO: each test below breaks a stage today, so it is disabled; its issue is named on the line above it.
-
-// BUG: issue #192
-TEST(MAREALanguageRobustness, DISABLED_KnownDefectBinaryChainOf100000OperatorsOverflowsTheStack)
+TEST(MAREALanguageRobustness, BinaryChainOf100000OperatorsReturns)
 {
-    GTEST_COUT << "Defect: a chain of 100000 binary operators crashes sema with a stack overflow." << std::endl;
+    GTEST_COUT << "Validating a chain of 100000 binary operators returns inside the shape limit with valid lines." << std::endl;
 
     MAREA_runShape("binary", 100000);
+}
+
+TEST(MAREALanguageRobustness, CallAndIndexChainsOf100000Return)
+{
+    GTEST_COUT << "Validating a chain of 100000 calls and a chain of 100000 indexes return inside the shape limit with valid lines." << std::endl;
+
+    for (const char *shape : { "calls", "indexes" }) {
+        MAREA_runShape(shape, 100000);
+    }
 }
 
 TEST(MAREALanguageRobustness, GenericArgumentsNested10000ReturnInTime)

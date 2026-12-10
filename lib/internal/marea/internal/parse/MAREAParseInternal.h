@@ -18,7 +18,9 @@
 MAREA_BEGIN_EXTERN_C
 
     /**
-     * @brief Body of the opaque MAREA_AstNode. text points into the lexed source and is not owned.
+     * @brief Body of the opaque MAREA_AstNode. text points into the lexed source and is not owned. height
+     * is the count of node levels below the node: 0 for a node with no child, else one more than the
+     * tallest child at the time that child was appended.
      */
     struct MAREA_AstNode
     {
@@ -29,8 +31,10 @@ MAREA_BEGIN_EXTERN_C
         MAREA_IntegerSize childCapacity;
         MAREA_Uinteger32 textLength;
         MAREA_Uinteger32 flags;
+        MAREA_Uinteger32 height;
         MAREA_TokenKind operatorKind;
         MAREA_AstKind kind;
+        MAREA_Uinteger8 padding[4];
     };
 
     /**
@@ -80,6 +84,11 @@ MAREA_BEGIN_EXTERN_C
 
     #if !defined(MAREA_PARSE_DEPTH_LIMIT)
         #define MAREA_PARSE_DEPTH_LIMIT MAREA_UINTEGER_32(256)
+    #endif
+
+    // INFO: a left-deep chain is built in a loop, not by recursion, so its height is limited apart from the depth; every later stage walks the tree by recursion.
+    #if !defined(MAREA_PARSE_HEIGHT_LIMIT)
+        #define MAREA_PARSE_HEIGHT_LIMIT MAREA_UINTEGER_32(4096)
     #endif
 
     /**
@@ -165,6 +174,13 @@ MAREA_BEGIN_EXTERN_C
      * @brief Leaves a nesting level entered with MAREA_ParseEnter.
      */
     MAREA_EXTERN_DECL void MAREA_CALL MAREA_ParseLeave(MAREA_ParseState * state);
+
+    /**
+     * @brief Tells whether a node built by a chain loop is taller than MAREA_PARSE_HEIGHT_LIMIT. When it is,
+     * it reports RECURSION_TOO_DEEP at the current token; the caller must then give an error node for the
+     * whole chain. A null node is never too tall.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_ParseIsTooTall(MAREA_ParseState * state, const MAREA_AstNode *node);
 
     /**
      * @brief Tells whether kind starts a top level item or a statement, so recovery stops before it.

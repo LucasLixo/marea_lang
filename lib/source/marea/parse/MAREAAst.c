@@ -116,6 +116,7 @@ MAREA_AstExcept MAREA_CALL MAREA_AstNodeCreate(MAREA_Arena *arena, MAREA_AstKind
     node->childCapacity = MAREA_INTEGER_SIZE(0);
     node->textLength = (MAREA_Uinteger32)textLength;
     node->flags = MAREA_UINTEGER_32(0);
+    node->height = MAREA_UINTEGER_32(0);
     node->operatorKind = MAREA_TOKEN_KIND_ERROR;
     node->kind = kind;
 
@@ -159,6 +160,10 @@ MAREA_AstExcept MAREA_CALL MAREA_AstNodeAppendChild(MAREA_Arena *arena, MAREA_As
 
     parent->children[parent->childCount] = child;
     parent->childCount = (parent->childCount + MAREA_INTEGER_SIZE(1));
+
+    if (child->height >= parent->height) {
+        parent->height = (child->height + MAREA_UINTEGER_32(1));
+    }
 
     return MAREA_AST_EXCEPT_SUCCESS;
 }

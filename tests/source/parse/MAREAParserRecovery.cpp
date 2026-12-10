@@ -153,11 +153,11 @@ TEST(MAREAParserRecovery, SpareHalfOfAShiftIsReportedAtItsOwnByte)
 
 TEST(MAREAParserRecovery, LongFlatChainsDoNotCrash)
 {
-    GTEST_COUT << "Validating a chain of 5000 additions and a block of 5000 statements parse and dump." << std::endl;
+    GTEST_COUT << "Validating a chain of 4000 additions and a block of 5000 statements parse and dump." << std::endl;
 
     std::string chain{ "a" };
 
-    for (int index{ 0 }; index < 5000; ++index) {
+    for (int index{ 0 }; index < 4000; ++index) {
         chain += " + a";
     }
 
