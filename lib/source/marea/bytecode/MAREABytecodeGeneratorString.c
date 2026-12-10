@@ -7,8 +7,7 @@
 
 #include <string.h>
 
-// INFO: a string is an immutable slice of static text. Its value is a tuple of two words, the address of the text
-// and its length, so the paths of a tuple carry it; the text of a literal is a string of the pool.
+// INFO: a string value is a tuple of two words, the address of static text and its length, so the paths of a tuple carry it.
 
 // INFO: the vm keeps an address in 64 bits, so a string of the bytecode has the layout of 8-byte pointers.
 #define MAREA_G_VM_POINTER_SIZE MAREA_UINTEGER_64(8)
