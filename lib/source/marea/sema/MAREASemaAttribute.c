@@ -136,6 +136,9 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ParseInteger(const MAREA_AstNode *node, 
     if ((LENGTH > 2) && (text[0] == '0') && ((text[1] == 'x') || (text[1] == 'X'))) {
         base = 16;
         index = 2;
+    } else if ((LENGTH > 2) && (text[0] == '0') && (text[1] == 'b')) {
+        base = 2;
+        index = 2;
     }
 
     MAREA_Uinteger64 value = 0;
@@ -161,7 +164,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ParseInteger(const MAREA_AstNode *node, 
             return MAREA_BOOLEAN_FALSE;
         }
 
-        if (value > ((MAREA_UINTEGER_64_MAXIMUM - digit) / base)) {
+        if ((digit >= base) || (value > ((MAREA_UINTEGER_64_MAXIMUM - digit) / base))) {
             return MAREA_BOOLEAN_FALSE;
         }
 
