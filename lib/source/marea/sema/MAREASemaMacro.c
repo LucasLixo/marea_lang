@@ -1082,6 +1082,11 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMacroIncludedFile(const MAREA_SemaContext 
         return MAREA_SEMA_EXCEPT_SUCCESS;
     }
 
+    // ERROR: a total that does not fit in MAREA_IntegerSize would allocate a small block and then copy past it.
+    if ((file.size > (MAREA_INTEGER_SIZE_MAXIMUM - sizeof(MAREA_SemaIncludedFile))) || (file.pathLength > ((MAREA_INTEGER_SIZE_MAXIMUM - sizeof(MAREA_SemaIncludedFile)) - file.size))) {
+        return MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;
+    }
+
     MAREA_Null memory = MAREA_NULLPTR;
 
     // INFO: one block holds the record, then the bytes, then the path.

@@ -7,6 +7,8 @@
 
 #include "tests/MAREASemaCallerHelpers.hpp"
 
+#include "marea/internal/sema/MAREASemaInternal.h"
+
 namespace
 {
     using Codes = std::vector<MAREA_Uinteger32>;
@@ -32,6 +34,48 @@ namespace
     std::string MAREA_function(const std::string &imports, const std::string &body)
     {
         return "namespace main;\n" + imports + "function check()\n" + body + "\nend\n";
+    }
+
+    // INFO: a size so large that the record, the bytes and the path of one included file do not fit in MAREA_IntegerSize.
+    constexpr MAREA_IntegerSize MAREA_HUGE_SIZE{ MAREA_INTEGER_SIZE_MAXIMUM - MAREA_INTEGER_SIZE(8) };
+
+    constexpr MAREA_Character8 MAREA_HUGE_PATH[]{ "huge/sixteen.bin" };
+
+    MAREA_Boolean MAREA_CALL MAREA_hugeSize(MAREA_Null, const MAREA_Character8 *, MAREA_IntegerSize, MAREA_IntegerSize *outSize)
+    {
+        *outSize = MAREA_HUGE_SIZE;
+
+        return MAREA_BOOLEAN_TRUE;
+    }
+
+    MAREA_Boolean MAREA_CALL MAREA_hugeLoad(MAREA_Null, const MAREA_Character8 *, MAREA_IntegerSize, MAREA_SemaIncludedFile *outFile)
+    {
+        static const MAREA_Byte BYTES[1]{ 0 };
+
+        *outFile = MAREA_SemaIncludedFile{ BYTES, MAREA_HUGE_SIZE, MAREA_HUGE_PATH, MAREA_INTEGER_SIZE(16) };
+
+        return MAREA_BOOLEAN_TRUE;
+    }
+
+    const MAREA_AstNode *MAREA_firstOfKind(const MAREA_AstNode *node, MAREA_AstKind kind)
+    {
+        if ((node == nullptr) || (MAREA_AstNodeGetKind(node) == kind)) {
+            return node;
+        }
+
+        for (MAREA_IntegerSize index{ 0 }; index < MAREA_AstNodeGetChildCount(node); ++index) {
+            const MAREA_AstNode *child{ nullptr };
+
+            MAREA_IGNORE(MAREA_AstNodeGetChildAt(node, index, &child));
+
+            const MAREA_AstNode *found{ MAREA_firstOfKind(child, kind) };
+
+            if (found != nullptr) {
+                return found;
+            }
+        }
+
+        return nullptr;
     }
 } // namespace
 
@@ -191,4 +235,25 @@ TEST(MAREASemaRegisteredMacros, TheTypedTreeIsBuiltForAProgramWithAQualifiedMacr
 
     EXPECT_EQ(MAREA_SemaBuildTypedAst(run.fixture.context, run.fixture.parser.root, &root), MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS) << "The typed tree must be built.";
     EXPECT_NE(root, nullptr) << "The typed tree must have a root.";
+}
+
+TEST(MAREASemaRegisteredMacros, AnIncludedFileTooLargeToKeepIsOutOfMemory)
+{
+    GTEST_COUT << "Validating a file whose size and path do not fit in one block is ERROR_OUT_OF_MEMORY, not a short block." << std::endl;
+
+    MAREA_CallerRun run(MAREA_function("require marea.array;\n", "    marea.array.include_bytes!(\"huge.bin\");"), MAREA_withFiles());
+
+    const MAREA_SemaIncludeResolver RESOLVER{ &MAREA_hugeSize, nullptr, &MAREA_hugeLoad };
+
+    ASSERT_EQ(MAREA_SemaContextSetIncludeResolver(run.fixture.context, &RESOLVER), MAREA_SEMA_EXCEPT_SUCCESS) << "The resolver must be set.";
+
+    const MAREA_AstNode *call{ MAREA_firstOfKind(run.fixture.parser.root, MAREA_AST_KIND_MACRO_CALL) };
+
+    ASSERT_NE(call, nullptr) << "The program must hold the macro call.";
+
+    const MAREA_SemaIncludedFile *file{ nullptr };
+
+    EXPECT_EQ(MAREA_SemaMacroIncludedFile(run.fixture.context, call, &file), MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY) << "The sum of the sizes must be refused.";
+
+    EXPECT_EQ(file, nullptr) << "No file must be given.";
 }
