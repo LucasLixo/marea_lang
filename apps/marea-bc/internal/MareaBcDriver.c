@@ -318,12 +318,3 @@ MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libra
     MAREA_ArenaDestroy(arena);
     return result;
 }
-
-void MareaBcDriverListSettings(MAREA_SemaSettings settings, FILE *outStream)
-{
-    MAREA_IntegerSize index;
-
-    for (index = 0; index < settings.count; index = index + 1) {
-        fprintf(outStream, "%s=%s\n", settings.pairs[index].name, settings.pairs[index].value);
-    }
-}

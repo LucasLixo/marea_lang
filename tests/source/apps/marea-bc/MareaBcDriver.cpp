@@ -165,34 +165,6 @@ TEST_F(MareaBcDriverExamplesTest, DumpIrPrintsTheModuleHeader)
     ASSERT_NE(std::string(firstLine).find("MODULE"), std::string::npos);
 }
 
-TEST(MareaBcDriver, ListSettingsPrintsEveryPair)
-{
-    MAREA_SemaSetting pairs[2] = {
-        { reinterpret_cast<const MAREA_Character8 *>("DEBUG"), reinterpret_cast<const MAREA_Character8 *>("true") },
-        { reinterpret_cast<const MAREA_Character8 *>("LEVEL"), reinterpret_cast<const MAREA_Character8 *>("3") },
-    };
-    MAREA_SemaSettings settings{};
-    settings.pairs = pairs;
-    settings.count = 2;
-
-    const std::string outputPath = MAREA_scratchPath("-settings.txt");
-    std::FILE *outFile = std::fopen(outputPath.c_str(), "wb");
-    ASSERT_NE(outFile, nullptr);
-
-    MareaBcDriverListSettings(settings, outFile);
-    std::fclose(outFile);
-
-    std::FILE *readBack = std::fopen(outputPath.c_str(), "rb");
-    ASSERT_NE(readBack, nullptr);
-    char contents[256] = { 0 };
-    std::size_t read = std::fread(contents, 1, sizeof(contents) - 1, readBack);
-    contents[read] = '\0';
-    std::fclose(readBack);
-
-    ASSERT_NE(std::string(contents).find("DEBUG=true"), std::string::npos);
-    ASSERT_NE(std::string(contents).find("LEVEL=3"), std::string::npos);
-}
-
 TEST(MareaBcDriver, DumpIrGivesTheBuildSettingsToSema)
 {
     MAREA_SemaTarget target{};

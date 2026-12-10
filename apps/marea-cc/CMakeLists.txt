@@ -10,7 +10,7 @@ endif()
 set_property(GLOBAL PROPERTY MareaAppsMareaCcGuard ON)
 unset(TEMP_GUARD_SET)
 
-# marea-cc-driver: the testable internal pipeline (generate-c/compile/list-settings), linked by the
+# marea-cc-driver: the testable internal pipeline (generate-c/compile), linked by the
 # real executable below and by marea_tests through its own internal/ header.
 file(GLOB_RECURSE MAREA_APPS_MAREA_CC_DRIVER_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/internal/*.c")
 

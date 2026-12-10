@@ -3,6 +3,9 @@
 
 #include "tests/dependencies.hpp"
 
+#include <cstdio>
+#include <string>
+
 #include "MareaSettingsBuilder.h"
 
 namespace
@@ -64,4 +67,33 @@ TEST_F(MareaSettingsBuilderTest, RejectsNullArguments)
 {
     ASSERT_FALSE(MareaSettingsBuilderAddPair(nullptr, reinterpret_cast<const MAREA_Character8 *>("A=1")));
     ASSERT_FALSE(MareaSettingsBuilderAddPair(&builder, nullptr));
+}
+
+TEST(MareaSettingsBuilder, ListPrintsEveryPair)
+{
+    GTEST_COUT << "Validating the listing of --list-settings prints each name=value pair." << std::endl;
+
+    MAREA_SemaSetting pairs[2] = {
+        { reinterpret_cast<const MAREA_Character8 *>("DEBUG"), reinterpret_cast<const MAREA_Character8 *>("true") },
+        { reinterpret_cast<const MAREA_Character8 *>("LEVEL"), reinterpret_cast<const MAREA_Character8 *>("3") },
+    };
+    MAREA_SemaSettings settings{};
+    settings.pairs = pairs;
+    settings.count = 2;
+
+    std::FILE *outFile{ std::tmpfile() };
+
+    ASSERT_NE(outFile, nullptr) << "The output of the test must open.";
+
+    MareaSettingsBuilderList(settings, outFile);
+
+    char contents[256]{};
+
+    std::rewind(outFile);
+
+    const std::size_t READ{ std::fread(contents, 1, sizeof(contents) - 1, outFile) };
+
+    std::fclose(outFile);
+
+    EXPECT_EQ(std::string(contents, READ), "DEBUG=true\nLEVEL=3\n") << "Each pair must be one line, in order.";
 }

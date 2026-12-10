@@ -160,7 +160,7 @@ int main(int argumentCount, char **arguments)
     MareaTargetDescriptionApplyFeatures(&target, (const MAREA_Character8 *const *)features, featureCount);
 
     if (listSettings) {
-        MareaBcDriverListSettings(MareaSettingsBuilderBuild(&settingsBuilder), stdout);
+        MareaSettingsBuilderList(MareaSettingsBuilderBuild(&settingsBuilder), stdout);
         MAREA_ArenaDestroy(argumentArena);
         return 0;
     }

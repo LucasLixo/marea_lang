@@ -4,6 +4,8 @@
 #if !defined(MAREA_APPS_SHARED_MAREASETTINGSBUILDER_H)
     #define MAREA_APPS_SHARED_MAREASETTINGSBUILDER_H
 
+    #include <stdio.h>
+
     #include "marea/base/MAREACTypes.h"
     #include "marea/base/MAREAArena.h"
     #include "marea/sema/MAREASema.h"
@@ -45,6 +47,16 @@ MAREA_BEGIN_EXTERN_C
      * @return The settings, valid for as long as the builder's arena is.
      */
     MAREA_SemaSettings MareaSettingsBuilderBuild(const MareaSettingsBuilder *builder);
+
+    /**
+     * @brief Lists every name=value pair of settings to outStream, one per line, for --list-settings of
+     * both tools. This is a close approximation: the typed-AST accessor API does not yet give a
+     * build_value! call site back, so this lists every setting name given on the command line instead of
+     * every build_value! call that the compiled unit makes.
+     * @param settings Settings to list.
+     * @param outStream Stream the listing is printed to. Must not be null.
+     */
+    void MareaSettingsBuilderList(MAREA_SemaSettings settings, FILE * outStream);
 
 MAREA_END_EXTERN_C
 

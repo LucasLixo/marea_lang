@@ -82,14 +82,6 @@ MAREA_BEGIN_EXTERN_C
      */
     MAREA_Boolean MareaCcDriverRunCommand(const char *command, FILE *errorStream);
 
-    /**
-     * @brief Lists every name=value pair of settings to outStream, one per line - the same close,
-     * honest approximation MareaBcDriverListSettings documents.
-     * @param settings Settings to list.
-     * @param outStream Stream the listing is printed to. Must not be null.
-     */
-    void MareaCcDriverListSettings(MAREA_SemaSettings settings, FILE * outStream);
-
 MAREA_END_EXTERN_C
 
 #endif /* MAREA_APPS_MAREACC_MAREACCDRIVER_H */
