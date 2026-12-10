@@ -93,6 +93,31 @@ TEST(MAREALexContext, DefaultFileName)
     MAREA_ArenaDestroy(arena);
 }
 
+TEST(MAREALexContext, GetFileNameAfterANullNameIsTheDefault)
+{
+    GTEST_COUT << "Validating a null file name puts the context back on \"<source>\"." << std::endl;
+
+    MAREA_Arena *arena{ nullptr };
+
+    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS) << "MAREA_ArenaCreate must succeed.";
+
+    MAREA_DiagnosticSink *sink{ nullptr };
+
+    ASSERT_EQ(MAREA_DiagnosticSinkCreate(arena, &sink), MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) << "MAREA_DiagnosticSinkCreate must succeed.";
+
+    MAREA_LexContext *context{ nullptr };
+
+    ASSERT_EQ(MAREA_LexContextCreate(arena, sink, &context), MAREA_LEX_EXCEPT_SUCCESS) << "MAREA_LexContextCreate must succeed.";
+
+    ASSERT_EQ(MAREA_LexContextSetFileName(context, "example.marea"), MAREA_LEX_EXCEPT_SUCCESS) << "MAREA_LexContextSetFileName must succeed.";
+
+    ASSERT_EQ(MAREA_LexContextSetFileName(context, nullptr), MAREA_LEX_EXCEPT_SUCCESS) << "A null name is accepted.";
+
+    EXPECT_STREQ(MAREA_LexContextGetFileName(context), "<source>") << "A null name gives the default file name.";
+
+    MAREA_ArenaDestroy(arena);
+}
+
 TEST(MAREALexContext, SetFileNameRejectsNullContext)
 {
     GTEST_COUT << "Validating MAREA_LexContextSetFileName rejects a null context." << std::endl;

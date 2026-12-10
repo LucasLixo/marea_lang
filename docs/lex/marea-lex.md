@@ -46,7 +46,8 @@ a zeroed position, count 0). A zero-length source is valid and gives only the `E
 
 The file name is kept as given, never copied, and goes in the position of every token and
 diagnostic. Later stages read it (the `sema` path rule uses it), so give a project relative path.
-`MAREA_LexContextSetFileName` accepts a null name (not rejected by the code).
+A null name given to `MAREA_LexContextSetFileName` puts the context back on the default,
+`"<source>"`.
 
 ## Source text
 
@@ -161,6 +162,8 @@ The C names are `MAREA_LEX_DIAGNOSTIC_CODE_<NAME>`.
 
 ## Gaps
 
+- `column` is 32-bit and a source may hold `UINT32_MAX` bytes. When all of them are on one line, the
+  column of the `END_OF_FILE` token wraps to 0. This is a limit, not checked and not tested.
 - The lexer never splits `>>`, by decision: the parser splits it in a type argument list. A consumer of
   the token list that reads types itself has to do the same.
 - There is no block comment; only `--` to the end of the line. This is a decision, not a missing
