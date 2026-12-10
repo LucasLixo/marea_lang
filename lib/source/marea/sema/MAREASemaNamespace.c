@@ -502,37 +502,23 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckImportMember(MAREA_SemaContext *
         return result;
     }
 
-    if (MAREA_G_MemberResolves(path, namespaceResult, namespaceRoot) == MAREA_BOOLEAN_FALSE) {
-        const MAREA_Character8 *full = MAREA_NULLPTR;
+    const MAREA_Character8 *full = MAREA_NULLPTR;
 
-        MAREA_IntegerSize fullLength = 0;
+    MAREA_IntegerSize fullLength = 0;
 
-        result = MAREA_G_JoinDotted(context, namespaceText, namespaceLength, original, originalLength, &full, &fullLength);
+    result = MAREA_G_JoinDotted(context, namespaceText, namespaceLength, original, originalLength, &full, &fullLength);
 
-        if (result == MAREA_SEMA_EXCEPT_SUCCESS) {
-            result = MAREA_G_ReportUnresolved(context, kind, MAREA_AstNodeGetPosition(member), full, fullLength);
-        }
-
-        if (result != MAREA_SEMA_EXCEPT_SUCCESS) {
-            return result;
-        }
+    if ((result == MAREA_SEMA_EXCEPT_SUCCESS) && (MAREA_G_MemberResolves(path, namespaceResult, namespaceRoot) == MAREA_BOOLEAN_FALSE)) {
+        result = MAREA_G_ReportUnresolved(context, kind, MAREA_AstNodeGetPosition(member), full, fullLength);
     }
 
     // INFO: a member makes its full path legal; only a member with an alias binds a name.
-    {
-        const MAREA_Character8 *covered = MAREA_NULLPTR;
+    if (result == MAREA_SEMA_EXCEPT_SUCCESS) {
+        result = MAREA_SemaCoverAdd(context, kind, MAREA_AstNodeGetPosition(member), full, fullLength);
+    }
 
-        MAREA_IntegerSize coveredLength = 0;
-
-        result = MAREA_G_JoinDotted(context, namespaceText, namespaceLength, original, originalLength, &covered, &coveredLength);
-
-        if (result == MAREA_SEMA_EXCEPT_SUCCESS) {
-            result = MAREA_SemaCoverAdd(context, kind, MAREA_AstNodeGetPosition(member), covered, coveredLength);
-        }
-
-        if ((result != MAREA_SEMA_EXCEPT_SUCCESS) || (alias == MAREA_NULLPTR)) {
-            return result;
-        }
+    if ((result != MAREA_SEMA_EXCEPT_SUCCESS) || (alias == MAREA_NULLPTR)) {
+        return result;
     }
 
     if (localName == alias) {

@@ -114,13 +114,7 @@ static const MAREA_G_AttributeRule MAREA_G_RULES[MAREA_G_RULE_COUNT] = {
 
 static MAREA_Boolean MAREA_CALL MAREA_G_TextIs(const MAREA_AstNode *node, const MAREA_Character8 *text)
 {
-    const MAREA_IntegerSize LENGTH = strlen(text);
-
-    if (MAREA_AstNodeGetTextLength(node) != LENGTH) {
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    return (memcmp(MAREA_AstNodeGetText(node), text, LENGTH) == 0) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return MAREA_SemaTextEquals(MAREA_AstNodeGetText(node), MAREA_AstNodeGetTextLength(node), text, strlen(text));
 }
 
 static MAREA_Boolean MAREA_CALL MAREA_G_ParseInteger(const MAREA_AstNode *node, MAREA_Uinteger64 *outValue)
@@ -133,7 +127,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ParseInteger(const MAREA_AstNode *node, 
 
     MAREA_Uinteger64 base = 10;
 
-    if ((LENGTH > 2) && (text[0] == '0') && ((text[1] == 'x') || (text[1] == 'X'))) {
+    if ((LENGTH > 2) && (text[0] == '0') && (text[1] == 'x')) {
         base = 16;
         index = 2;
     } else if ((LENGTH > 2) && (text[0] == '0') && (text[1] == 'b')) {
