@@ -3,8 +3,6 @@
 
 #include "marea/internal/sema/MAREASemaInternal.h"
 
-#include <string.h>
-
 typedef enum MAREA_G_BranchKind
 {
     MAREA_G_BRANCH_KIND_NONE = MAREA_UINTEGER_8(0),
@@ -164,7 +162,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_PathOf(const MAREA_AstNode *chain, MAREA
 
     while (MAREA_G_IsChain(cursor) == MAREA_BOOLEAN_TRUE) {
         depth += 1;
-        cursor = MAREA_SemaChildAt(cursor, 0);
+        cursor = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(cursor, 0));
     }
 
     if ((MAREA_G_IsIdentifier(cursor) == MAREA_BOOLEAN_FALSE) || (depth == 0) || (depth > MAREA_G_PATH_LIMIT)) {
@@ -178,29 +176,33 @@ static MAREA_Boolean MAREA_CALL MAREA_G_PathOf(const MAREA_AstNode *chain, MAREA
 
     for (MAREA_IntegerSize index = depth; index > 0; --index) {
         outPath->segments[(index - 1)] = cursor;
-        cursor = MAREA_SemaChildAt(cursor, 0);
+        cursor = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(cursor, 0));
     }
 
     return MAREA_BOOLEAN_TRUE;
 }
 
-// INFO: an index is equal only when both are integer literals of one text, so a computed index never equals another one and a use is never rejected on a guess.
+// INFO: an index is equal only when both are integer literals of one value, so a computed index never equals another one and a use is never rejected on a guess.
 static MAREA_Boolean MAREA_CALL MAREA_G_SegmentEquals(const MAREA_AstNode *left, const MAREA_AstNode *right)
 {
     if (MAREA_AstNodeGetKind(left) != MAREA_AstNodeGetKind(right)) {
         return MAREA_BOOLEAN_FALSE;
     }
 
-    const MAREA_AstNode *leftKey = MAREA_SemaChildAt(left, 1);
+    const MAREA_AstNode *leftKey = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(left, 1));
 
-    const MAREA_AstNode *rightKey = MAREA_SemaChildAt(right, 1);
+    const MAREA_AstNode *rightKey = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(right, 1));
 
     if ((leftKey == MAREA_NULLPTR) || (rightKey == MAREA_NULLPTR)) {
         return MAREA_BOOLEAN_FALSE;
     }
 
-    if ((MAREA_AstNodeGetKind(left) == MAREA_AST_KIND_INDEX_ACCESS) && ((MAREA_AstNodeGetKind(leftKey) != MAREA_AST_KIND_INTEGER_LITERAL) || (MAREA_AstNodeGetKind(rightKey) != MAREA_AST_KIND_INTEGER_LITERAL))) {
-        return MAREA_BOOLEAN_FALSE;
+    if (MAREA_AstNodeGetKind(left) == MAREA_AST_KIND_INDEX_ACCESS) {
+        MAREA_Uinteger64 leftValue = 0;
+
+        MAREA_Uinteger64 rightValue = 0;
+
+        return ((MAREA_SemaReadIntegerLiteral(leftKey, &leftValue) == MAREA_BOOLEAN_TRUE) && (MAREA_SemaReadIntegerLiteral(rightKey, &rightValue) == MAREA_BOOLEAN_TRUE) && (leftValue == rightValue)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
     }
 
     return MAREA_SemaTextEquals(MAREA_AstNodeGetText(leftKey), MAREA_AstNodeGetTextLength(leftKey), MAREA_AstNodeGetText(rightKey), MAREA_AstNodeGetTextLength(rightKey));
@@ -309,14 +311,8 @@ static MAREA_Boolean MAREA_CALL MAREA_G_MovesForEachElement(const MAREA_SemaCont
 {
     const MAREA_AstNode *loop = MAREA_G_ForEachOf(context, name);
 
-    // INFO: with a key and a value name the collection is a table, whose element type is not read here. The reference table also lists a name that is the collection, so the name must be the loop name.
+    // INFO: with a key and a value name the collection is a table, whose element type is not read here.
     if ((loop == MAREA_NULLPTR) || (MAREA_AstNodeGetChildCount(loop) != 3)) {
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    const MAREA_AstNode *loopName = MAREA_SemaChildAt(loop, 0);
-
-    if (MAREA_SemaTextEquals(MAREA_AstNodeGetText(loopName), MAREA_AstNodeGetTextLength(loopName), MAREA_AstNodeGetText(name), MAREA_AstNodeGetTextLength(name)) == MAREA_BOOLEAN_FALSE) {
         return MAREA_BOOLEAN_FALSE;
     }
 
@@ -415,6 +411,17 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveCheckUse(MAREA_SemaContext *context, c
         return MAREA_SEMA_EXCEPT_ERROR_NULL_POINTER;
     }
 
+    // INFO: the outermost parentheses judge what they hold at their own place, so the node inside is not judged a second time.
+    if ((parent != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(parent) == MAREA_AST_KIND_PARENTHESIZED_EXPRESSION)) {
+        return MAREA_SEMA_EXCEPT_SUCCESS;
+    }
+
+    node = MAREA_SemaUnparenthesize(node);
+
+    if (node == MAREA_NULLPTR) {
+        return MAREA_SEMA_EXCEPT_SUCCESS;
+    }
+
     if ((MAREA_G_IsChainTop(node, parent, parentIndex) == MAREA_BOOLEAN_TRUE) && ((MAREA_G_IsValuePosition(parent, parentIndex) == MAREA_BOOLEAN_TRUE) || (MAREA_G_IsMove(parent) == MAREA_BOOLEAN_TRUE))) {
         return MAREA_G_CheckPartUse(context, node, parent, parentIndex);
     }
@@ -451,7 +458,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveCheckUse(MAREA_SemaContext *context, c
 void MAREA_CALL MAREA_SemaMoveRecord(MAREA_SemaContext *context, const MAREA_AstNode *node)
 {
     if (MAREA_G_IsMove(node) == MAREA_BOOLEAN_TRUE) {
-        const MAREA_AstNode *operand = MAREA_SemaChildAt(node, 0);
+        const MAREA_AstNode *operand = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(node, 0));
 
         if (MAREA_G_IsChain(operand) == MAREA_BOOLEAN_TRUE) {
             MAREA_G_RecordPart(context, operand);
@@ -477,7 +484,7 @@ void MAREA_CALL MAREA_SemaMoveRecord(MAREA_SemaContext *context, const MAREA_Ast
 
     // INFO: a plain assignment to the whole local gives it a new value, so it is live again once the right side was read.
     if ((MAREA_AstNodeGetKind(node) == MAREA_AST_KIND_ASSIGNMENT) && (MAREA_AstNodeGetOperator(node) == MAREA_TOKEN_KIND_EQUAL)) {
-        const MAREA_AstNode *target = MAREA_SemaChildAt(node, 0);
+        const MAREA_AstNode *target = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(node, 0));
 
         if (MAREA_G_IsChain(target) == MAREA_BOOLEAN_TRUE) {
             MAREA_G_ClearPart(context, target);
@@ -590,7 +597,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ReportRepeatedMoves(MAREA_SemaContext
             continue;
         }
 
-        const MAREA_SemaExcept RESULT = MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_VALUE_MOVED_AGAIN, MAREA_AstNodeGetPosition(local->movedAt), "value moved in a loop body is moved again on the next turn:", local->text, local->length);
+        const MAREA_SemaExcept RESULT = MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_VALUE_MOVED_AGAIN, MAREA_AstNodeGetPosition(local->movedAt), "value moved in a loop is moved again on the next turn:", local->text, local->length);
 
         if (RESULT != MAREA_SEMA_EXCEPT_SUCCESS) {
             return RESULT;
@@ -612,6 +619,17 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ArmBreaks(const MAREA_AstNode *block)
     return MAREA_BOOLEAN_FALSE;
 }
 
+static void MAREA_CALL MAREA_G_RecordMoves(MAREA_SemaContext *context, const MAREA_AstNode *node)
+{
+    for (MAREA_IntegerSize index = 0; (node != MAREA_NULLPTR) && (index < MAREA_AstNodeGetChildCount(node)); ++index) {
+        MAREA_G_RecordMoves(context, MAREA_SemaChildAt(node, index));
+    }
+
+    if (MAREA_G_IsMove(node) == MAREA_BOOLEAN_TRUE) {
+        MAREA_SemaMoveRecord(context, node);
+    }
+}
+
 MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveChildLeave(MAREA_SemaContext *context, const MAREA_AstNode *node, const MAREA_AstNode *child, MAREA_SemaMoveFrame *frame)
 {
     if (frame->base == MAREA_NULLPTR) {
@@ -622,15 +640,27 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveChildLeave(MAREA_SemaContext *context,
 
     // INFO: a condition, a scrutinee or a bound runs before every arm, so what it moves is part of the base of the arms.
     if (MAREA_G_IsArm(BRANCH, child) == MAREA_BOOLEAN_FALSE) {
+        const MAREA_AstKind LOOP = MAREA_AstNodeGetKind(node);
+
+        // INFO: a while is a condition and a body, a do while a body and a condition; in both the condition runs again on each turn.
+        const MAREA_SemaExcept RESULT = ((LOOP == MAREA_AST_KIND_WHILE_STATEMENT) || (LOOP == MAREA_AST_KIND_DO_WHILE_STATEMENT)) ? MAREA_G_ReportRepeatedMoves(context, frame, MAREA_SemaChildAt(node, (LOOP == MAREA_AST_KIND_WHILE_STATEMENT) ? 1 : 0)) : MAREA_SEMA_EXCEPT_SUCCESS;
+
         MAREA_G_Save(context, frame->base, frame->partBase, frame->count);
 
-        return MAREA_SEMA_EXCEPT_SUCCESS;
+        return RESULT;
     }
 
     const MAREA_AstNode *block = MAREA_G_ArmBlock(child);
 
     if (BRANCH == MAREA_G_BRANCH_KIND_LOOP) {
-        return MAREA_G_ReportRepeatedMoves(context, frame, block);
+        const MAREA_SemaExcept RESULT = MAREA_G_ReportRepeatedMoves(context, frame, block);
+
+        // INFO: the body of a do while ran before its condition, so what it moved is no new move of the condition.
+        if (MAREA_AstNodeGetKind(node) == MAREA_AST_KIND_DO_WHILE_STATEMENT) {
+            MAREA_G_Save(context, frame->base, frame->partBase, frame->count);
+        }
+
+        return RESULT;
     }
 
     const MAREA_AstKind KIND = MAREA_AstNodeGetKind(child);
@@ -640,32 +670,37 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMoveChildLeave(MAREA_SemaContext *context,
     }
 
     // INFO: an arm that ends the function never reaches the code after the branch, so it takes no part in the merge.
-    if ((block != MAREA_NULLPTR) && ((MAREA_SemaBlockTerminates(context, block) == MAREA_BOOLEAN_TRUE) || (MAREA_G_ArmBreaks(block) == MAREA_BOOLEAN_TRUE))) {
-        return MAREA_SEMA_EXCEPT_SUCCESS;
-    }
+    if ((block == MAREA_NULLPTR) || ((MAREA_SemaBlockTerminates(context, block) == MAREA_BOOLEAN_FALSE) && (MAREA_G_ArmBreaks(block) == MAREA_BOOLEAN_FALSE))) {
+        for (MAREA_IntegerSize index = 0; index < frame->count; ++index) {
+            const MAREA_Boolean MOVED = context->locals.entries[index].moved;
 
-    for (MAREA_IntegerSize index = 0; index < frame->count; ++index) {
-        const MAREA_Boolean MOVED = context->locals.entries[index].moved;
+            const MAREA_AstNode *part = context->locals.entries[index].partAt;
 
-        const MAREA_AstNode *part = context->locals.entries[index].partAt;
+            if (frame->armSeen == MAREA_BOOLEAN_FALSE) {
+                frame->merged[index] = MOVED;
+                frame->partMerged[index] = part;
+            } else {
+                // INFO: the moved bit joins with OR, so a local that any arm moved is maybe moved after the branch.
+                if (MOVED == MAREA_BOOLEAN_TRUE) {
+                    frame->merged[index] = MAREA_BOOLEAN_TRUE;
+                }
 
-        if (frame->armSeen == MAREA_BOOLEAN_FALSE) {
-            frame->merged[index] = MOVED;
-            frame->partMerged[index] = part;
-        } else {
-            // INFO: the moved bit joins with OR, so a local that any arm moved is maybe moved after the branch.
-            if (MOVED == MAREA_BOOLEAN_TRUE) {
-                frame->merged[index] = MAREA_BOOLEAN_TRUE;
-            }
-
-            // INFO: a part counts after the branch only when every arm that reaches the end moved the same part.
-            if (MAREA_G_PartsAgree(frame->partMerged[index], part) == MAREA_BOOLEAN_FALSE) {
-                frame->partMerged[index] = MAREA_NULLPTR;
+                // INFO: a part counts after the branch only when every arm that reaches the end moved the same part.
+                if (MAREA_G_PartsAgree(frame->partMerged[index], part) == MAREA_BOOLEAN_FALSE) {
+                    frame->partMerged[index] = MAREA_NULLPTR;
+                }
             }
         }
+
+        frame->armSeen = MAREA_BOOLEAN_TRUE;
     }
 
-    frame->armSeen = MAREA_BOOLEAN_TRUE;
+    // INFO: the condition of an elseif also ran on the way to every later arm, so what it moves joins the base of those arms.
+    if (KIND == MAREA_AST_KIND_ELSEIF_CLAUSE) {
+        MAREA_G_Load(context, frame->base, frame->partBase, frame->count);
+        MAREA_G_RecordMoves(context, MAREA_SemaChildAt(child, 0));
+        MAREA_G_Save(context, frame->base, frame->partBase, frame->count);
+    }
 
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }

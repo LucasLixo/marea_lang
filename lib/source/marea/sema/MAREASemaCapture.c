@@ -26,10 +26,10 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsChain(const MAREA_AstNode *node)
 
 static const MAREA_AstNode *MAREA_CALL MAREA_G_RootOf(const MAREA_AstNode *place)
 {
-    const MAREA_AstNode *root = place;
+    const MAREA_AstNode *root = MAREA_SemaUnparenthesize(place);
 
     while (MAREA_G_IsChain(root) == MAREA_BOOLEAN_TRUE) {
-        root = MAREA_SemaChildAt(root, 0);
+        root = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(root, 0));
     }
 
     return (MAREA_G_IsKind(root, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_TRUE) ? root : MAREA_NULLPTR;
@@ -41,12 +41,12 @@ static void MAREA_CALL MAREA_G_Flatten(const MAREA_AstNode *place, MAREA_G_Path 
 
     MAREA_IntegerSize chainCount = 0;
 
-    const MAREA_AstNode *node = place;
+    const MAREA_AstNode *node = MAREA_SemaUnparenthesize(place);
 
     while ((MAREA_G_IsChain(node) == MAREA_BOOLEAN_TRUE) && (chainCount < (MAREA_G_PATH_LIMIT * 4))) {
         chain[chainCount] = node;
         chainCount += 1;
-        node = MAREA_SemaChildAt(node, 0);
+        node = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(node, 0));
     }
 
     path->segments[0] = MAREA_G_RootOf(place);
@@ -187,7 +187,7 @@ static const MAREA_SemaCapture *MAREA_CALL MAREA_G_FindConflict(const MAREA_Sema
 
 static const MAREA_AstNode *MAREA_CALL MAREA_G_CalleeParameters(const MAREA_SemaContext *context, const MAREA_AstNode *call)
 {
-    const MAREA_AstNode *callee = MAREA_SemaChildAt(call, 0);
+    const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(call, 0));
 
     if ((MAREA_G_IsKind(callee, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_FALSE) || (MAREA_SemaLocalFind(context, MAREA_AstNodeGetText(callee), MAREA_AstNodeGetTextLength(callee)) != MAREA_NULLPTR)) {
         return MAREA_NULLPTR;
@@ -356,7 +356,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ScanCall(MAREA_SemaContext *context, 
     const MAREA_AstNode *parameters = MAREA_G_CalleeParameters(context, call);
 
     for (MAREA_IntegerSize index = 0; index < MAREA_AstNodeGetChildCount(call); ++index) {
-        const MAREA_AstNode *child = MAREA_SemaChildAt(call, index);
+        const MAREA_AstNode *child = (index == 0) ? MAREA_SemaUnparenthesize(MAREA_SemaChildAt(call, 0)) : MAREA_SemaChildAt(call, index);
 
         MAREA_SemaExcept result = MAREA_SEMA_EXCEPT_SUCCESS;
 
@@ -367,7 +367,12 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ScanCall(MAREA_SemaContext *context, 
         } else if ((index > 0) && (MAREA_G_IsKind(child, MAREA_AST_KIND_TYPE_ARGUMENTS) == MAREA_BOOLEAN_FALSE)) {
             result = MAREA_G_Scan(context, child, MAREA_BOOLEAN_FALSE);
         } else if ((index == 0) && (MAREA_G_IsKind(child, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_FALSE)) {
-            result = MAREA_G_Scan(context, child, MAREA_BOOLEAN_FALSE);
+            // INFO: a method call uses its whole receiver, and a method that changes it in place writes it; the member name is no part of the value.
+            const MAREA_Boolean METHOD = MAREA_G_IsKind(child, MAREA_AST_KIND_MEMBER_ACCESS);
+
+            const MAREA_Boolean CHANGES = ((METHOD == MAREA_BOOLEAN_TRUE) && (MAREA_SemaIsChangingMethod(MAREA_SemaChildAt(child, 1)) == MAREA_BOOLEAN_TRUE)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+
+            result = MAREA_G_Scan(context, (METHOD == MAREA_BOOLEAN_TRUE) ? MAREA_SemaChildAt(child, 0) : child, CHANGES);
         }
 
         if (result != MAREA_SEMA_EXCEPT_SUCCESS) {
@@ -381,6 +386,8 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ScanCall(MAREA_SemaContext *context, 
 // INFO: walks the code of the block itself. A spawn, a partition and a nested fork_join are not part of it: a spawn and a partition are workers, and a nested block compares its own statements when the visit reaches them.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_Scan(MAREA_SemaContext *context, const MAREA_AstNode *node, MAREA_Boolean write)
 {
+    node = MAREA_SemaUnparenthesize(node);
+
     if (node == MAREA_NULLPTR) {
         return MAREA_SEMA_EXCEPT_SUCCESS;
     }
@@ -394,18 +401,28 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_Scan(MAREA_SemaContext *context, cons
     case MAREA_AST_KIND_FUNCTION_TYPE:
         return MAREA_SEMA_EXCEPT_SUCCESS;
     case MAREA_AST_KIND_UNARY_EXPRESSION:
+    {
         if (MAREA_AstNodeGetOperator(node) == MAREA_TOKEN_KIND_KEYWORD_SPAWN) {
             return MAREA_SEMA_EXCEPT_SUCCESS;
         }
 
+        // INFO: a move takes the value away, so it is a write of it; a value that is copied by a move is only read.
+        const MAREA_AstNode *moved = (MAREA_AstNodeGetOperator(node) == MAREA_TOKEN_KIND_KEYWORD_MOVE) ? MAREA_SemaInferType(context, MAREA_SemaChildAt(node, 0)) : MAREA_NULLPTR;
+
+        if ((moved != MAREA_NULLPTR) && (MAREA_SemaTypeIsByValue(context, moved, MAREA_BOOLEAN_TRUE) == MAREA_BOOLEAN_FALSE)) {
+            return MAREA_G_Scan(context, MAREA_SemaChildAt(node, 0), MAREA_BOOLEAN_TRUE);
+        }
+
         return MAREA_G_ScanChildren(context, node, 0, COUNT);
+    }
     case MAREA_AST_KIND_IDENTIFIER:
         return MAREA_G_Mention(context, node, write);
     case MAREA_AST_KIND_MEMBER_ACCESS:
     case MAREA_AST_KIND_INDEX_ACCESS:
     {
         if (MAREA_G_RootOf(node) == MAREA_NULLPTR) {
-            return MAREA_G_ScanChildren(context, node, 0, COUNT);
+            // INFO: the second child of a member access is the member name, which reads no local.
+            return MAREA_G_ScanChildren(context, node, 0, (MAREA_AstNodeGetKind(node) == MAREA_AST_KIND_MEMBER_ACCESS) ? 1 : COUNT);
         }
 
         const MAREA_SemaExcept RESULT = MAREA_G_Mention(context, node, write);
@@ -415,7 +432,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_Scan(MAREA_SemaContext *context, cons
         }
 
         // INFO: the operands of the index accesses of the chain are plain reads.
-        for (const MAREA_AstNode *link = node; MAREA_G_IsChain(link) == MAREA_BOOLEAN_TRUE; link = MAREA_SemaChildAt(link, 0)) {
+        for (const MAREA_AstNode *link = node; MAREA_G_IsChain(link) == MAREA_BOOLEAN_TRUE; link = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(link, 0))) {
             if (MAREA_AstNodeGetKind(link) == MAREA_AST_KIND_INDEX_ACCESS) {
                 const MAREA_SemaExcept INDEX_RESULT = MAREA_G_ScanChildren(context, link, 1, MAREA_AstNodeGetChildCount(link));
 
@@ -440,8 +457,14 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_Scan(MAREA_SemaContext *context, cons
     case MAREA_AST_KIND_FIELD_ENTRY:
         return MAREA_G_ScanChildren(context, node, 1, COUNT);
     case MAREA_AST_KIND_FOR_RANGE_STATEMENT:
-    case MAREA_AST_KIND_WITH_STATEMENT:
         return MAREA_G_ScanChildren(context, node, 1, COUNT);
+    case MAREA_AST_KIND_WITH_STATEMENT:
+    {
+        // INFO: the children are the source, the declared name and the body.
+        const MAREA_SemaExcept SOURCE_RESULT = MAREA_G_ScanChildren(context, node, 0, 1);
+
+        return (SOURCE_RESULT != MAREA_SEMA_EXCEPT_SUCCESS) ? SOURCE_RESULT : MAREA_G_ScanChildren(context, node, 2, COUNT);
+    }
     case MAREA_AST_KIND_FOR_EACH_STATEMENT:
     {
         // INFO: the children are the loop names, the collection and the body; a mutable loop writes what it walks.

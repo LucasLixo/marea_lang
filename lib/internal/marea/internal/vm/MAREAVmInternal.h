@@ -12,6 +12,8 @@
     #include "marea/bytecode/MAREABytecode.h"
     #include "marea/vm/MAREAVm.h"
 
+    #include <string.h>
+
 MAREA_BEGIN_EXTERN_C
 
     /**
@@ -68,6 +70,43 @@ MAREA_BEGIN_EXTERN_C
     } MAREA_VmContext;
 
     /**
+     * @brief Reads the bits of a register as an address. A register holds an address as the bit pattern of a pointer.
+     * @param bits Register bits.
+     * @return The pointer, null for 0 bits.
+     */
+    MAREA_NODISCARD MAREA_FORCE_INLINE MAREA_Null MAREA_CALL MAREA_VmPointerOf(MAREA_Uinteger64 bits)
+    {
+        MAREA_Null pointer = MAREA_NULLPTR;
+
+        memcpy(&pointer, &bits, sizeof(pointer));
+
+        return pointer;
+    }
+
+    /**
+     * @brief Gives the register bits of an address, the reverse of MAREA_VmPointerOf.
+     * @param pointer Address to store. May be null.
+     * @return The bits.
+     */
+    MAREA_NODISCARD MAREA_FORCE_INLINE MAREA_Uinteger64 MAREA_CALL MAREA_VmBitsOf(const MAREA_Null pointer)
+    {
+        MAREA_Uinteger64 bits = MAREA_UINTEGER_64(0);
+
+        memcpy(&bits, &pointer, sizeof(pointer));
+
+        return bits;
+    }
+
+    /**
+     * @brief Brings a value to the register form of a kind: sign extended for a signed integer, zero extended for an
+     * unsigned one, and a float32 as the float64 bit pattern that holds it.
+     * @param kind A MAREA_BytecodeNumberKind. Any other value keeps the bits.
+     * @param bits Register bits to normalize.
+     * @return The normalized bits.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Uinteger64 MAREA_CALL MAREA_VmNormalize(MAREA_Uinteger8 kind, MAREA_Uinteger64 bits);
+
+    /**
      * @brief Runs a call of an import: finds the wrapper of the C function in the registry of the context and calls
      * it with a new host context.
      * @param context State of the call. Must not be null.
@@ -114,7 +153,8 @@ MAREA_BEGIN_EXTERN_C
      * @param argumentCount Number of arguments.
      * @param depth Number of frames above this one, including this one, used against MAREA_VM_CALL_DEPTH_LIMIT.
      * @param outResult Receives the outcome. Must not be null.
-     * @return MAREA_VM_EXCEPT_SUCCESS, or MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE for a vm limit or a malformed module.
+     * @return MAREA_VM_EXCEPT_SUCCESS, MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE for a vm limit or a malformed module, or
+     * MAREA_VM_EXCEPT_ERROR_UNPAIRED_ALLOCATOR when the run allocates or frees with one replaced hook only.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext * context, const MAREA_BytecodeModule *module, MAREA_Uinteger32 functionIndex, const MAREA_Uinteger64 *arguments, MAREA_Uinteger32 argumentCount, MAREA_Uinteger32 depth, MAREA_VmResult *outResult);
 

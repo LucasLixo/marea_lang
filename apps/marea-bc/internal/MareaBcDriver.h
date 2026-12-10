@@ -70,6 +70,7 @@ MAREA_BEGIN_EXTERN_C
      * (MAREA_IrModuleDump) to outStream.
      * @param inputPath Path of the ".marea" source file. Must not be null.
      * @param libraryMask Library mask given to MAREA_TypeRegistryCreate.
+     * @param settings Build settings given to MAREA_SemaContextSetSettings.
      * @param target Target description given to MAREA_SemaContextSetTarget. Must not be null.
      * @param includeDirectories Import search directories, in order. May be null when
      * includeDirectoryCount is 0.
@@ -78,7 +79,7 @@ MAREA_BEGIN_EXTERN_C
      * @param errorStream Stream every diagnostic is printed to. Must not be null.
      * @return MAREA_BOOLEAN_TRUE on success, MAREA_BOOLEAN_FALSE otherwise.
      */
-    MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libraryMask, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *outStream, FILE *errorStream);
+    MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *outStream, FILE *errorStream);
 
     /**
      * @brief Lists every name=value pair of settings to outStream, one per line. This is the close,

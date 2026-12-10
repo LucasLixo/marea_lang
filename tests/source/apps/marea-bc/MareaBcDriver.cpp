@@ -153,7 +153,7 @@ TEST_F(MareaBcDriverExamplesTest, DumpIrPrintsTheModuleHeader)
     std::FILE *outFile = std::fopen(outputPath.c_str(), "wb");
     ASSERT_NE(outFile, nullptr);
 
-    ASSERT_TRUE(MareaBcDriverDumpIr(FIXTURE_PATH, MAREA_LIBRARY_MASK_DEFAULT, &target, nullptr, 0, outFile, stderr));
+    ASSERT_TRUE(MareaBcDriverDumpIr(FIXTURE_PATH, MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, outFile, stderr));
     std::fclose(outFile);
 
     std::FILE *readBack = std::fopen(outputPath.c_str(), "rb");
@@ -192,3 +192,60 @@ TEST(MareaBcDriver, ListSettingsPrintsEveryPair)
     ASSERT_NE(std::string(contents).find("DEBUG=true"), std::string::npos);
     ASSERT_NE(std::string(contents).find("LEVEL=3"), std::string::npos);
 }
+
+TEST(MareaBcDriver, DumpIrGivesTheBuildSettingsToSema)
+{
+    MAREA_SemaTarget target{};
+    MareaTargetDescriptionDetectHost(&target);
+
+    const std::filesystem::path previousDirectory = std::filesystem::current_path();
+
+    std::filesystem::current_path(::testing::TempDir());
+
+    std::FILE *source = std::fopen("marea_bc_settings.marea", "wb");
+
+    ASSERT_NE(source, nullptr) << "The source of the test must open.";
+
+    std::fputs("namespace marea_bc_settings;\nconstant LEVEL: sinteger32 = build_value!(\"LEVEL\", sinteger32, 2);\n", source);
+    std::fclose(source);
+
+    MAREA_SemaSetting pairs[1] = { { reinterpret_cast<const MAREA_Character8 *>("LEVEL"), reinterpret_cast<const MAREA_Character8 *>("high") } };
+    MAREA_SemaSettings settings{};
+    settings.pairs = pairs;
+    settings.count = 1;
+
+    std::FILE *outFile = std::fopen("marea_bc_settings.txt", "wb");
+
+    ASSERT_NE(outFile, nullptr) << "The output of the test must open.";
+
+    EXPECT_TRUE(MareaBcDriverDumpIr("marea_bc_settings.marea", MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, outFile, stderr)) << "The source is correct with its default value.";
+
+    EXPECT_FALSE(MareaBcDriverDumpIr("marea_bc_settings.marea", MAREA_LIBRARY_MASK_DEFAULT, settings, &target, nullptr, 0, outFile, stderr)) << "A setting that is not a sinteger32 must reach sema and be rejected.";
+
+    std::fclose(outFile);
+    std::filesystem::current_path(previousDirectory);
+}
+
+#if defined(__linux__)
+TEST_F(MareaBcDriverExamplesTest, DumpModesFailWhenTheListingCannotBeWritten)
+{
+    MAREA_SemaTarget target{};
+    MareaTargetDescriptionDetectHost(&target);
+
+    std::FILE *full = std::fopen("/dev/full", "wb");
+
+    ASSERT_NE(full, nullptr) << "Linux gives /dev/full.";
+
+    EXPECT_FALSE(MareaBcDriverDumpTokens(FIXTURE_PATH, full, stderr)) << "A lost token listing is a failure.";
+
+    std::clearerr(full);
+
+    EXPECT_FALSE(MareaBcDriverDumpAst(FIXTURE_PATH, full, stderr)) << "A lost AST dump is a failure.";
+
+    std::clearerr(full);
+
+    EXPECT_FALSE(MareaBcDriverDumpIr(FIXTURE_PATH, MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, full, stderr)) << "A lost IR dump is a failure.";
+
+    std::fclose(full);
+}
+#endif

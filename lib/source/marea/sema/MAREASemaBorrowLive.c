@@ -17,10 +17,10 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsWord(const MAREA_AstNode *node, MAREA_
 
 static const MAREA_AstNode *MAREA_CALL MAREA_G_RootOf(const MAREA_AstNode *place)
 {
-    const MAREA_AstNode *root = place;
+    const MAREA_AstNode *root = MAREA_SemaUnparenthesize(place);
 
     while ((MAREA_G_IsKind(root, MAREA_AST_KIND_MEMBER_ACCESS) == MAREA_BOOLEAN_TRUE) || (MAREA_G_IsKind(root, MAREA_AST_KIND_INDEX_ACCESS) == MAREA_BOOLEAN_TRUE)) {
-        root = MAREA_SemaChildAt(root, 0);
+        root = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(root, 0));
     }
 
     return (MAREA_G_IsKind(root, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_TRUE) ? root : MAREA_NULLPTR;
@@ -38,7 +38,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_Links(const MAREA_AstNode *place,
 {
     MAREA_IntegerSize count = 0;
 
-    const MAREA_AstNode *node = place;
+    const MAREA_AstNode *node = MAREA_SemaUnparenthesize(place);
 
     while (MAREA_G_IsChain(node) == MAREA_BOOLEAN_TRUE) {
         if (count == MAREA_G_CHAIN_LIMIT) {
@@ -47,7 +47,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_Links(const MAREA_AstNode *place,
 
         links[count] = node;
         count += 1;
-        node = MAREA_SemaChildAt(node, 0);
+        node = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(node, 0));
     }
 
     *outCount = count;
@@ -62,16 +62,20 @@ static MAREA_Boolean MAREA_CALL MAREA_G_LinksDiffer(const MAREA_AstNode *left, c
         return MAREA_BOOLEAN_FALSE;
     }
 
-    const MAREA_AstNode *leftKey = MAREA_SemaChildAt(left, 1);
+    const MAREA_AstNode *leftKey = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(left, 1));
 
-    const MAREA_AstNode *rightKey = MAREA_SemaChildAt(right, 1);
+    const MAREA_AstNode *rightKey = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(right, 1));
 
     if ((leftKey == MAREA_NULLPTR) || (rightKey == MAREA_NULLPTR)) {
         return MAREA_BOOLEAN_FALSE;
     }
 
-    if ((MAREA_AstNodeGetKind(left) == MAREA_AST_KIND_INDEX_ACCESS) && ((MAREA_G_IsKind(leftKey, MAREA_AST_KIND_INTEGER_LITERAL) == MAREA_BOOLEAN_FALSE) || (MAREA_G_IsKind(rightKey, MAREA_AST_KIND_INTEGER_LITERAL) == MAREA_BOOLEAN_FALSE))) {
-        return MAREA_BOOLEAN_FALSE;
+    if (MAREA_AstNodeGetKind(left) == MAREA_AST_KIND_INDEX_ACCESS) {
+        MAREA_Uinteger64 leftValue = 0;
+
+        MAREA_Uinteger64 rightValue = 0;
+
+        return ((MAREA_SemaReadIntegerLiteral(leftKey, &leftValue) == MAREA_BOOLEAN_TRUE) && (MAREA_SemaReadIntegerLiteral(rightKey, &rightValue) == MAREA_BOOLEAN_TRUE) && (leftValue != rightValue)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
     }
 
     return (MAREA_SemaTextEquals(MAREA_AstNodeGetText(leftKey), MAREA_AstNodeGetTextLength(leftKey), MAREA_AstNodeGetText(rightKey), MAREA_AstNodeGetTextLength(rightKey)) == MAREA_BOOLEAN_TRUE) ? MAREA_BOOLEAN_FALSE : MAREA_BOOLEAN_TRUE;
@@ -107,10 +111,10 @@ static MAREA_Boolean MAREA_CALL MAREA_G_Alias(const MAREA_AstNode *left, const M
     return MAREA_BOOLEAN_TRUE;
 }
 
-// INFO: the loop name of a for each is the last name before the source, and it stands for an element of the source.
-static const MAREA_AstNode *MAREA_CALL MAREA_G_LoopSource(const MAREA_SemaContext *context, const MAREA_AstNode *root)
+// INFO: the loop name of a for each stands for an element of the source. Only the entries below the limit are read, and the limit drops to the entry found, so a chain of loops ends.
+static const MAREA_AstNode *MAREA_CALL MAREA_G_LoopSource(const MAREA_SemaContext *context, const MAREA_AstNode *root, MAREA_IntegerSize *limit)
 {
-    for (MAREA_IntegerSize index = context->references.count; index > 0; --index) {
+    for (MAREA_IntegerSize index = *limit; index > 0; --index) {
         const MAREA_SemaName *entry = &context->references.entries[(index - 1)];
 
         if (MAREA_SemaTextEquals(entry->text, entry->length, MAREA_AstNodeGetText(root), MAREA_AstNodeGetTextLength(root)) == MAREA_BOOLEAN_FALSE) {
@@ -121,23 +125,38 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_LoopSource(const MAREA_SemaContex
             return MAREA_NULLPTR;
         }
 
-        const MAREA_IntegerSize COUNT = MAREA_AstNodeGetChildCount(entry->declaration);
+        *limit = (index - 1);
 
-        const MAREA_AstNode *loopName = (COUNT >= 3) ? MAREA_SemaChildAt(entry->declaration, (COUNT - 3)) : MAREA_NULLPTR;
-
-        if ((loopName == MAREA_NULLPTR) || (MAREA_SemaTextEquals(MAREA_AstNodeGetText(loopName), MAREA_AstNodeGetTextLength(loopName), entry->text, entry->length) == MAREA_BOOLEAN_FALSE)) {
-            return MAREA_NULLPTR;
-        }
-
-        return MAREA_SemaChildAt(entry->declaration, (COUNT - 2));
+        return MAREA_SemaChildAt(entry->declaration, (MAREA_AstNodeGetChildCount(entry->declaration) - 2));
     }
 
     return MAREA_NULLPTR;
 }
 
-static const MAREA_AstNode *MAREA_CALL MAREA_G_ArgumentPlace(const MAREA_SemaContext *context, const MAREA_AstNode *argument, MAREA_Boolean *outMoved)
+// INFO: the place that a place stands for: while its root is a loop name, the source of that loop takes its place.
+static const MAREA_AstNode *MAREA_CALL MAREA_G_BorrowedPlace(const MAREA_SemaContext *context, const MAREA_AstNode *place)
 {
-    const MAREA_AstNode *place = argument;
+    MAREA_IntegerSize limit = context->references.count;
+
+    const MAREA_AstNode *root = MAREA_G_RootOf(place);
+
+    while (root != MAREA_NULLPTR) {
+        const MAREA_AstNode *source = MAREA_G_LoopSource(context, root, &limit);
+
+        if (source == MAREA_NULLPTR) {
+            break;
+        }
+
+        place = source;
+        root = MAREA_G_RootOf(source);
+    }
+
+    return place;
+}
+
+static const MAREA_AstNode *MAREA_CALL MAREA_G_ArgumentPlace(const MAREA_AstNode *argument, MAREA_Boolean *outMoved)
+{
+    const MAREA_AstNode *place = MAREA_SemaUnparenthesize(argument);
 
     *outMoved = MAREA_BOOLEAN_FALSE;
 
@@ -149,18 +168,10 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_ArgumentPlace(const MAREA_SemaCon
     if (MAREA_G_IsWord(place, MAREA_TOKEN_KIND_KEYWORD_MOVE) == MAREA_BOOLEAN_TRUE) {
         *outMoved = MAREA_BOOLEAN_TRUE;
 
-        place = MAREA_SemaChildAt(place, 0);
+        place = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(place, 0));
     }
 
-    const MAREA_AstNode *root = MAREA_G_RootOf(place);
-
-    if (root == MAREA_NULLPTR) {
-        return MAREA_NULLPTR;
-    }
-
-    const MAREA_AstNode *source = MAREA_G_LoopSource(context, root);
-
-    return (source != MAREA_NULLPTR) ? source : place;
+    return (MAREA_G_RootOf(place) == MAREA_NULLPTR) ? MAREA_NULLPTR : place;
 }
 
 MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckAliasedArguments(MAREA_SemaContext *context, const MAREA_AstNode *call, const MAREA_AstNode *parameters, const MAREA_AstNode *arguments)
@@ -172,11 +183,11 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckAliasedArguments(MAREA_SemaContext *c
     const MAREA_IntegerSize COUNT = MAREA_AstNodeGetChildCount(arguments);
 
     for (MAREA_IntegerSize first = 0; first < COUNT; ++first) {
-        const MAREA_AstNode *left = MAREA_SemaChildAt(arguments, first);
+        const MAREA_AstNode *left = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(arguments, first));
 
         MAREA_Boolean leftMoved = MAREA_BOOLEAN_FALSE;
 
-        const MAREA_AstNode *leftPlace = MAREA_G_ArgumentPlace(context, left, &leftMoved);
+        const MAREA_AstNode *leftPlace = MAREA_G_ArgumentPlace(left, &leftMoved);
 
         const MAREA_AstNode *leftParameter = MAREA_SemaChildAt(parameters, first);
 
@@ -187,7 +198,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckAliasedArguments(MAREA_SemaContext *c
         const MAREA_Boolean LEFT_WRITE = ((leftMoved == MAREA_BOOLEAN_TRUE) || ((leftParameter != MAREA_NULLPTR) && (MAREA_SemaGetParameterSemantics(context, leftParameter) == MAREA_SEMA_PARAMETER_SEMANTICS_REFERENCE_MUTABLE))) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 
         for (MAREA_IntegerSize second = (first + 1); second < COUNT; ++second) {
-            const MAREA_AstNode *right = MAREA_SemaChildAt(arguments, second);
+            const MAREA_AstNode *right = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(arguments, second));
 
             // INFO: one bare name given twice is the single-name rule of MAREA_SemaCheckBorrowArguments.
             if ((MAREA_G_IsKind(left, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_TRUE) && (MAREA_G_IsKind(right, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_TRUE) && (MAREA_SemaTextEquals(MAREA_AstNodeGetText(left), MAREA_AstNodeGetTextLength(left), MAREA_AstNodeGetText(right), MAREA_AstNodeGetTextLength(right)) == MAREA_BOOLEAN_TRUE)) {
@@ -196,17 +207,30 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckAliasedArguments(MAREA_SemaContext *c
 
             MAREA_Boolean rightMoved = MAREA_BOOLEAN_FALSE;
 
-            const MAREA_AstNode *rightPlace = MAREA_G_ArgumentPlace(context, right, &rightMoved);
+            const MAREA_AstNode *rightPlace = MAREA_G_ArgumentPlace(right, &rightMoved);
 
             const MAREA_AstNode *rightParameter = MAREA_SemaChildAt(parameters, second);
 
             const MAREA_Boolean RIGHT_WRITE = ((rightMoved == MAREA_BOOLEAN_TRUE) || ((rightParameter != MAREA_NULLPTR) && (MAREA_SemaGetParameterSemantics(context, rightParameter) == MAREA_SEMA_PARAMETER_SEMANTICS_REFERENCE_MUTABLE))) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 
-            if ((rightPlace == MAREA_NULLPTR) || ((LEFT_WRITE == MAREA_BOOLEAN_FALSE) && (RIGHT_WRITE == MAREA_BOOLEAN_FALSE)) || (MAREA_G_Alias(leftPlace, rightPlace) == MAREA_BOOLEAN_FALSE)) {
+            if ((rightPlace == MAREA_NULLPTR) || ((LEFT_WRITE == MAREA_BOOLEAN_FALSE) && (RIGHT_WRITE == MAREA_BOOLEAN_FALSE))) {
                 continue;
             }
 
-            const MAREA_AstNode *root = MAREA_G_RootOf(leftPlace);
+            // INFO: two places of one name compare as written, so two fields of one loop element stay apart; two names compare by what they stand for.
+            const MAREA_AstNode *leftRoot = MAREA_G_RootOf(leftPlace);
+
+            const MAREA_AstNode *rightRoot = MAREA_G_RootOf(rightPlace);
+
+            const MAREA_Boolean ONE_NAME = MAREA_SemaTextEquals(MAREA_AstNodeGetText(leftRoot), MAREA_AstNodeGetTextLength(leftRoot), MAREA_AstNodeGetText(rightRoot), MAREA_AstNodeGetTextLength(rightRoot));
+
+            const MAREA_AstNode *leftBorrowed = (ONE_NAME == MAREA_BOOLEAN_TRUE) ? leftPlace : MAREA_G_BorrowedPlace(context, leftPlace);
+
+            if (MAREA_G_Alias(leftBorrowed, (ONE_NAME == MAREA_BOOLEAN_TRUE) ? rightPlace : MAREA_G_BorrowedPlace(context, rightPlace)) == MAREA_BOOLEAN_FALSE) {
+                continue;
+            }
+
+            const MAREA_AstNode *root = MAREA_G_RootOf(leftBorrowed);
 
             return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_EXCLUSIVE_BORROW_CONFLICT, MAREA_AstNodeGetPosition(call), "a write borrow is passed together with another use of", MAREA_AstNodeGetText(root), MAREA_AstNodeGetTextLength(root));
         }
@@ -216,7 +240,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckAliasedArguments(MAREA_SemaContext *c
 }
 
 // INFO: the library calls that change a collection in place and that sema knows by name; any other library call that changes its receiver is not seen.
-static MAREA_Boolean MAREA_CALL MAREA_G_IsChangingMethod(const MAREA_AstNode *method)
+MAREA_Boolean MAREA_CALL MAREA_SemaIsChangingMethod(const MAREA_AstNode *method)
 {
     static const MAREA_Character8 *const NAMES[] = { "append", "insert", "remove", "clear", "pop", "push", "resize", "fill", "swap", "reserve", "erase", "shrink_to_fit" };
 
@@ -224,7 +248,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsChangingMethod(const MAREA_AstNode *me
         return MAREA_BOOLEAN_FALSE;
     }
 
-    for (MAREA_IntegerSize index = 0; index < (sizeof(NAMES) / sizeof(NAMES[0])); ++index) {
+    for (MAREA_IntegerSize index = 0; index < MAREA_ARRAY_SIZE(NAMES); ++index) {
         if (MAREA_SemaTextEquals(MAREA_AstNodeGetText(method), MAREA_AstNodeGetTextLength(method), NAMES[index], strlen(NAMES[index])) == MAREA_BOOLEAN_TRUE) {
             return MAREA_BOOLEAN_TRUE;
         }
@@ -265,9 +289,9 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ScanBody(MAREA_SemaContext *context, 
             }
         }
     } else if (MAREA_G_IsKind(node, MAREA_AST_KIND_CALL_EXPRESSION) == MAREA_BOOLEAN_TRUE) {
-        const MAREA_AstNode *callee = MAREA_SemaChildAt(node, 0);
+        const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(node, 0));
 
-        if ((MAREA_G_IsKind(callee, MAREA_AST_KIND_MEMBER_ACCESS) == MAREA_BOOLEAN_TRUE) && (MAREA_G_IsChangingMethod(MAREA_SemaChildAt(callee, 1)) == MAREA_BOOLEAN_TRUE) && (MAREA_G_Alias(MAREA_SemaChildAt(callee, 0), source) == MAREA_BOOLEAN_TRUE)) {
+        if ((MAREA_G_IsKind(callee, MAREA_AST_KIND_MEMBER_ACCESS) == MAREA_BOOLEAN_TRUE) && (MAREA_SemaIsChangingMethod(MAREA_SemaChildAt(callee, 1)) == MAREA_BOOLEAN_TRUE) && (MAREA_G_Alias(MAREA_SemaChildAt(callee, 0), source) == MAREA_BOOLEAN_TRUE)) {
             const MAREA_SemaExcept RESULT = MAREA_G_ReportChange(context, node, source, "a value is changed while a loop or a with block borrows it:");
 
             if (RESULT != MAREA_SEMA_EXCEPT_SUCCESS) {

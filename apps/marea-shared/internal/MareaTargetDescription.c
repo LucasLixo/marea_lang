@@ -3,6 +3,9 @@
 
 #include "MareaTargetDescription.h"
 
+#include <stdint.h>
+#include <string.h>
+
 static const MAREA_Character8 *MareaTargetDescriptionArchitecture(void)
 {
 #if defined(__x86_64__) || defined(_M_X64)
@@ -100,4 +103,52 @@ void MareaTargetDescriptionDetectHost(MAREA_SemaTarget *target)
     }
 
     target->pointerWidth = (MAREA_Uinteger32)(sizeof(void *) * 8);
+}
+
+void MareaTargetDescriptionApplyFeatures(MAREA_SemaTarget *target, const MAREA_Character8 *const *features, MAREA_IntegerSize featureCount)
+{
+    if (target == NULL) {
+        return;
+    }
+
+    if (featureCount > 0) {
+        target->features = features;
+        target->featureCount = featureCount;
+    } else if (strcmp((const char *)target->architecture, (const char *)MareaTargetDescriptionArchitecture()) != 0) {
+        target->features = NULL;
+        target->featureCount = 0;
+    }
+}
+
+MAREA_Boolean MareaTargetDescriptionParsePointerWidth(const char *text, MAREA_Uinteger32 *outWidth)
+{
+    MAREA_Uinteger64 width;
+
+    if (text == NULL || outWidth == NULL) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    width = 0;
+
+    for (; *text != '\0'; text = text + 1) {
+        if (*text < '0' || *text > '9') {
+            return MAREA_BOOLEAN_FALSE;
+        }
+
+        width = (width * 10) + (MAREA_Uinteger64)(*text - '0');
+
+        // INFO: the check inside the loop keeps the accumulator far from its own overflow.
+        if (width > UINT32_MAX) {
+            return MAREA_BOOLEAN_FALSE;
+        }
+    }
+
+    // INFO: an empty text ends here too, and sema reads 0 as no width at all.
+    if (width == 0) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    *outWidth = (MAREA_Uinteger32)width;
+
+    return MAREA_BOOLEAN_TRUE;
 }
