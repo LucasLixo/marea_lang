@@ -666,6 +666,12 @@ those of `sema`.
   `c.` type and any library type that is no run and no tuple get their layout from the library, not from the language, so `sema` does
   not measure them and the structure or enum that holds one is undecided with the reason `library_type`. A holder of an undecided
   type takes its reason.
+- **A string has one fixed layout.** `string` is an immutable slice of static text: the address of the first byte at
+  offset 0, then the byte length, an unsigned integer as wide as a pointer, with the alignment of a pointer and no
+  padding. It is copied by its bytes and has no destroy; dynamic text is `c.string`. `MAREA_IrGetStringLayout(pointerSize,
+  &size, &alignment, &lengthOffset)` gives the numbers for a pointer width (a power of two from 1 to 16): 16, 8 and 8
+  for 8-byte pointers. It is not an entry of the table, because `sema` does not measure a string, so a structure that
+  holds one stays undecided; a backend reads this function for a string local, parameter, result and literal.
 - **A tuple has no entry of its own.** A structure that holds one is measured, and a backend computes the offsets of the
   elements by the layout of C. An index of a tuple stays an `INDEX_ACCESS` with an integer literal, whose resolved type
   is the one of the element.
