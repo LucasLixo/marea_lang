@@ -258,14 +258,18 @@ static MAREA_Boolean MAREA_CALL MAREA_G_EnclosingImplementedType(const MAREA_IrC
     return MAREA_BOOLEAN_FALSE;
 }
 
-// INFO: the type that the receiver of a static call stands for: the type of the enclosing implementation for Self, else the type a local alias names, else the name as written. A name of an import is its full path and finds no block of this unit.
-static MAREA_Boolean MAREA_CALL MAREA_G_StaticReceiverType(MAREA_IrContext *context, const MAREA_Character8 **ioName, MAREA_IntegerSize *ioLength)
+// INFO: the type that the receiver of a static call stands for: the type of the enclosing implementation for Self, else the type a local alias names, else the name as written. A name of an import is its full path and finds no block of this unit. outFound is false only for a Self outside an implementation.
+static MAREA_IrExcept MAREA_CALL MAREA_G_StaticReceiverType(MAREA_IrContext *context, const MAREA_Character8 **ioName, MAREA_IntegerSize *ioLength, MAREA_Boolean *outFound)
 {
     if ((*ioLength == MAREA_INTEGER_SIZE(4)) && (memcmp(*ioName, "Self", MAREA_INTEGER_SIZE(4)) == 0)) {
-        return MAREA_G_EnclosingImplementedType(context, ioName, ioLength);
+        *outFound = MAREA_G_EnclosingImplementedType(context, ioName, ioLength);
+
+        return MAREA_IR_EXCEPT_SUCCESS;
     }
 
-    return (MAREA_IrAliasType(context, *ioName, *ioLength, ioName, ioLength) == MAREA_IR_EXCEPT_SUCCESS) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    *outFound = MAREA_BOOLEAN_TRUE;
+
+    return MAREA_IrAliasType(context, *ioName, *ioLength, ioName, ioLength);
 }
 
 // INFO: true when the identifier has no resolved type, no parameter or local of the enclosing function declares it, and a local type alias of the unit has its name.
@@ -288,14 +292,14 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsLocalTypeAliasName(const MAREA_IrConte
 }
 
 // INFO: a call through a member access, recv.name(...) or Type.name(...), finds name in the implementation blocks of the unit. A type name written before the member is a static call and passes every parameter. A value is a method call: its type must be a plain name, with no type argument, and the function must start with self, which the receiver supplies, so one parameter is skipped. A receiver of another unit has no implementation here, so it fills nothing.
-static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindMemberFunction(MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, MAREA_IntegerSize *outSkipped)
+static MAREA_IrExcept MAREA_CALL MAREA_G_FindMemberFunction(MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, const MAREA_SemaTypedNode **outFunction, MAREA_IntegerSize *outSkipped)
 {
     const MAREA_SemaTypedNode *receiver = MAREA_IrTypedChildAt(callee, MAREA_INTEGER_SIZE(0));
 
     const MAREA_SemaTypedNode *member = MAREA_IrTypedChildAt(callee, MAREA_INTEGER_SIZE(1));
 
     if ((receiver == MAREA_NULLPTR) || (member == MAREA_NULLPTR) || (MAREA_IrTypedKind(member) != MAREA_AST_KIND_IDENTIFIER)) {
-        return MAREA_NULLPTR;
+        return MAREA_IR_EXCEPT_SUCCESS;
     }
 
     const MAREA_Character8 *typeName = MAREA_NULLPTR;
@@ -316,43 +320,53 @@ static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindMemberFunction(MAREA_Ir
         typeName = MAREA_AstNodeGetText(receiverAst);
         typeNameLength = MAREA_AstNodeGetTextLength(receiverAst);
 
-        // INFO: Self names the type of the implementation that holds the call, and a local type alias stands for the type it names. A failed lookup fills nothing.
-        if (MAREA_G_StaticReceiverType(context, &typeName, &typeNameLength) == MAREA_BOOLEAN_FALSE) {
-            return MAREA_NULLPTR;
+        // INFO: Self names the type of the implementation that holds the call, and a local type alias stands for the type it names. A Self outside an implementation fills nothing.
+        MAREA_Boolean found = MAREA_BOOLEAN_FALSE;
+
+        const MAREA_IrExcept result = MAREA_G_StaticReceiverType(context, &typeName, &typeNameLength, &found);
+
+        if ((result != MAREA_IR_EXCEPT_SUCCESS) || (found == MAREA_BOOLEAN_FALSE)) {
+            return result;
         }
     } else if ((MAREA_SemaTypedNodeGetResolvedType(receiver, &typeName, &typeNameLength) != MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS) || (typeName == MAREA_NULLPTR) || (memchr(typeName, '<', typeNameLength) != MAREA_NULLPTR)) {
-        return MAREA_NULLPTR;
+        return MAREA_IR_EXCEPT_SUCCESS;
     }
 
     const MAREA_SemaTypedNode *function = MAREA_G_FindImplementedFunction(context, typeName, typeNameLength, MAREA_SemaTypedNodeGetAstNode(member));
 
     if (function == MAREA_NULLPTR) {
-        return MAREA_NULLPTR;
+        return MAREA_IR_EXCEPT_SUCCESS;
     }
 
     if (IS_STATIC == MAREA_BOOLEAN_TRUE) {
-        return function;
+        *outFunction = function;
+
+        return MAREA_IR_EXCEPT_SUCCESS;
     }
 
     if (MAREA_G_FirstParameterIsSelf(function) == MAREA_BOOLEAN_FALSE) {
-        return MAREA_NULLPTR;
+        return MAREA_IR_EXCEPT_SUCCESS;
     }
 
     *outSkipped = MAREA_INTEGER_SIZE(1);
+    *outFunction = function;
 
-    return function;
+    return MAREA_IR_EXCEPT_SUCCESS;
 }
 
 // INFO: the function whose parameter list a call is filled against, and how many leading parameters the call supplies on its own (the self of a method call).
-static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindCallee(MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, MAREA_IntegerSize *outSkipped)
+static MAREA_IrExcept MAREA_CALL MAREA_G_FindCallee(MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, const MAREA_SemaTypedNode **outFunction, MAREA_IntegerSize *outSkipped)
 {
+    *outFunction = MAREA_NULLPTR;
     *outSkipped = MAREA_INTEGER_SIZE(0);
 
     if (MAREA_IrTypedKind(callee) == MAREA_AST_KIND_MEMBER_ACCESS) {
-        return MAREA_G_FindMemberFunction(context, callee, outSkipped);
+        return MAREA_G_FindMemberFunction(context, callee, outFunction, outSkipped);
     }
 
-    return MAREA_G_FindCalleeFunction(context, callee);
+    *outFunction = MAREA_G_FindCalleeFunction(context, callee);
+
+    return MAREA_IR_EXCEPT_SUCCESS;
 }
 
 // INFO: lowers one expression and appends it to node; a result that lowers to nothing marks the caller incomplete.
@@ -646,7 +660,13 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerCall(MAREA_IrContext *context, con
 
         MAREA_IntegerSize skipped = MAREA_INTEGER_SIZE(0);
 
-        const MAREA_SemaTypedNode *calleeFunction = MAREA_G_FindCallee(context, callee, &skipped);
+        const MAREA_SemaTypedNode *calleeFunction = MAREA_NULLPTR;
+
+        result = MAREA_G_FindCallee(context, callee, &calleeFunction, &skipped);
+
+        if (result != MAREA_IR_EXCEPT_SUCCESS) {
+            return result;
+        }
 
         result = MAREA_G_LowerArgumentsAgainst(context, arguments, MAREA_SemaTypedNodeGetAstNode(typed), calleeFunction, skipped, &loweredArguments, &complete);
 
