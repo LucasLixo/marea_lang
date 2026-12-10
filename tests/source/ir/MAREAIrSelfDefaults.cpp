@@ -85,3 +85,28 @@ TEST(MAREAIrSelfDefaults, DefaultFilledInAnotherImplementationNamesTheTypeThatDe
 
     EXPECT_FALSE(MAREA_mentionsSelf(use)) << MAREA_irRender(use);
 }
+
+TEST(MAREAIrSelfDefaults, ResolvedTypeThatHoldsSelfAsAnArgumentNamesTheType)
+{
+    GTEST_COUT << "Validating a Self inside the type arguments of a default does not reach the caller." << std::endl;
+
+    MAREA_IrFixture fixture;
+
+    ASSERT_EQ(fixture.MAREA_lower("namespace main; require demo.vector; structure Point x: sinteger32; end structure SelfPoint x: sinteger32; end implementation Point function take(v: demo.vector<Self> = demo.vector<Self>{}) end function pair(v: demo.table<SelfPoint, Self> = demo.table<SelfPoint, Self>{}) end end function run() Point.take(); Point.pair(); end"),
+              MAREA_IR_EXCEPT_SUCCESS)
+        << "The source must lower.";
+
+    const MAREA_IrNode *block{ MAREA_irChild(MAREA_irChild(fixture.module, MAREA_IrNodeGetChildCount(fixture.module) - 1), 1) };
+
+    const std::vector<std::string> EXPECTED{ "demo.vector<Point>", "demo.table<SelfPoint,Point>" };
+
+    ASSERT_EQ(MAREA_IrNodeGetChildCount(block), EXPECTED.size()) << "The caller has one statement for each call.";
+
+    for (std::size_t index{ 0 }; index < EXPECTED.size(); ++index) {
+        const MAREA_IrNode *call{ MAREA_irChild(MAREA_irChild(block, index), 0) };
+
+        const MAREA_IrNode *value{ MAREA_irChild(MAREA_irChild(call, 1), 0) };
+
+        EXPECT_EQ(std::string(MAREA_IrNodeGetResolvedType(value), MAREA_IrNodeGetResolvedTypeLength(value)), EXPECTED[index]) << "The default has the type that Self stands for.";
+    }
+}
