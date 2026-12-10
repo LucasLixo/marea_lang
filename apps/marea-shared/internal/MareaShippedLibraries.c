@@ -6,7 +6,9 @@
 #include <string.h>
 
 #include "marea/base/MAREAArrayLibrary.h"
+#include "marea/base/MAREACCharacter.h"
 #include "marea/base/MAREACMemoryLibrary.h"
+#include "marea/base/MAREACString.h"
 #include "marea/base/MAREACThreadsLibrary.h"
 #include "marea/base/MAREAMemoryLibrary.h"
 #include "marea/base/MAREATasksLibrary.h"
@@ -33,6 +35,8 @@ static const MareaShippedLibrary MAREA_SHIPPED_LIBRARIES[] = {
     { .namespaceText = "marea.tuple", .flag = MAREA_LIBRARY_FLAG_MAREA_TUPLE, .registerFunction = MAREA_TupleLibraryRegister },
     { .namespaceText = "c.memory", .flag = MAREA_LIBRARY_FLAG_C_MEMORY, .registerFunction = MAREA_CMemoryLibraryRegister },
     { .namespaceText = "c.threads", .flag = MAREA_LIBRARY_FLAG_C_THREADS, .registerFunction = MAREA_CThreadsLibraryRegister },
+    { .namespaceText = "c.character", .flag = MAREA_LIBRARY_FLAG_C_CHARACTER, .registerFunction = MAREA_CCharacterRegister },
+    { .namespaceText = "c.string", .flag = MAREA_LIBRARY_FLAG_C_STRING, .registerFunction = MAREA_CStringRegister },
     { .namespaceText = "marea.memory", .flag = MAREA_LIBRARY_FLAG_MAREA_MEMORY, .registerFunction = MAREA_MemoryLibraryRegister },
     { .namespaceText = "marea.tasks", .flag = MAREA_LIBRARY_FLAG_MAREA_TASKS, .registerFunction = MAREA_TasksLibraryRegister },
 #if defined(MAREA_APPS_HAS_MATH_LIBRARY)

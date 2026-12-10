@@ -65,9 +65,12 @@ The options are the same `--libraries`, `--settings`, `--include`, `--target-*`,
 ## Shipped libraries
 
 Before sema, both tools register every shipped library whose bit is on in the `--libraries` mask:
-`marea.array`, `marea.vector`, `marea.tuple`, `c.memory`, `c.threads`, `marea.memory`, `marea.tasks`
-and `marea.math` (the last one only when the build has `marea::math`, `MAREA_OPTION_TARGET_MATH`).
-The default mask has every one on. The same registry goes to sema, and to cgen (`marea-cc`) or
+`marea.array`, `marea.vector`, `marea.tuple`, `c.memory`, `c.threads`, `c.character`, `c.string`,
+`marea.memory`, `marea.tasks` and `marea.math` (the last one only when the build has `marea::math`, `MAREA_OPTION_TARGET_MATH`).
+The default mask has every one on. `--libraries` takes only the names of
+`MAREA_KNOWN_LIBRARIES` (`marea.array`, `marea.vector`, `marea.tuple`, `c.memory`, `c.threads`,
+`marea.memory`, `marea.math`), so `marea.tasks`, `c.character` and `c.string` are on only with the
+default mask. The same registry goes to sema, and to cgen (`marea-cc`) or
 bytecode (`marea-bc`).
 
 The tools also set the require resolver of sema (see "Two resolvers" in

@@ -138,3 +138,22 @@ TEST_F(MareaShippedLibrariesTest, ResolveAnswersNotFoundForAnUnknownOrDisabledNa
 
     EXPECT_EQ(MAREA_resolve(nullptr, "marea.vector"), MAREA_SEMA_IMPORT_RESULT_NOT_FOUND) << "No registry knows no library.";
 }
+
+TEST_F(MareaShippedLibrariesTest, RegisterAddsTheFunctionsOfTheCStringAndCCharacterLibraries)
+{
+    GTEST_COUT << "Validating the default mask registers c.string and c.character, and a require of each is external." << std::endl;
+
+    MAREA_TypeRegistry *registry{ MAREA_registry(MAREA_LIBRARY_MASK_DEFAULT) };
+
+    ASSERT_NE(registry, nullptr) << "The registry of the test must exist.";
+
+    EXPECT_TRUE(MareaShippedLibrariesRegister(registry, stderr)) << "Every shipped library must register.";
+
+    EXPECT_NE(MAREA_TypeRegistryFindFunction(registry, reinterpret_cast<const MAREA_Character8 *>("c.string"), 8, reinterpret_cast<const MAREA_Character8 *>("length"), 6), nullptr) << "c.string must hold length.";
+
+    EXPECT_NE(MAREA_TypeRegistryFindFunction(registry, reinterpret_cast<const MAREA_Character8 *>("c.character"), 11, reinterpret_cast<const MAREA_Character8 *>("is_alphanumeric"), 15), nullptr) << "c.character must hold is_alphanumeric.";
+
+    EXPECT_EQ(MAREA_resolve(registry, "c.string"), MAREA_SEMA_IMPORT_RESULT_EXTERNAL) << "c.string is in the default mask.";
+
+    EXPECT_EQ(MAREA_resolve(registry, "c.character"), MAREA_SEMA_IMPORT_RESULT_EXTERNAL) << "c.character is in the default mask.";
+}
