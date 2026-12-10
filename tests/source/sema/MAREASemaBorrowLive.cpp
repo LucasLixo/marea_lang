@@ -174,6 +174,8 @@ TEST(MAREASemaBorrowLive, ParenthesizedCalleeIsTheSameMethod)
     EXPECT_EQ(MAREA_codesOf("function g(#[semantics = reference_read_only] all: vector<P>) end function f() local v: vector<P> = vector<P>{}; fork_join spawn g(v); (v.append)(make()); end end"), Codes{ PARALLEL }) << "A parenthesized append to a vector that a worker reads must raise 3074.";
 
     EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); local q: P = make(); fork_join spawn r(p, p); (w)(p, q); end end"), Codes{ PARALLEL }) << "A parenthesized callee must keep the write borrows of its parameters.";
+
+    EXPECT_EQ(MAREA_codesOf("function f() local p: P = make(); (w)(p, p); end"), Codes{ EXCLUSIVE }) << "A parenthesized callee must give the same value to two write borrows only with EXCLUSIVE_BORROW_CONFLICT.";
 }
 
 TEST(MAREASemaBorrowLive, MethodReceiverInTheForkJoinBlockIsAUse)

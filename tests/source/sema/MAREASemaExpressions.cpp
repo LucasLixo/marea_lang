@@ -792,6 +792,25 @@ TEST(MAREASemaExpressions, CallMayOmitDefaultedTrailingArguments)
     EXPECT_EQ(MAREA_codesOf(HEAD + "f(1, 2, 3); end"), Codes{ COUNT_MISMATCH }) << "A call with too many arguments must raise ARGUMENT_COUNT_MISMATCH.";
 }
 
+TEST(MAREASemaExpressions, ParenthesizedCalleeIsCheckedAsTheBareOne)
+{
+    GTEST_COUT << "Validating a call through a callee in parentheses is checked like the bare call." << std::endl;
+
+    const std::string HEAD{ "function f(a: sinteger32) end function g() " };
+
+    EXPECT_TRUE(MAREA_codesOf(HEAD + "(f)(1); end").empty()) << "A parenthesized callee with the right argument must raise nothing.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "(f)(1, 2); end"), Codes{ COUNT_MISMATCH }) << "A parenthesized callee with too many arguments must raise ARGUMENT_COUNT_MISMATCH.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "((f))(); end"), Codes{ COUNT_MISMATCH }) << "A callee in two pairs of parentheses with too few arguments must raise ARGUMENT_COUNT_MISMATCH.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "(f)(\"x\"); end"), MAREA_codesOf(HEAD + "f(\"x\"); end")) << "A parenthesized callee with a wrong argument type must raise what the bare call raises.";
+
+    const std::string POINT{ "structure Point x: float32; end implementation Point #[operator = \"construct\"] function make(x: float32 = 0.0) end end function g() " };
+
+    EXPECT_EQ(MAREA_codesOf(POINT + "(Point)(1.0, 2.0); end"), Codes{ COUNT_MISMATCH }) << "A parenthesized type name with too many arguments must raise ARGUMENT_COUNT_MISMATCH.";
+}
+
 TEST(MAREASemaExpressions, DefaultValueMustFitItsParameterType)
 {
     GTEST_COUT << "Validating a default value is checked against the type of its parameter." << std::endl;

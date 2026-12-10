@@ -595,6 +595,8 @@ TEST(MAREASemaOwnership, ParenthesesDoNotHideAPlaceFromTheOwnershipRules)
 
     EXPECT_EQ(MAREA_codesOf(SHAPE + WRITES + "function f() w((make())); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_WRITE_THROUGH_READ_ONLY_BORROW }) << "A parenthesized temporary cannot be a write borrow.";
 
+    EXPECT_EQ(MAREA_codesOf(SHAPE + WRITES + "function f(s: Shape) (w)(s); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_WRITE_THROUGH_READ_ONLY_BORROW }) << "A parenthesized callee cannot take a read-only borrow as a write borrow.";
+
     EXPECT_EQ(MAREA_codesOf(SHAPE + WRITES + "constant ORIGIN: Shape = Shape{ x = 0.0 }; function f() w((ORIGIN)); end"), Codes{ CONSTANT_AS_MUTABLE }) << "A parenthesized constant cannot be a write borrow.";
 
     EXPECT_EQ(MAREA_codesOf(SHAPE + "function g(#[semantics = reference_mutable] a: Shape, b: Shape) end function f() local s: Shape = make(); g(s, (s)); end"), Codes{ EXCLUSIVE }) << "A parenthesized second use of a write borrow must raise 3019.";
