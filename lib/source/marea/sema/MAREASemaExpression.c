@@ -1958,10 +1958,6 @@ static MAREA_Boolean MAREA_CALL MAREA_G_DefaultCallsBack(const MAREA_SemaContext
         const MAREA_IntegerSize GIVEN = (arguments != MAREA_NULLPTR) ? MAREA_AstNodeGetChildCount(arguments) : MAREA_INTEGER_SIZE(0);
 
         if ((parameters != MAREA_NULLPTR) && (GIVEN < MAREA_AstNodeGetChildCount(parameters))) {
-            if (callee == function) {
-                return MAREA_BOOLEAN_TRUE;
-            }
-
             MAREA_Boolean seen = MAREA_BOOLEAN_FALSE;
 
             for (MAREA_IntegerSize index = 0; index < expandedCount; ++index) {
@@ -1969,13 +1965,21 @@ static MAREA_Boolean MAREA_CALL MAREA_G_DefaultCallsBack(const MAREA_SemaContext
             }
 
             if ((seen == MAREA_BOOLEAN_FALSE) && (expandedCount < MAREA_G_DEFAULT_WALK_LIMIT)) {
-                expanded[expandedCount++] = callee;
+                // INFO: the function itself is never marked, so each of its calls is checked for a default it leaves out.
+                if (callee != function) {
+                    expanded[expandedCount++] = callee;
+                }
 
                 for (MAREA_IntegerSize index = GIVEN; index < MAREA_AstNodeGetChildCount(parameters); ++index) {
                     const MAREA_AstNode *parameter = MAREA_SemaChildAt(parameters, index);
 
                     if ((MAREA_G_IsKind(parameter, MAREA_AST_KIND_PARAMETER) == MAREA_BOOLEAN_FALSE) || (MAREA_SemaParameterHasDefault(parameter) == MAREA_BOOLEAN_FALSE)) {
                         continue;
+                    }
+
+                    // INFO: only a left-out parameter with a default fills that default again.
+                    if (callee == function) {
+                        return MAREA_BOOLEAN_TRUE;
                     }
 
                     if (pendingCount == MAREA_G_DEFAULT_WALK_LIMIT) {

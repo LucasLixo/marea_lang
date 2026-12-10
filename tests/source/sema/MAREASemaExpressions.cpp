@@ -875,6 +875,21 @@ TEST(MAREASemaExpressions, DefaultThatCallsBackIntoItsFunctionIsRejected)
     EXPECT_TRUE(MAREA_codesOf("function g(b: sinteger32 = 2): sinteger32 return b; end function f(a: sinteger32 = g()): sinteger32 return a; end").empty()) << "A default that calls another function with no cycle must raise nothing.";
 }
 
+TEST(MAREASemaExpressions, CallThatLeavesOutOnlyRequiredParametersFillsNoDefault)
+{
+    GTEST_COUT << "Validating a call of the own function that leaves out only parameters with no default does not raise RECURSIVE_PARAMETER_DEFAULT." << std::endl;
+
+    const Codes CODES{ MAREA_codesOf("function f(b: sinteger32 = f(1), a: sinteger32): sinteger32 return a; end") };
+
+    EXPECT_EQ(std::count(CODES.begin(), CODES.end(), RECURSIVE_DEFAULT), 0) << "A call that gives the defaulted parameter fills no default, so it must not raise RECURSIVE_PARAMETER_DEFAULT.";
+
+    EXPECT_EQ(std::count(CODES.begin(), CODES.end(), COUNT_MISMATCH), 1) << "The missing required argument must still raise ARGUMENT_COUNT_MISMATCH.";
+
+    const Codes BOTH{ MAREA_codesOf("function f(b: sinteger32 = f() + f(1), a: sinteger32): sinteger32 return a; end") };
+
+    EXPECT_EQ(std::count(BOTH.begin(), BOTH.end(), RECURSIVE_DEFAULT), 1) << "A second call that leaves the default out must still raise RECURSIVE_PARAMETER_DEFAULT.";
+}
+
 TEST(MAREASemaExpressions, DefaultedParameterMustNotPrecedeARequiredOne)
 {
     GTEST_COUT << "Validating a defaulted parameter must not come before a required parameter." << std::endl;
