@@ -234,7 +234,7 @@ MAREA_LexExcept MAREA_CALL MAREA_LexContextSetFileName(MAREA_LexContext *context
 
 const MAREA_Character8 *MAREA_CALL MAREA_LexContextGetFileName(const MAREA_LexContext *context)
 {
-    if (context == MAREA_NULLPTR) {
+    if ((context == MAREA_NULLPTR) || (context->fileName == MAREA_NULLPTR)) {
         return "<source>";
     }
 

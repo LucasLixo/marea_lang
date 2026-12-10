@@ -562,6 +562,70 @@ TEST(MAREACString, AppendRaisesOutOfMemoryAndLeavesTheTargetUnchangedWhenTheHost
     EXPECT_EQ(target.capacityInBytes, 0) << "No storage was ever attached to the target.";
 }
 
+TEST(MAREACString, AppendRaisesOutOfMemoryWhenTheLengthSumWouldWrap)
+{
+    GTEST_COUT << "Validating append refuses two lengths whose sum does not fit in the size type, and writes nothing." << std::endl;
+
+    MAREA_HostContext context{};
+
+    ASSERT_EQ(MAREA_HostContextInitialize(&context, MAREA_failingAllocate, MAREA_failingFree), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) << "The context must take the failing allocator.";
+
+    std::array<char, 8> storage{};
+
+    MAREA_String target{};
+
+    target.data = storage.data() + 4;
+
+    target.lengthInBytes = SIZE_MAX;
+
+    target.capacityInBytes = SIZE_MAX;
+
+    std::array<char, 2> bytes{ 'x', 'y' };
+
+    const MAREA_String SUFFIX{ bytes.data(), MAREA_INTEGER_SIZE(2), MAREA_INTEGER_SIZE(2) };
+
+    MAREA_CStringAppend(&context, &target, &SUFFIX);
+
+    EXPECT_EQ(context.trap, MAREA_HOST_TRAP_OUT_OF_MEMORY) << "A length that cannot be held raises the out-of-memory trap.";
+
+    EXPECT_EQ(target.lengthInBytes, SIZE_MAX) << "The target keeps its length.";
+
+    EXPECT_EQ(storage, (std::array<char, 8>{})) << "No byte is written.";
+}
+
+TEST(MAREACString, AppendRaisesOutOfMemoryWhenDoublingTheCapacityWouldWrap)
+{
+    GTEST_COUT << "Validating append of a length above half the size type fails the grow and never loops." << std::endl;
+
+    MAREA_HostContext context{};
+
+    ASSERT_EQ(MAREA_HostContextInitialize(&context, MAREA_failingAllocate, MAREA_failingFree), MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) << "The context must take the failing allocator.";
+
+    const std::size_t HALF{ (SIZE_MAX / 2) + 1 };
+
+    char storage{ 0 };
+
+    MAREA_String target{};
+
+    target.data = &storage;
+
+    target.lengthInBytes = HALF;
+
+    target.capacityInBytes = HALF;
+
+    std::array<char, 1> bytes{ 'x' };
+
+    const MAREA_String SUFFIX{ bytes.data(), MAREA_INTEGER_SIZE(1), MAREA_INTEGER_SIZE(1) };
+
+    MAREA_CStringAppend(&context, &target, &SUFFIX);
+
+    EXPECT_EQ(context.trap, MAREA_HOST_TRAP_OUT_OF_MEMORY) << "The failed grow raises the out-of-memory trap.";
+
+    EXPECT_EQ(target.lengthInBytes, HALF) << "The target keeps its length.";
+
+    EXPECT_EQ(target.capacityInBytes, HALF) << "The target keeps its capacity.";
+}
+
 TEST(MAREACString, ToLowercaseReturnsANewStringWithAsciiLettersLoweredAndOthersUnchanged)
 {
     GTEST_COUT << "Validating to_lowercase (22_C_LIBRARIES.md section 6: 'a new string, ASCII letters "

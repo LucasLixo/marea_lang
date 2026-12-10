@@ -78,7 +78,9 @@ MAREA_BEGIN_EXTERN_C
      * @param list Token list from MAREA_LexTokenize. Must not be null.
      * @param outRoot Receives the COMPILATION_UNIT node. Must not be null.
      * @return MAREA_PARSE_EXCEPT_SUCCESS, MAREA_PARSE_EXCEPT_ERROR_NULL_POINTER when an argument is
-     * null, or MAREA_PARSE_EXCEPT_ERROR_OUT_OF_MEMORY when the arena cannot grow.
+     * null or list holds no token (a list that MAREA_LexTokenize completed ends with END_OF_FILE, so it
+     * holds one at least), or MAREA_PARSE_EXCEPT_ERROR_OUT_OF_MEMORY when the arena cannot grow or the
+     * sink cannot take a diagnostic.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_ParseExcept MAREA_CALL MAREA_ParseCompilationUnit(MAREA_ParseContext * context, const MAREA_TokenList *list, const MAREA_AstNode **outRoot);
 

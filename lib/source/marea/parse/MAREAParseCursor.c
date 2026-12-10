@@ -115,7 +115,10 @@ void MAREA_CALL MAREA_ParseReport(MAREA_ParseState *state, MAREA_ParseDiagnostic
     state->hasError = MAREA_BOOLEAN_TRUE;
     state->lastErrorOffset = position.offset;
 
-    MAREA_IGNORE(MAREA_DiagnosticSinkAdd(state->context->sink, (MAREA_Uinteger32)code, MAREA_DIAGNOSTIC_SEVERITY_ERROR, position, message));
+    // INFO: a lost diagnostic would let a source with a syntax error parse as a success.
+    if (MAREA_DiagnosticSinkAdd(state->context->sink, (MAREA_Uinteger32)code, MAREA_DIAGNOSTIC_SEVERITY_ERROR, position, message) == MAREA_DIAGNOSTIC_EXCEPT_ERROR_OUT_OF_MEMORY) {
+        state->outOfMemory = MAREA_BOOLEAN_TRUE;
+    }
 }
 
 MAREA_Boolean MAREA_CALL MAREA_ParseEnter(MAREA_ParseState *state)

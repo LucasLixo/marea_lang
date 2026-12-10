@@ -232,7 +232,7 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryRegisterPublic(MAREA_TypeR
 
 const MAREA_TypeDescriptor *MAREA_CALL MAREA_TypeRegistryFind(const MAREA_TypeRegistry *registry, const MAREA_Character8 *namespaceText, MAREA_IntegerSize namespaceLength, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
 {
-    if (registry == MAREA_NULLPTR) {
+    if ((registry == MAREA_NULLPTR) || (namespaceText == MAREA_NULLPTR) || (name == MAREA_NULLPTR)) {
         return MAREA_NULLPTR;
     }
 
@@ -309,7 +309,7 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryRegisterPublicFunction(MAR
 
 MAREA_HostFunction MAREA_CALL MAREA_TypeRegistryFindFunction(const MAREA_TypeRegistry *registry, const MAREA_Character8 *namespaceText, MAREA_IntegerSize namespaceLength, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
 {
-    if (registry == MAREA_NULLPTR) {
+    if ((registry == MAREA_NULLPTR) || (namespaceText == MAREA_NULLPTR) || (name == MAREA_NULLPTR)) {
         return MAREA_NULLPTR;
     }
 
@@ -356,7 +356,7 @@ MAREA_TypeRegistryExcept MAREA_CALL MAREA_TypeRegistryReplaceRuntimeFunction(MAR
 
 MAREA_Null MAREA_CALL MAREA_TypeRegistryFindRuntimeFunction(const MAREA_TypeRegistry *registry, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
 {
-    if (registry == MAREA_NULLPTR) {
+    if ((registry == MAREA_NULLPTR) || (name == MAREA_NULLPTR)) {
         return MAREA_NULLPTR;
     }
 

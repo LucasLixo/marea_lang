@@ -13,6 +13,8 @@
 #include <cstring>
 #include <limits>
 
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__))
+
 extern "C" {
     MAREA_EXTERN_DECL void MAREA_CALL MAREA_MathAddVector2Float32Intrinsics(const MAREA_MathVector2Float32 *left, const MAREA_MathVector2Float32 *right, MAREA_MathVector2Float32 *result);
     MAREA_EXTERN_DECL MAREA_Float32 MAREA_CALL MAREA_MathDotVector3Float32Intrinsics(const MAREA_MathVector3Float32 *left, const MAREA_MathVector3Float32 *right);
@@ -129,3 +131,4 @@ TEST(MAREAMathIntrinsics, MultiplyQuaternionFloat32MatchesScalarBitForBit)
 
     EXPECT_TRUE(MAREA_bitsEqual(&scalarResult, &intrinsicsResult, sizeof(scalarResult))) << "The intrinsics quaternion multiply must be bit-identical to the scalar one.";
 }
+#endif

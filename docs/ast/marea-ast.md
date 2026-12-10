@@ -28,8 +28,10 @@ MAREA_ParseCompilationUnit(parse, tokens, &root);
 ```
 
 The source buffer and the token list stay alive as long as the tree is read: the text of a node
-points into the source. `MAREA_ParseCompilationUnit` returns an error only for a null argument or an
-out of memory. A syntax error is a diagnostic in the sink, and the tree is still returned.
+points into the source. `MAREA_ParseCompilationUnit` returns an error only for a null argument, a
+token list that holds no token (`ERROR_NULL_POINTER`; a completed `MAREA_LexTokenize` list always ends
+with `END_OF_FILE`) or an out of memory, which includes a sink that cannot take a diagnostic. A syntax
+error is a diagnostic in the sink, and the tree is still returned.
 
 A node is opaque. Read it with `MAREA_AstNodeGetKind`, `GetPosition` (by value), `GetText` and
 `GetTextLength` (a pointer into the source, not NUL terminated), `GetOperator` (a token kind, ERROR
@@ -134,7 +136,8 @@ field or member that owns it.
 | `ERROR_NODE` | none, placed at the bad token |
 
 The flag values are MUTABLE 1, CONSTANT 4, HAS_ALIAS 8, FILE 16, HAS_MEMBERS 32 and WILDCARD 64. Bit 2
-(REFERENCE) is retired: the parser never sets it any more. A `PARAMETER`'s own `#[semantics = ...]`
+(REFERENCE) is retired: the parser never sets it any more. FILE is set on no node by the parser
+either; it stays declared because its removal would break the public API. A `PARAMETER`'s own `#[semantics = ...]`
 attribute, adopted last so the name, type and default keep their fixed positions (unlike every
 other declaration, whose attributes lead), is the one source sema reads for its passing mode -
 see [the sema stage doc](../sema/marea-sema.md) ("Ownership").

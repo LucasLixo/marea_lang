@@ -32,7 +32,8 @@ MAREA_BEGIN_EXTERN_C
 
     /**
      * @brief Gives the quaternion of a turn by angle about axis.
-     * @param axis Axis of the turn, of any length. Must not be null.
+     * @param axis Axis of the turn, of any length but zero. Must not be null. A zero axis is outside the
+     * contract and is not checked: the result need not be a unit quaternion.
      * @param angle Angle in radians.
      * @param result Receives the quaternion. Must not be null.
      */
