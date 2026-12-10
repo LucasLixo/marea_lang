@@ -51,6 +51,12 @@ static const MAREA_Character8 MAREA_G_COMPARISONS[] =
     "MAREA_RT_HELPER bool marea_rt_eq_bool(bool a, bool b) { return a == b; }\n"
     "MAREA_RT_HELPER bool marea_rt_ne_bool(bool a, bool b) { return a != b; }\n";
 
+// INFO: a string is an immutable slice of static text; two strings are equal when their lengths and their bytes are.
+static const MAREA_Character8 MAREA_G_STRINGS[] =
+    "typedef struct marea_rt_string { const char *data; size_t length; } marea_rt_string;\n"
+    "MAREA_RT_HELPER bool marea_rt_eq_string(marea_rt_string a, marea_rt_string b) { return (a.length == b.length) && ((a.length == 0u) || (memcmp(a.data, b.data, a.length) == 0)); }\n"
+    "MAREA_RT_HELPER bool marea_rt_ne_string(marea_rt_string a, marea_rt_string b) { return !marea_rt_eq_string(a, b); }\n";
+
 static const MAREA_Character8 MAREA_G_WRAPPING[] =
     "#define MAREA_RT_WRAP(NAME, T) \\\n"
     "MAREA_RT_HELPER T marea_rt_add_##NAME(T a, T b) { return (T)((uint64_t)a + (uint64_t)b); } \\\n"
@@ -155,6 +161,7 @@ void MAREA_CALL MAREA_CgenWritePreamble(MAREA_CgenBuffer *buffer, MAREA_Boolean 
 
     MAREA_CgenWriteText(buffer, MAREA_G_TRAPS);
     MAREA_CgenWriteText(buffer, MAREA_G_COMPARISONS);
+    MAREA_CgenWriteText(buffer, MAREA_G_STRINGS);
     MAREA_CgenWriteText(buffer, MAREA_G_WRAPPING);
     MAREA_CgenWriteText(buffer, MAREA_G_SIGNED);
     MAREA_CgenWriteText(buffer, MAREA_G_UNSIGNED);

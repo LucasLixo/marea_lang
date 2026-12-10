@@ -59,6 +59,12 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEquality(MAREA_CgenGenerator *ge
             continue;
         }
 
+        if (CATEGORY == MAREA_CGEN_CATEGORY_STRING) {
+            MAREA_CGEN_WRITE(generator->buffer, result, " = (", result, " && marea_rt_eq_string(", ONE.text, ", ", OTHER.text, "));\n");
+
+            continue;
+        }
+
         if (CATEGORY != MAREA_CGEN_CATEGORY_SCALAR) {
             return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "An element of a tuple has no == that is written.");
         }

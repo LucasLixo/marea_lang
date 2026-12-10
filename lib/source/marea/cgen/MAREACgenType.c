@@ -868,6 +868,28 @@ MAREA_Boolean MAREA_CALL MAREA_CgenIsPointer(MAREA_CgenGenerator *generator, con
     return MAREA_CgenPointee(generator, node, &element, &length);
 }
 
+// INFO: a string is the one slice structure of the runtime, with the layout the ir gives for 8-byte pointers.
+static MAREA_CgenExcept MAREA_CALL MAREA_G_StringType(MAREA_CgenGenerator *generator, MAREA_Uinteger32 *outType)
+{
+    *outType = MAREA_G_FindNamed(generator, MAREA_CGEN_CATEGORY_STRING, "string", MAREA_INTEGER_SIZE(6));
+
+    if (*outType != MAREA_CGEN_KIND_NONE) {
+        return MAREA_CGEN_EXCEPT_SUCCESS;
+    }
+
+    MAREA_CGEN_TRY(MAREA_G_AddType(generator, MAREA_CGEN_CATEGORY_STRING, "string", MAREA_INTEGER_SIZE(6), "marea_rt_string", outType));
+
+    MAREA_CgenType *entry = MAREA_G_Entry(generator, *outType);
+
+    MAREA_Uinteger64 lengthOffset = MAREA_UINTEGER_64(0);
+
+    MAREA_IGNORE(MAREA_IrGetStringLayout(MAREA_UINTEGER_64(8), &entry->size, &entry->alignment, &lengthOffset));
+
+    entry->done = MAREA_BOOLEAN_TRUE;
+
+    return MAREA_CGEN_EXCEPT_SUCCESS;
+}
+
 MAREA_CgenExcept MAREA_CALL MAREA_CgenTypeOfText(MAREA_CgenGenerator *generator, const MAREA_Character8 *head, MAREA_IntegerSize headLength, const MAREA_Character8 *resolved, MAREA_IntegerSize resolvedLength, MAREA_Uinteger32 *outType)
 {
     *outType = MAREA_CGEN_KIND_NONE;
@@ -906,6 +928,10 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenTypeOfText(MAREA_CgenGenerator *generator,
         *outType = MAREA_CGEN_KIND_VOID;
 
         return MAREA_CGEN_EXCEPT_SUCCESS;
+    }
+
+    if (MAREA_CgenSameText(head, headLength, "string", MAREA_INTEGER_SIZE(6)) == MAREA_BOOLEAN_TRUE) {
+        return MAREA_G_StringType(generator, outType);
     }
 
     const MAREA_IntegerSize SKIP = MAREA_CgenNamespaceSkip(generator, head, headLength);

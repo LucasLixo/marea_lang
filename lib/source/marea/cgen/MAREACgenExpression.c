@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 
+#include "marea/internal/base/MAREAStringLiteral.h"
 #include "marea/internal/cgen/MAREACgenInternal.h"
 
 #include <locale.h>
@@ -238,6 +239,46 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteConstant(MAREA_CgenGenerator *ge
     generator->constantDepth = (generator->constantDepth - MAREA_UINTEGER_32(1));
 
     return EXCEPT;
+}
+
+// INFO: the bytes of a literal are static data of the program, so a string never owns them. A byte list has no length limit, unlike a C string literal, and the NUL after the bytes keeps an empty one legal.
+static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteString(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, MAREA_CgenValue *outValue)
+{
+    const MAREA_Character8 *text = MAREA_IrNodeGetText(node);
+    const MAREA_IntegerSize LENGTH = MAREA_IrNodeGetTextLength(node);
+
+    if ((text == MAREA_NULLPTR) || (LENGTH < MAREA_INTEGER_SIZE(2))) {
+        return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_CONSTRUCT, "A string literal has no quotes.");
+    }
+
+    MAREA_Null memory = MAREA_NULLPTR;
+
+    MAREA_CGEN_TRY(MAREA_CgenAllocate(generator, LENGTH, MAREA_INTEGER_SIZE(1), &memory));
+
+    MAREA_Character8 *bytes = memory;
+    MAREA_IntegerSize count = MAREA_INTEGER_SIZE(0);
+
+    if (!MAREA_StringLiteralDecode((text + MAREA_INTEGER_SIZE(1)), (LENGTH - MAREA_INTEGER_SIZE(2)), bytes, &count)) {
+        return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_CONSTRUCT, "A string literal has an escape that is not known.");
+    }
+
+    MAREA_Uinteger32 type = MAREA_CGEN_KIND_NONE;
+
+    MAREA_CGEN_TRY(MAREA_CgenTypeOfText(generator, "string", MAREA_INTEGER_SIZE(6), MAREA_NULLPTR, MAREA_INTEGER_SIZE(0), &type));
+
+    const MAREA_Character8 *name = MAREA_CgenTemporaryName(generator);
+
+    MAREA_CGEN_WRITE(generator->buffer, "static const unsigned char ", name, "[] = { ");
+
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < count; index = (index + MAREA_INTEGER_SIZE(1))) {
+        MAREA_CGEN_WRITE(generator->buffer, MAREA_CgenNumber(generator, (MAREA_Uinteger8)bytes[index]), ", ");
+    }
+
+    MAREA_CGEN_WRITE(generator->buffer, "0 };\n");
+
+    MAREA_CgenBind(generator, type, MAREA_CGEN_JOIN(generator, "{ (const char *)", name, ", ", MAREA_CgenNumber(generator, count), "u }"), outValue);
+
+    return MAREA_CGEN_EXCEPT_SUCCESS;
 }
 
 static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteIdentifier(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, MAREA_CgenValue *outValue)
@@ -680,8 +721,9 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteValue(MAREA_CgenGenerator *generator,
     case MAREA_IR_KIND_MACRO_CALL:
         return MAREA_G_WriteMacro(generator, node, expected, outValue);
     case MAREA_IR_KIND_STRING_LITERAL:
+        return MAREA_G_WriteString(generator, node, outValue);
     case MAREA_IR_KIND_CHARACTER_LITERAL:
-        return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A string and a character are not written yet.");
+        return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A character is not written yet.");
     default:
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_CONSTRUCT, "An expression is not written yet.");
     }
