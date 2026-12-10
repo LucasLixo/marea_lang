@@ -9,6 +9,7 @@
 #include "tests/MAREAScratchDirectory.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -370,6 +371,19 @@ TEST(MAREAHostFunction, HostFunctionWrapperPassesBorrowsAndAStructureResult)
     call.MAREA_call(MAREA_HOST_WRAPPER(MAREA_norm), &call.result);
 
     EXPECT_EQ(call.result, 40U) << "6 * 6 + 2 * 2.";
+}
+
+TEST(MAREAHostFunction, HostStringLayoutIsExplicit)
+{
+    GTEST_COUT << "Validating the layout of the open string slice, because a bound C function reads its fields." << std::endl;
+
+    EXPECT_EQ(offsetof(MAREA_HostString, data), 0U) << "The address of the text is first.";
+
+    EXPECT_EQ(offsetof(MAREA_HostString, length), sizeof(void *)) << "The length follows the address.";
+
+    EXPECT_EQ(sizeof(MAREA_HostString), 2 * sizeof(void *)) << "The size is two pointers, with no implicit padding.";
+
+    EXPECT_EQ(alignof(MAREA_HostString), alignof(void *)) << "The alignment is the one of a pointer.";
 }
 
 TEST(MAREAHostFunction, HostFunctionWrapperReadsAStringFromItsSixteenBytes)
