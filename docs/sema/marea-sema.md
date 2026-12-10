@@ -1759,3 +1759,8 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 - 3092 checks a read-only borrow parameter and a file constant only. A `move` out of a write-borrow parameter
   (`reference_mutable`) is accepted, and a constant of an `implementation` block (`Self.NAME`, `Type.NAME`) is not
   checked.
+- The typed AST pass types the operations of an expression again at each node it builds
+  (`MAREA_SemaTypedAstRetypeOperations`), and the type of each operation reads its whole subtree, so a long
+  left-deep chain costs more than linear time: in the debug build, a `return` of `a + a + ...` takes about
+  0.3 s at 400 operators and 1.7 s at 800. The parse height limit (4096) bounds the chain, not this cost.
+  The check stage (`MAREA_SemaCheckCompilationUnit`) alone stays fast on the same chains.
