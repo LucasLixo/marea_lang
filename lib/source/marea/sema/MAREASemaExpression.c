@@ -450,7 +450,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_ConvertTarget(const MAREA_SemaCon
 // INFO: a call on the name of a structure or an enum is a construction, so it has that type. Every other call has the written result of its callee, and convert<T>(x) is T.
 static MAREA_G_Shape MAREA_CALL MAREA_G_ShapeOfCall(const MAREA_SemaContext *context, const MAREA_AstNode *call)
 {
-    const MAREA_AstNode *callee = MAREA_SemaChildAt(call, 0);
+    const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(call, 0));
 
     if ((MAREA_G_IsKind(callee, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_TRUE) && (MAREA_G_FindLocal(context, callee) == MAREA_NULLPTR)) {
         const MAREA_AstNode *structure = MAREA_G_FindDeclaration(context, callee, MAREA_AST_KIND_STRUCTURE_DECLARATION);

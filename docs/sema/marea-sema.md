@@ -488,7 +488,7 @@ block. Two blocks of the same written type stay with `DUPLICATE_MEMBER`.
 **Default parameter values.** A parameter may end with `= value`. A call of a function of the file passes
 from the number of parameters up to the last one with no default, to the total number of parameters; any other
 count is `ARGUMENT_COUNT_MISMATCH` (3010). A callee in parentheses is the callee it holds: `(f)(a)` and
-`((f))(a)` get every check of `f(a)`, the argument count and type and the borrow rules 3019 and 3069. Each default is checked like a local initializer: a name in it must
+`((f))(a)` get every check of `f(a)`, the argument count and type and the borrow rules 3019 and 3069, and the same result type (`(Point)()` is a `Point`, `(pick)(s)` binds `Item` as `pick(s)` does). Each default is checked like a local initializer: a name in it must
 be declared (`UNDECLARED_NAME`) and it must fit the parameter type (`TYPE_MISMATCH`). A defaulted parameter
 that has a required parameter after it is `DEFAULT_PARAMETER_BEFORE_REQUIRED` (3030), once per defaulted
 parameter. Sema keeps the default in the tree; it does not copy it into a call. A default that calls a function of

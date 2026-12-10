@@ -1585,7 +1585,7 @@ static void MAREA_CALL MAREA_G_CallType(const MAREA_SemaContext *context, const 
         return;
     }
 
-    const MAREA_AstNode *callee = MAREA_SemaChildAt(call, 0);
+    const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(call, 0));
 
     if (callee == MAREA_NULLPTR) {
         return;

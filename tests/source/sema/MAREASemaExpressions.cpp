@@ -830,6 +830,21 @@ TEST(MAREASemaExpressions, ParenthesizedCalleeIsCheckedAsTheBareOne)
     EXPECT_EQ(MAREA_codesOf(VALUES + "(values.append)(); end"), Codes{ COUNT_MISMATCH }) << "A parenthesized append with no argument must raise ARGUMENT_COUNT_MISMATCH.";
 }
 
+TEST(MAREASemaExpressions, ParenthesizedCalleeHasTheTypeOfTheBareCall)
+{
+    GTEST_COUT << "Validating a call through a callee in parentheses has the result type of the bare call." << std::endl;
+
+    const std::string HEAD{ "function g(): sinteger32 return 1; end function pick<Item>(value: Item): Item return copy value; end structure Point x: float32; end function h() " };
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "local b: boolean = (g)(); end"), MAREA_codesOf(HEAD + "local b: boolean = g(); end")) << "A plain function in parentheses must give the bare result type.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "local b: boolean = (g)(); end"), Codes{ MISMATCH }) << "A wrong local type for the result of (g)() must raise TYPE_MISMATCH.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "local s: sinteger32 = 1; local b: boolean = (pick)(s); end"), MAREA_codesOf(HEAD + "local s: sinteger32 = 1; local b: boolean = pick(s); end")) << "A generic function in parentheses must bind its type argument like the bare call.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "local n: sinteger32 = (Point)(); end"), MAREA_codesOf(HEAD + "local n: sinteger32 = Point(); end")) << "A structure name in parentheses must construct that structure like the bare call.";
+}
+
 TEST(MAREASemaExpressions, DefaultValueMustFitItsParameterType)
 {
     GTEST_COUT << "Validating a default value is checked against the type of its parameter." << std::endl;
