@@ -110,3 +110,25 @@ std::size_t outerReads{ 0 };
 
     EXPECT_EQ(outerReads, 2U) << "Only the test of the branch and the last statement read the outer name: " << rendered;
 }
+
+TEST(MAREAIrShadowing, ContinueOfADoWhileReadsTheOuterNameNotTheBodyLocal)
+{
+    GTEST_COUT << "Validating the test that a continue gets reads the outer name when the body declares it again." << std::endl;
+
+    const std::string rendered{ MAREA_renderRun("function run(flag: boolean) local x: sinteger32 = 0; do local x: sinteger32 = 7; if flag then continue; end while x < 3 end end") };
+
+EXPECT_NE(rendered.find("(LOCAL_DECLARATION $shadow0_x :sinteger32 (INTEGER_LITERAL 7))"), std::string::npos) << rendered;
+
+EXPECT_NE(rendered.find("(BINARY_EXPRESSION op=LESS (IDENTIFIER x) (INTEGER_LITERAL 3))"), std::string::npos) << rendered;
+
+EXPECT_EQ(rendered.find("op=LESS (IDENTIFIER $shadow0_x)"), std::string::npos) << rendered;
+}
+
+TEST(MAREAIrShadowing, DoWhileBodyLocalThatRepeatsAModuleConstantIsRenamed)
+{
+    GTEST_COUT << "Validating the condition of a do while reads a module constant that the body declares again." << std::endl;
+
+    const std::string rendered{ MAREA_renderRun("constant limit: sinteger32 = 3; function run(flag: boolean) local i: sinteger32 = 0; do local limit: sinteger32 = 0; i += 1; if flag then continue; end while i < limit end end") };
+
+EXPECT_NE(rendered.find("(LOCAL_DECLARATION $shadow0_limit :sinteger32 (INTEGER_LITERAL 0))"), std::string::npos) << rendered;
+}

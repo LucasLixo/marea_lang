@@ -1174,6 +1174,35 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_PrefixContinuesWithTest(MAREA_IrContext
     return MAREA_IR_EXCEPT_SUCCESS;
 }
 
+// INFO: puts in scope, under its own name, every name that an expression reads and that no local in scope has yet, such as a constant of the module.
+static MAREA_IrExcept MAREA_CALL MAREA_G_ReserveNames(MAREA_IrContext *context, const MAREA_SemaTypedNode *typed)
+{
+    if (MAREA_IrTypedKind(typed) == MAREA_AST_KIND_IDENTIFIER) {
+        const MAREA_AstNode *ast = MAREA_SemaTypedNodeGetAstNode(typed);
+
+        if (MAREA_IrLocalFind(context, MAREA_AstNodeGetText(ast), MAREA_AstNodeGetTextLength(ast)) != MAREA_NULLPTR) {
+            return MAREA_IR_EXCEPT_SUCCESS;
+        }
+
+        const MAREA_Character8 *name = MAREA_NULLPTR;
+        MAREA_IntegerSize length = MAREA_INTEGER_SIZE(0);
+
+        return MAREA_IrLocalDeclare(context, MAREA_AstNodeGetText(ast), MAREA_AstNodeGetTextLength(ast), &name, &length);
+    }
+
+    const MAREA_IntegerSize COUNT = MAREA_SemaTypedNodeGetChildCount(typed);
+
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < COUNT; index = (index + MAREA_INTEGER_SIZE(1))) {
+        const MAREA_IrExcept result = MAREA_G_ReserveNames(context, MAREA_IrTypedChildAt(typed, index));
+
+        if (result != MAREA_IR_EXCEPT_SUCCESS) {
+            return result;
+        }
+    }
+
+    return MAREA_IR_EXCEPT_SUCCESS;
+}
+
 // INFO: do body while cond end becomes WHILE true BLOCK(BLOCK(body), IF NOT cond THEN BREAK), so the body runs first and in its own scope, which the test cannot read. The IR has only the while loop, so both backends read this one shape.
 static MAREA_IrExcept MAREA_CALL MAREA_G_LowerDoWhile(MAREA_IrContext *context, const MAREA_SemaTypedNode *typed, MAREA_IrNode **outNode)
 {
@@ -1187,7 +1216,18 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerDoWhile(MAREA_IrContext *context, 
 
     MAREA_IrNode *body = MAREA_NULLPTR;
 
-    MAREA_IrExcept result = MAREA_IrLowerBlock(context, MAREA_IrTypedChildAt(typed, MAREA_INTEGER_SIZE(0)), &body);
+    // INFO: a continue puts the condition inside the body, so a local of the body must not take a name that the condition reads.
+    const MAREA_IntegerSize OUTER_LOCALS = context->localCount;
+
+    MAREA_IrExcept result = MAREA_G_ReserveNames(context, conditionTyped);
+
+    if (result != MAREA_IR_EXCEPT_SUCCESS) {
+        return result;
+    }
+
+    result = MAREA_IrLowerBlock(context, MAREA_IrTypedChildAt(typed, MAREA_INTEGER_SIZE(0)), &body);
+
+    context->localCount = OUTER_LOCALS;
 
     if ((result != MAREA_IR_EXCEPT_SUCCESS) || (body == MAREA_NULLPTR)) {
         return result;

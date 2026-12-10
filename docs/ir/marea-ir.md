@@ -517,6 +517,8 @@ WHILE_STATEMENT
 ```
 
 The body runs first, in its own `BLOCK`, so a name of the body ends before the test and the condition cannot read it. A
+local of the body that has a name the condition reads, an outer local or a module-level constant, is renamed (see
+Local names), so the copy of the condition that a `continue` puts inside the body reads the same value too. A
 `continue` that targets this loop goes to the test, as in C: it becomes `BLOCK(IF_STATEMENT(NOT cond, BREAK), CONTINUE)`.
 The walk that finds these `continue` statements stops at a nested `while` or `for each` (and at a nested do-while,
 which is a `while` by then), because a `continue` inside it targets that loop. A `break` stays a `break`, and a
@@ -880,7 +882,5 @@ Each diagnostic carries the position of the construct that raised it. The messag
 - A parameter default that calls its own function (`function f(a: sinteger32 = f())`) is not refused by sema, and the
   IR fills it with no end: the lowering overflows the stack and the process stops. The IR has no diagnostic code for
   this case.
-- A `continue` of a `do ... while` places the test inside the body, so a local of the body that has the name of a
-  module-level constant that the condition reads takes its place.
 - A default that writes `Self` keeps that name when it is filled at a call outside the implementation, so a backend
   reads `Self` in the scope of the caller. The IR does not replace it with the name of the type.
