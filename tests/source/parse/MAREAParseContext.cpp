@@ -13,7 +13,7 @@
 
 namespace
 {
-    constexpr MAREA_IntegerSize MAREA_G_CHUNK_SIZE{ MAREA_INTEGER_SIZE(64) * 1024 * 1024 };
+    constexpr MAREA_IntegerSize CHUNK_SIZE{ MAREA_INTEGER_SIZE(64) * 1024 * 1024 };
 
     rlim_t MAREA_addressSpaceInUse()
     {
@@ -28,7 +28,7 @@ namespace
 
     void MAREA_exhaust(MAREA_Arena *arena)
     {
-        for (MAREA_IntegerSize size{ MAREA_G_CHUNK_SIZE }; size > 0; size /= 2) {
+        for (MAREA_IntegerSize size{ CHUNK_SIZE }; size > 0; size /= 2) {
             MAREA_Null memory{ nullptr };
 
             while (MAREA_ArenaAllocate(arena, size, MAREA_INTEGER_SIZE(1), &memory) == MAREA_ARENA_EXCEPT_SUCCESS) {
@@ -43,11 +43,11 @@ TEST(MAREAParseContext, ParseReportsOutOfMemoryWhenTheSinkCannotTakeADiagnostic)
 
     MAREA_Arena *treeArena{ nullptr };
 
-    ASSERT_EQ(MAREA_ArenaCreate(MAREA_G_CHUNK_SIZE, &treeArena), MAREA_ARENA_EXCEPT_SUCCESS) << "The tree arena must be created.";
+    ASSERT_EQ(MAREA_ArenaCreate(CHUNK_SIZE, &treeArena), MAREA_ARENA_EXCEPT_SUCCESS) << "The tree arena must be created.";
 
     MAREA_Arena *sinkArena{ nullptr };
 
-    ASSERT_EQ(MAREA_ArenaCreate(MAREA_G_CHUNK_SIZE, &sinkArena), MAREA_ARENA_EXCEPT_SUCCESS) << "The sink arena must be created.";
+    ASSERT_EQ(MAREA_ArenaCreate(CHUNK_SIZE, &sinkArena), MAREA_ARENA_EXCEPT_SUCCESS) << "The sink arena must be created.";
 
     MAREA_DiagnosticSink *sink{ nullptr };
 
@@ -71,7 +71,7 @@ TEST(MAREAParseContext, ParseReportsOutOfMemoryWhenTheSinkCannotTakeADiagnostic)
 
     rlimit tight{ before };
 
-    tight.rlim_cur = MAREA_addressSpaceInUse() + static_cast<rlim_t>(MAREA_G_CHUNK_SIZE / 4);
+    tight.rlim_cur = MAREA_addressSpaceInUse() + static_cast<rlim_t>(CHUNK_SIZE / 4);
 
     ASSERT_EQ(setrlimit(RLIMIT_AS, &tight), 0) << "The address space limit must be lowered.";
 
