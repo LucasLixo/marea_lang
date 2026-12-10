@@ -595,7 +595,7 @@ TEST(MAREACString, AppendRaisesOutOfMemoryWhenTheLengthSumWouldWrap)
 
 TEST(MAREACString, AppendRaisesOutOfMemoryWhenDoublingTheCapacityWouldWrap)
 {
-    GTEST_COUT << "Validating append of a length above half the size type asks the allocator once, and never loops." << std::endl;
+    GTEST_COUT << "Validating append of a length above half the size type fails the grow and never loops." << std::endl;
 
     MAREA_HostContext context{};
 
