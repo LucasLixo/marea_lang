@@ -252,8 +252,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckInlineRunCall(MAREA_SemaContext *cont
         return MAREA_SEMA_EXCEPT_SUCCESS;
     }
 
-    // INFO: the compiler gives every member of a type that the language ships, so another name does not exist. The
-    // members of a type that a host registers may come from its signatures.
+    // INFO: the compiler gives every member of a type that the language ships, so another name does not exist. The members of a type that a host registers may come from its signatures.
     if ((call.member == MAREA_SEMA_INLINE_RUN_MEMBER_NONE) && (MAREA_SemaInlineRunIsShipped(context, call.run.type) == MAREA_BOOLEAN_FALSE)) {
         *outHandled = MAREA_BOOLEAN_FALSE;
 
