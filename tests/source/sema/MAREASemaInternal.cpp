@@ -318,13 +318,12 @@ TEST(MAREASemaInternal, ClassifyPathOfEmptyTextIsNotAPath)
 
 TEST(MAREASemaInternal, LostDiagnosticFailsTheCheck)
 {
-    GTEST_COUT << "Validating a diagnostic that the sink does not take makes the check fail and is not lost in silence." << std::endl;
+    GTEST_COUT << "Validating a diagnostic that the sink does not take, here a null message, makes the check fail and is not lost in silence." << std::endl;
 
     MAREA_SemaFixture fixture;
 
     ASSERT_NE(fixture.context, nullptr) << "The fixture must create a context.";
 
-    // INFO: a null message is the one failure of the sink that a test can cause; an allocation failure takes the same path.
     MAREA_SemaReport(fixture.context, MAREA_SEMA_DIAGNOSTIC_CODE_UNKNOWN_TYPE, MAREA_SourcePosition{}, nullptr);
 
     EXPECT_EQ(fixture.MAREA_sema("namespace main; function f() end"), MAREA_SEMA_EXCEPT_ERROR_NULL_POINTER) << "A check after a lost diagnostic must give the error of the sink.";
