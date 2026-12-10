@@ -108,6 +108,39 @@ TEST(MAREASemaBackendResolve, AWhenThatHoldsGivesTheBackend)
     EXPECT_EQ(MAREA_backendOf(PROGRAM, MAREA_target("aarch64", { "neon" })), "scalar") << "A when that does not hold must leave the plain value.";
 }
 
+TEST(MAREASemaBackendResolve, ResolvingReportsNoPredicateAgain)
+{
+    GTEST_COUT << "Validating the backend resolve reads a when item that the attribute check already judged without a second diagnostic." << std::endl;
+
+    MAREA_CallerRun run(MATH + "#[when(bogus = \"x\", backend = scalar)]\nfunction run()\nend\n", MAREA_target("x86_64", { "sse2" }));
+
+    const MAREA_AstNode *root{ run.fixture.parser.root };
+
+    MAREA_DiagnosticSink *sink{ MAREA_SemaContextGetDiagnostics(run.fixture.context) };
+
+    const MAREA_IntegerSize BEFORE{ MAREA_DiagnosticSinkGetCount(sink) };
+
+    for (MAREA_IntegerSize index{ 0 }; index < MAREA_AstNodeGetChildCount(root); ++index) {
+        const MAREA_AstNode *child{ nullptr };
+
+        MAREA_IGNORE(MAREA_AstNodeGetChildAt(root, index, &child));
+
+        if (MAREA_AstNodeGetKind(child) != MAREA_AST_KIND_FUNCTION_DECLARATION) {
+            continue;
+        }
+
+        const MAREA_Character8 *text{ nullptr };
+
+        MAREA_IntegerSize length{ 0 };
+
+        ASSERT_EQ(MAREA_SemaResolveBackend(run.fixture.context, child, &text, &length), MAREA_SEMA_EXCEPT_SUCCESS) << "The resolve must succeed.";
+
+        EXPECT_EQ(std::string(text, length), "intrinsics") << "A predicate that is not known never holds, so auto takes the best backend of the target.";
+    }
+
+    EXPECT_EQ(MAREA_DiagnosticSinkGetCount(sink), BEFORE) << "The resolve must add no diagnostic.";
+}
+
 // INFO: this build machine is confirmed x86_64 with gcc or clang and sse2 (see the apply report of
 // lib-math-simd-backends, part 4): the wiring this test checks, not a guess about another machine.
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(_M_X64))

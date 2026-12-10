@@ -503,8 +503,8 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ComparisonHolds(const MAREA_SemaTarget *
     }
 }
 
-// INFO: reads and judges one predicate. A name that is not one of the six, and a value of the wrong kind, are INVALID_ATTRIBUTE_VALUE once for each such predicate, and the predicate is false. A combinator is judged by its parts.
-static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckPredicate(MAREA_SemaContext *context, const MAREA_AstNode *predicate, MAREA_Boolean *outHolds)
+// INFO: reads and judges one predicate. A name that is not one of the six, and a value of the wrong kind, make the predicate false, and are INVALID_ATTRIBUTE_VALUE once for each such predicate when report is true. A combinator is judged by its parts.
+static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckPredicate(MAREA_SemaContext *context, const MAREA_AstNode *predicate, MAREA_Boolean report, MAREA_Boolean *outHolds)
 {
     *outHolds = MAREA_BOOLEAN_FALSE;
 
@@ -528,7 +528,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckPredicate(MAREA_SemaContext *con
         for (MAREA_IntegerSize index = 1; index < MAREA_AstNodeGetChildCount(predicate); ++index) {
             MAREA_Boolean part = MAREA_BOOLEAN_FALSE;
 
-            const MAREA_SemaExcept RESULT = MAREA_G_CheckPredicate(context, MAREA_SemaChildAt(predicate, index), &part);
+            const MAREA_SemaExcept RESULT = MAREA_G_CheckPredicate(context, MAREA_SemaChildAt(predicate, index), report, &part);
 
             if (RESULT != MAREA_SEMA_EXCEPT_SUCCESS) {
                 return RESULT;
@@ -561,13 +561,13 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckPredicate(MAREA_SemaContext *con
     }
 
     if (found == MAREA_G_PREDICATE_KIND_COUNT) {
-        return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ATTRIBUTE_VALUE, MAREA_AstNodeGetPosition(predicate), "unknown predicate name:", MAREA_AstNodeGetText(head), MAREA_AstNodeGetTextLength(head));
+        return (report == MAREA_BOOLEAN_FALSE) ? MAREA_SEMA_EXCEPT_SUCCESS : MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ATTRIBUTE_VALUE, MAREA_AstNodeGetPosition(predicate), "unknown predicate name:", MAREA_AstNodeGetText(head), MAREA_AstNodeGetTextLength(head));
     }
 
     const MAREA_AstKind NEEDED = (found == MAREA_G_PREDICATE_KIND_POINTER_WIDTH) ? MAREA_AST_KIND_INTEGER_LITERAL : MAREA_AST_KIND_STRING_LITERAL;
 
     if (MAREA_AstNodeGetKind(value) != NEEDED) {
-        return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ATTRIBUTE_VALUE, MAREA_AstNodeGetPosition(predicate), "invalid value for predicate:", MAREA_AstNodeGetText(head), MAREA_AstNodeGetTextLength(head));
+        return (report == MAREA_BOOLEAN_FALSE) ? MAREA_SEMA_EXCEPT_SUCCESS : MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ATTRIBUTE_VALUE, MAREA_AstNodeGetPosition(predicate), "invalid value for predicate:", MAREA_AstNodeGetText(head), MAREA_AstNodeGetTextLength(head));
     }
 
     *outHolds = MAREA_G_ComparisonHolds(context->target, (MAREA_G_PredicateKind)found, value);
@@ -731,7 +731,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckWhen(MAREA_G_Group *group, const
 {
     MAREA_Boolean holds = MAREA_BOOLEAN_FALSE;
 
-    const MAREA_SemaExcept PREDICATE_RESULT = MAREA_G_CheckPredicate(group->context, MAREA_SemaChildAt(when, 0), &holds);
+    const MAREA_SemaExcept PREDICATE_RESULT = MAREA_G_CheckPredicate(group->context, MAREA_SemaChildAt(when, 0), MAREA_BOOLEAN_TRUE, &holds);
 
     if (PREDICATE_RESULT != MAREA_SEMA_EXCEPT_SUCCESS) {
         return PREDICATE_RESULT;
@@ -804,7 +804,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_FindBackendItem(MAREA_SemaContext
 
             MAREA_Boolean holds = MAREA_BOOLEAN_FALSE;
 
-            if ((MAREA_G_CheckPredicate(context, MAREA_SemaChildAt(item, 0), &holds) != MAREA_SEMA_EXCEPT_SUCCESS) || (holds == MAREA_BOOLEAN_FALSE)) {
+            if ((MAREA_G_CheckPredicate(context, MAREA_SemaChildAt(item, 0), MAREA_BOOLEAN_FALSE, &holds) != MAREA_SEMA_EXCEPT_SUCCESS) || (holds == MAREA_BOOLEAN_FALSE)) {
                 continue;
             }
 
