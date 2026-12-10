@@ -15,3 +15,8 @@ MAREA_Boolean MareaCommandLineAppend(const char **entries, MAREA_IntegerSize cap
 
     return MAREA_BOOLEAN_TRUE;
 }
+
+MAREA_Boolean MareaCommandLineIsInputPath(const char *argument)
+{
+    return (argument[0] != '\0' && argument[0] != '-') ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+}

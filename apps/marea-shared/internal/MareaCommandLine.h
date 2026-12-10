@@ -23,6 +23,14 @@ MAREA_BEGIN_EXTERN_C
      */
     MAREA_Boolean MareaCommandLineAppend(const char **entries, MAREA_IntegerSize capacity, MAREA_IntegerSize *count, const char *value, const char *flag, FILE *errorStream);
 
+    /**
+     * @brief Tells if an argument that no flag took can be the input path. An argument that starts with '-'
+     * is an unknown flag, and an empty argument is no path.
+     * @param argument The argument. Must not be null.
+     * @return MAREA_BOOLEAN_TRUE when argument can be the input path.
+     */
+    MAREA_Boolean MareaCommandLineIsInputPath(const char *argument);
+
 MAREA_END_EXTERN_C
 
 #endif /* MAREA_APPS_SHARED_MAREACOMMANDLINE_H */

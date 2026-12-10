@@ -65,3 +65,16 @@ TEST(MareaCommandLine, AppendPastTheCapacityFailsAndNamesTheFlagAndTheLimit)
 
     EXPECT_NE(MESSAGE.find("at most 1"), std::string::npos) << "The message must give the limit: " << MESSAGE;
 }
+
+TEST(MareaCommandLine, IsInputPathRejectsAnArgumentThatLooksLikeAFlag)
+{
+    GTEST_COUT << "Validating an unknown flag is not taken as the input path." << std::endl;
+
+    EXPECT_TRUE(MareaCommandLineIsInputPath("main.marea")) << "A file name is an input path.";
+
+    EXPECT_FALSE(MareaCommandLineIsInputPath("--unknown")) << "An unknown long flag is not an input path.";
+
+    EXPECT_FALSE(MareaCommandLineIsInputPath("-x")) << "An unknown short flag is not an input path.";
+
+    EXPECT_FALSE(MareaCommandLineIsInputPath("")) << "An empty argument is not an input path.";
+}

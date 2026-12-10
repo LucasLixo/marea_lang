@@ -147,7 +147,7 @@ int main(int argumentCount, char **arguments)
             index = index + 1;
         } else if (strcmp(argument, "--list-settings") == 0) {
             listSettings = MAREA_BOOLEAN_TRUE;
-        } else if (inputPath == NULL) {
+        } else if (inputPath == NULL && MareaCommandLineIsInputPath(argument)) {
             inputPath = argument;
         } else {
             fprintf(stderr, "error: unexpected argument '%s'\n", argument);
