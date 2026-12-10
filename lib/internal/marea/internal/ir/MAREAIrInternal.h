@@ -38,7 +38,8 @@ MAREA_BEGIN_EXTERN_C
 
     /**
      * @brief One local that is in scope: the name as written and the name that the IR gives it. The two differ only
-     * for a declaration that hides another one of the same name.
+     * for a declaration that hides another one of the same name. An entry with a null name is no local: it only
+     * keeps a declaration from taking the name as written, and a read passes it by.
      */
     typedef struct MAREA_IrLocalName
     {
@@ -462,9 +463,19 @@ MAREA_BEGIN_EXTERN_C
      * @param context Context of the run. Must not be null.
      * @param text Name as written.
      * @param length Byte length of text.
-     * @return The entry, or null when no local of that name is in scope.
+     * @return The entry, which may be a reservation, or null when no entry of that name is in scope.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL const MAREA_IrLocalName *MAREA_CALL MAREA_IrLocalFind(const MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length);
+
+    /**
+     * @brief Reserves a name that is read and that no local in scope has, so that the next declaration of it in the
+     * scope is renamed. A name that is already in scope is left as it is.
+     * @param context Context of the run. Must not be null.
+     * @param text Name as written.
+     * @param length Byte length of text.
+     * @return MAREA_IR_EXCEPT_SUCCESS or ERROR_OUT_OF_MEMORY.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_IrExcept MAREA_CALL MAREA_IrLocalReserve(MAREA_IrContext * context, const MAREA_Character8 *text, MAREA_IntegerSize length);
 
     /**
      * @brief Replaces Self by the type it stands for while a default is filled at a call. Any other name, and any name

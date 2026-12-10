@@ -1174,20 +1174,13 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_PrefixContinuesWithTest(MAREA_IrContext
     return MAREA_IR_EXCEPT_SUCCESS;
 }
 
-// INFO: puts in scope, under its own name, every name that an expression reads and that no local in scope has yet, such as a constant of the module.
+// INFO: reserves every name that an expression reads and that no local in scope has, such as a constant of the module.
 static MAREA_IrExcept MAREA_CALL MAREA_G_ReserveNames(MAREA_IrContext *context, const MAREA_SemaTypedNode *typed)
 {
     if (MAREA_IrTypedKind(typed) == MAREA_AST_KIND_IDENTIFIER) {
         const MAREA_AstNode *ast = MAREA_SemaTypedNodeGetAstNode(typed);
 
-        if (MAREA_IrLocalFind(context, MAREA_AstNodeGetText(ast), MAREA_AstNodeGetTextLength(ast)) != MAREA_NULLPTR) {
-            return MAREA_IR_EXCEPT_SUCCESS;
-        }
-
-        const MAREA_Character8 *name = MAREA_NULLPTR;
-        MAREA_IntegerSize length = MAREA_INTEGER_SIZE(0);
-
-        return MAREA_IrLocalDeclare(context, MAREA_AstNodeGetText(ast), MAREA_AstNodeGetTextLength(ast), &name, &length);
+        return MAREA_IrLocalReserve(context, MAREA_AstNodeGetText(ast), MAREA_AstNodeGetTextLength(ast));
     }
 
     const MAREA_IntegerSize COUNT = MAREA_SemaTypedNodeGetChildCount(typed);

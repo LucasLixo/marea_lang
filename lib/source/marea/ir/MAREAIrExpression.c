@@ -29,7 +29,7 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerIdentifier(MAREA_IrContext *contex
     const MAREA_Character8 *original = MAREA_NULLPTR;
     MAREA_IntegerSize length = MAREA_INTEGER_SIZE(0);
 
-    if (local != MAREA_NULLPTR) {
+    if ((local != MAREA_NULLPTR) && (local->name != MAREA_NULLPTR)) {
         node->text = local->name;
         node->textLength = (MAREA_Uinteger32)local->nameLength;
     } else if ((context->selfName != MAREA_NULLPTR) && (MAREA_AstNodeGetTextLength(ast) == strlen("Self")) && (memcmp(MAREA_AstNodeGetText(ast), "Self", strlen("Self")) == 0)) {

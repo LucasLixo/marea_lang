@@ -524,19 +524,9 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_CreateShadowName(MAREA_IrContext *conte
     return MAREA_IR_EXCEPT_SUCCESS;
 }
 
-MAREA_IrExcept MAREA_CALL MAREA_IrLocalDeclare(MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length, const MAREA_Character8 **outName, MAREA_IntegerSize *outLength)
+// INFO: puts one entry on top of the stack of the locals in scope, growing the stack in the arena.
+static MAREA_IrExcept MAREA_CALL MAREA_G_PushLocal(MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
 {
-    const MAREA_Character8 *name = text;
-    MAREA_IntegerSize nameLength = length;
-
-    if (MAREA_IrLocalFind(context, text, length) != MAREA_NULLPTR) {
-        const MAREA_IrExcept result = MAREA_G_CreateShadowName(context, text, length, &name, &nameLength);
-
-        if (result != MAREA_IR_EXCEPT_SUCCESS) {
-            return result;
-        }
-    }
-
     if (context->localCount == context->localCapacity) {
         const MAREA_IntegerSize CAPACITY = (context->localCapacity == MAREA_INTEGER_SIZE(0)) ? MAREA_G_LOCALS_FIRST_CAPACITY : (context->localCapacity * MAREA_INTEGER_SIZE(2));
 
@@ -563,8 +553,39 @@ MAREA_IrExcept MAREA_CALL MAREA_IrLocalDeclare(MAREA_IrContext *context, const M
 
     context->localCount = (context->localCount + MAREA_INTEGER_SIZE(1));
 
+    return MAREA_IR_EXCEPT_SUCCESS;
+}
+
+MAREA_IrExcept MAREA_CALL MAREA_IrLocalDeclare(MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length, const MAREA_Character8 **outName, MAREA_IntegerSize *outLength)
+{
+    const MAREA_Character8 *name = text;
+    MAREA_IntegerSize nameLength = length;
+
+    if (MAREA_IrLocalFind(context, text, length) != MAREA_NULLPTR) {
+        const MAREA_IrExcept result = MAREA_G_CreateShadowName(context, text, length, &name, &nameLength);
+
+        if (result != MAREA_IR_EXCEPT_SUCCESS) {
+            return result;
+        }
+    }
+
+    const MAREA_IrExcept result = MAREA_G_PushLocal(context, text, length, name, nameLength);
+
+    if (result != MAREA_IR_EXCEPT_SUCCESS) {
+        return result;
+    }
+
     *outName = name;
     *outLength = nameLength;
 
     return MAREA_IR_EXCEPT_SUCCESS;
+}
+
+MAREA_IrExcept MAREA_CALL MAREA_IrLocalReserve(MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length)
+{
+    if (MAREA_IrLocalFind(context, text, length) != MAREA_NULLPTR) {
+        return MAREA_IR_EXCEPT_SUCCESS;
+    }
+
+    return MAREA_G_PushLocal(context, text, length, MAREA_NULLPTR, MAREA_INTEGER_SIZE(0));
 }

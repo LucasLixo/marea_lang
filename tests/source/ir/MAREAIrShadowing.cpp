@@ -132,3 +132,16 @@ TEST(MAREAIrShadowing, DoWhileBodyLocalThatRepeatsAModuleConstantIsRenamed)
 
 EXPECT_NE(rendered.find("(LOCAL_DECLARATION $shadow0_limit :sinteger32 (INTEGER_LITERAL 0))"), std::string::npos) << rendered;
 }
+
+TEST(MAREAIrShadowing, DoWhileBodyReadsAnImportAliasThatTheConditionAlsoReads)
+{
+    GTEST_COUT << "Validating a name of the condition that is an import alias still lowers to the original in the body." << std::endl;
+
+    MAREA_IrFixture fixture{ [](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; } };
+
+    ASSERT_EQ(fixture.MAREA_lower("namespace main; import collections.limits { MAX as LIMIT }; function run() local x: sinteger32 = 0; do x = LIMIT; while x < LIMIT end end"), MAREA_IR_EXCEPT_SUCCESS) << "The source must lower.";
+
+    const std::string RENDERED{ MAREA_irRender(MAREA_irChild(fixture.module, MAREA_IrNodeGetChildCount(fixture.module) - 1)) };
+
+    EXPECT_EQ(RENDERED.find("(IDENTIFIER LIMIT)"), std::string::npos) << "No read keeps the alias: " << RENDERED;
+}
