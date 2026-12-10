@@ -19,7 +19,8 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteArgument(MAREA_CgenGenerator *ge
 {
     MAREA_CgenValue value = { 0 };
 
-    MAREA_CGEN_TRY(MAREA_CgenWriteValue(generator, argument, MAREA_CGEN_KIND_NONE, &value));
+    // INFO: the argument is only borrowed, so a value that is built for the call is destroyed with its block.
+    MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, argument, MAREA_CGEN_KIND_NONE, &value));
 
     outArgument->text = "0";
 

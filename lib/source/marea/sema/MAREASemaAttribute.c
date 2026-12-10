@@ -77,21 +77,21 @@ static const MAREA_Character8 *const MAREA_G_OperatorVocabulary[] = {
 };
 
 // INFO: the index of each key in MAREA_G_RULES, and the bit that MAREA_G_PLACE_KEYS uses for it.
-enum
+typedef enum MAREA_G_RuleIndex
 {
-    MAREA_G_RULE_VISIBILITY = 0,
-    MAREA_G_RULE_INLINE = 1,
-    MAREA_G_RULE_BUILD = 2,
-    MAREA_G_RULE_LAYOUT = 3,
-    MAREA_G_RULE_ALIGN = 4,
-    MAREA_G_RULE_PACK = 5,
-    MAREA_G_RULE_MOVE_ONLY = 6,
-    MAREA_G_RULE_OPERATOR = 7,
-    MAREA_G_RULE_EXPORT = 8,
-    MAREA_G_RULE_SEMANTICS = 9,
-    MAREA_G_RULE_BACKEND = 10,
-    MAREA_G_RULE_COUNT = 11,
-};
+    MAREA_G_RULE_VISIBILITY = MAREA_UINTEGER_8(0),
+    MAREA_G_RULE_INLINE = MAREA_UINTEGER_8(1),
+    MAREA_G_RULE_BUILD = MAREA_UINTEGER_8(2),
+    MAREA_G_RULE_LAYOUT = MAREA_UINTEGER_8(3),
+    MAREA_G_RULE_ALIGN = MAREA_UINTEGER_8(4),
+    MAREA_G_RULE_PACK = MAREA_UINTEGER_8(5),
+    MAREA_G_RULE_MOVE_ONLY = MAREA_UINTEGER_8(6),
+    MAREA_G_RULE_OPERATOR = MAREA_UINTEGER_8(7),
+    MAREA_G_RULE_EXPORT = MAREA_UINTEGER_8(8),
+    MAREA_G_RULE_SEMANTICS = MAREA_UINTEGER_8(9),
+    MAREA_G_RULE_BACKEND = MAREA_UINTEGER_8(10),
+    MAREA_G_RULE_COUNT = MAREA_UINTEGER_8(11),
+} MAREA_G_RuleIndex;
 
 // INFO: the order is fixed because the MAREA_G_RULE_ indexes above name entries of this table.
 static const MAREA_G_AttributeRule MAREA_G_RULES[MAREA_G_RULE_COUNT] = {
@@ -114,13 +114,7 @@ static const MAREA_G_AttributeRule MAREA_G_RULES[MAREA_G_RULE_COUNT] = {
 
 static MAREA_Boolean MAREA_CALL MAREA_G_TextIs(const MAREA_AstNode *node, const MAREA_Character8 *text)
 {
-    const MAREA_IntegerSize LENGTH = strlen(text);
-
-    if (MAREA_AstNodeGetTextLength(node) != LENGTH) {
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    return (memcmp(MAREA_AstNodeGetText(node), text, LENGTH) == 0) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return MAREA_SemaTextEquals(MAREA_AstNodeGetText(node), MAREA_AstNodeGetTextLength(node), text, strlen(text));
 }
 
 static MAREA_Boolean MAREA_CALL MAREA_G_ParseInteger(const MAREA_AstNode *node, MAREA_Uinteger64 *outValue)
@@ -133,8 +127,11 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ParseInteger(const MAREA_AstNode *node, 
 
     MAREA_Uinteger64 base = 10;
 
-    if ((LENGTH > 2) && (text[0] == '0') && ((text[1] == 'x') || (text[1] == 'X'))) {
+    if ((LENGTH > 2) && (text[0] == '0') && (text[1] == 'x')) {
         base = 16;
+        index = 2;
+    } else if ((LENGTH > 2) && (text[0] == '0') && (text[1] == 'b')) {
+        base = 2;
         index = 2;
     }
 
@@ -161,7 +158,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ParseInteger(const MAREA_AstNode *node, 
             return MAREA_BOOLEAN_FALSE;
         }
 
-        if (value > ((MAREA_UINTEGER_64_MAXIMUM - digit) / base)) {
+        if ((digit >= base) || (value > ((MAREA_UINTEGER_64_MAXIMUM - digit) / base))) {
             return MAREA_BOOLEAN_FALSE;
         }
 
@@ -297,8 +294,6 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsOn(const MAREA_AstNode *item)
 
     return ((value != MAREA_NULLPTR) && (MAREA_G_TextIs(value, "false") == MAREA_BOOLEAN_TRUE)) ? MAREA_BOOLEAN_FALSE : MAREA_BOOLEAN_TRUE;
 }
-
-// =========================================== the places of a key ===========================================
 
 // INFO: the places the placement matrix of the attribute map (section 6) lists, one for each row.
 typedef enum MAREA_G_Place
@@ -436,8 +431,6 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_FileIsMareaMath(MAREA_SemaContext *co
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }
 
-// ================================ the target, the predicates and the backends ================================
-
 typedef enum MAREA_G_PredicateKind
 {
     MAREA_G_PREDICATE_KIND_ARCHITECTURE = MAREA_UINTEGER_8(0),
@@ -510,8 +503,8 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ComparisonHolds(const MAREA_SemaTarget *
     }
 }
 
-// INFO: reads and judges one predicate. A name that is not one of the six, and a value of the wrong kind, are INVALID_ATTRIBUTE_VALUE once for each such predicate, and the predicate is false. A combinator is judged by its parts.
-static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckPredicate(MAREA_SemaContext *context, const MAREA_AstNode *predicate, MAREA_Boolean *outHolds)
+// INFO: reads and judges one predicate. A name that is not one of the six, and a value of the wrong kind, make the predicate false, and are INVALID_ATTRIBUTE_VALUE once for each such predicate when report is true. A combinator is judged by its parts.
+static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckPredicate(MAREA_SemaContext *context, const MAREA_AstNode *predicate, MAREA_Boolean report, MAREA_Boolean *outHolds)
 {
     *outHolds = MAREA_BOOLEAN_FALSE;
 
@@ -535,7 +528,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckPredicate(MAREA_SemaContext *con
         for (MAREA_IntegerSize index = 1; index < MAREA_AstNodeGetChildCount(predicate); ++index) {
             MAREA_Boolean part = MAREA_BOOLEAN_FALSE;
 
-            const MAREA_SemaExcept RESULT = MAREA_G_CheckPredicate(context, MAREA_SemaChildAt(predicate, index), &part);
+            const MAREA_SemaExcept RESULT = MAREA_G_CheckPredicate(context, MAREA_SemaChildAt(predicate, index), report, &part);
 
             if (RESULT != MAREA_SEMA_EXCEPT_SUCCESS) {
                 return RESULT;
@@ -568,13 +561,13 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckPredicate(MAREA_SemaContext *con
     }
 
     if (found == MAREA_G_PREDICATE_KIND_COUNT) {
-        return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ATTRIBUTE_VALUE, MAREA_AstNodeGetPosition(predicate), "unknown predicate name:", MAREA_AstNodeGetText(head), MAREA_AstNodeGetTextLength(head));
+        return (report == MAREA_BOOLEAN_FALSE) ? MAREA_SEMA_EXCEPT_SUCCESS : MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ATTRIBUTE_VALUE, MAREA_AstNodeGetPosition(predicate), "unknown predicate name:", MAREA_AstNodeGetText(head), MAREA_AstNodeGetTextLength(head));
     }
 
     const MAREA_AstKind NEEDED = (found == MAREA_G_PREDICATE_KIND_POINTER_WIDTH) ? MAREA_AST_KIND_INTEGER_LITERAL : MAREA_AST_KIND_STRING_LITERAL;
 
     if (MAREA_AstNodeGetKind(value) != NEEDED) {
-        return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ATTRIBUTE_VALUE, MAREA_AstNodeGetPosition(predicate), "invalid value for predicate:", MAREA_AstNodeGetText(head), MAREA_AstNodeGetTextLength(head));
+        return (report == MAREA_BOOLEAN_FALSE) ? MAREA_SEMA_EXCEPT_SUCCESS : MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ATTRIBUTE_VALUE, MAREA_AstNodeGetPosition(predicate), "invalid value for predicate:", MAREA_AstNodeGetText(head), MAREA_AstNodeGetTextLength(head));
     }
 
     *outHolds = MAREA_G_ComparisonHolds(context->target, (MAREA_G_PredicateKind)found, value);
@@ -637,8 +630,6 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ReportUnavailable(MAREA_SemaContext *
 
     return MAREA_SemaReportParts(context, MAREA_SEMA_DIAGNOSTIC_CODE_BACKEND_UNAVAILABLE, MAREA_AstNodeGetPosition(item), PARTS, LENGTHS, MAREA_ARRAY_SIZE(PARTS));
 }
-
-// =========================================== the checks of a group ===========================================
 
 // INFO: the state of the lists of one owner: the keys seen as plain items, the keys that a when item that holds gave, and the backend items that decide the backend (a holding when wins over the plain item).
 typedef struct MAREA_G_Group
@@ -740,7 +731,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckWhen(MAREA_G_Group *group, const
 {
     MAREA_Boolean holds = MAREA_BOOLEAN_FALSE;
 
-    const MAREA_SemaExcept PREDICATE_RESULT = MAREA_G_CheckPredicate(group->context, MAREA_SemaChildAt(when, 0), &holds);
+    const MAREA_SemaExcept PREDICATE_RESULT = MAREA_G_CheckPredicate(group->context, MAREA_SemaChildAt(when, 0), MAREA_BOOLEAN_TRUE, &holds);
 
     if (PREDICATE_RESULT != MAREA_SEMA_EXCEPT_SUCCESS) {
         return PREDICATE_RESULT;
@@ -813,7 +804,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_FindBackendItem(MAREA_SemaContext
 
             MAREA_Boolean holds = MAREA_BOOLEAN_FALSE;
 
-            if ((MAREA_G_CheckPredicate(context, MAREA_SemaChildAt(item, 0), &holds) != MAREA_SEMA_EXCEPT_SUCCESS) || (holds == MAREA_BOOLEAN_FALSE)) {
+            if ((MAREA_G_CheckPredicate(context, MAREA_SemaChildAt(item, 0), MAREA_BOOLEAN_FALSE, &holds) != MAREA_SEMA_EXCEPT_SUCCESS) || (holds == MAREA_BOOLEAN_FALSE)) {
                 continue;
             }
 

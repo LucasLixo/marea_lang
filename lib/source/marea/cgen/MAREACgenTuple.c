@@ -3,8 +3,7 @@
 
 #include "marea/internal/cgen/MAREACgenInternal.h"
 
-// INFO: a tuple is a generated structure, so its ownership and its passing are those of a structure. This file writes
-// what a structure does not have: the constant index, == and != and swap.
+// INFO: a tuple is a generated structure; this file writes what a structure does not have: the index, == and swap.
 
 static MAREA_CgenValue MAREA_CALL MAREA_G_ElementOf(MAREA_CgenGenerator *generator, const MAREA_CgenValue *base, MAREA_IntegerSize position)
 {
@@ -81,7 +80,8 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteTupleComparison(MAREA_CgenGenerator *
     MAREA_CgenValue left = { 0 };
     MAREA_CgenValue right = { 0 };
 
-    MAREA_CGEN_TRY(MAREA_CgenWriteValue(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(0)), type, &left));
+    // INFO: an operand is only borrowed, so a value that is built for the comparison is destroyed with its block.
+    MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(0)), type, &left));
 
     if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
         return MAREA_CGEN_EXCEPT_SUCCESS;
@@ -90,7 +90,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteTupleComparison(MAREA_CgenGenerator *
     // INFO: operands run in the order of the source, so the left one is held before the right one runs.
     MAREA_CgenSnapshot(generator, &left);
 
-    MAREA_CGEN_TRY(MAREA_CgenWriteValue(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(1)), type, &right));
+    MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(1)), type, &right));
 
     if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
         return MAREA_CGEN_EXCEPT_SUCCESS;
@@ -123,25 +123,5 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteTupleCall(MAREA_CgenGenerator *genera
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_CONSTRUCT, "swap is the only method of a tuple.");
     }
 
-    MAREA_CgenValue other = { 0 };
-
-    MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, MAREA_CgenChildAt(arguments, MAREA_INTEGER_SIZE(0)), receiver->type, &other));
-
-    if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
-        return MAREA_CGEN_EXCEPT_SUCCESS;
-    }
-
-    if (other.type != receiver->type) {
-        return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "swap needs two tuples of one type.");
-    }
-
-    MAREA_CgenValue held = *receiver;
-
-    held.stable = MAREA_BOOLEAN_FALSE;
-
-    MAREA_CgenSnapshot(generator, &held);
-    MAREA_CgenStore(generator, receiver->text, receiver->type, other.text);
-    MAREA_CgenStore(generator, other.text, other.type, held.text);
-
-    return MAREA_CGEN_EXCEPT_SUCCESS;
+    return MAREA_CgenWriteSwap(generator, node, receiver, arguments);
 }

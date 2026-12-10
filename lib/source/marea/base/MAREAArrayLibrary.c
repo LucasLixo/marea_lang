@@ -34,7 +34,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_StaysInside(const MAREA_Character8 *path
             continue;
         }
 
-        if (((index - start) == MAREA_INTEGER_SIZE(2)) && (path[start] == '.') && (path[start + 1] == '.')) {
+        if (((index - start) == MAREA_INTEGER_SIZE(2)) && (path[start] == '.') && (path[(start + MAREA_INTEGER_SIZE(1))] == '.')) {
             return MAREA_BOOLEAN_FALSE;
         }
 

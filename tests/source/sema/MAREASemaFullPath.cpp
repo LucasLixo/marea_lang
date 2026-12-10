@@ -20,7 +20,6 @@ namespace
     constexpr MAREA_Uinteger32 AMBIGUOUS{ MAREA_SEMA_DIAGNOSTIC_CODE_AMBIGUOUS_NAMESPACE };
     constexpr MAREA_Uinteger32 RESERVED_ROOT{ MAREA_SEMA_DIAGNOSTIC_CODE_RESERVED_NAMESPACE_ROOT };
 
-    // The registry of a host: the roots c, marea and demo exist, with any namespace below them.
     MAREA_SemaImportResult MAREA_registered(const std::string &text)
     {
         const auto BELOW{ [&text](const std::string &root) { return (text == root) || (text.rfind(root + ".", 0) == 0); } };
@@ -33,7 +32,6 @@ namespace
         return [](const std::string &text, const MAREA_AstNode **) { return MAREA_registered(text); };
     }
 
-    // The public and the private function of one project namespace.
     constexpr const char *TOOLS{ "namespace util.tools; #[visibility = public] function twice(value: sinteger32): sinteger32 return value * 2; end #[visibility = private] function hidden() end" };
 
     struct MAREA_ProjectLibrary
@@ -74,7 +72,6 @@ namespace
         return fixture.MAREA_semaCodes();
     }
 
-    // A context with two resolvers: the project files answer an import, the registry answers a require.
     struct MAREA_TwoResolvers
     {
         MAREA_ProjectLibrary library;

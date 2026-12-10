@@ -280,7 +280,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsLocalTypeAliasName(const MAREA_IrConte
 }
 
 // INFO: a call through a member access, recv.name(...) or Type.name(...), finds name in the implementation blocks of the unit. A type name written before the member is a static call and passes every parameter. A value is a method call: its type must be a plain name, with no type argument, and the function must start with self, which the receiver supplies, so one parameter is skipped. A receiver of another unit has no implementation here, so it fills nothing.
-static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindMemberFunction(const MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, MAREA_IntegerSize *outSkipped)
+static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindMemberFunction(MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, MAREA_IntegerSize *outSkipped)
 {
     const MAREA_SemaTypedNode *receiver = MAREA_IrTypedChildAt(callee, MAREA_INTEGER_SIZE(0));
 
@@ -336,7 +336,7 @@ static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindMemberFunction(const MA
 }
 
 // INFO: the function whose parameter list a call is filled against, and how many leading parameters the call supplies on its own (the self of a method call).
-static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindCallee(const MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, MAREA_IntegerSize *outSkipped)
+static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindCallee(MAREA_IrContext *context, const MAREA_SemaTypedNode *callee, MAREA_IntegerSize *outSkipped)
 {
     *outSkipped = MAREA_INTEGER_SIZE(0);
 
@@ -419,7 +419,12 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerArgumentsAgainst(MAREA_IrContext *
                 continue;
             }
 
+            // INFO: a default is written in the scope of its own function, so no name of the caller hides a name in it.
+            const MAREA_SemaTypedNode *caller = context->function;
+
+            context->function = function;
             result = MAREA_G_LowerAndAppend(context, defaultExpression, node, outComplete);
+            context->function = caller;
 
             if ((result != MAREA_IR_EXCEPT_SUCCESS) || (*outComplete == MAREA_BOOLEAN_FALSE)) {
                 return result;
@@ -804,8 +809,8 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerIncludedBytes(MAREA_IrContext *con
     MAREA_Character8 *text = memory;
 
     for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < included->size; index = (index + MAREA_INTEGER_SIZE(1))) {
-        text[(index * MAREA_INTEGER_SIZE(2))] = DIGITS[(included->bytes[index] >> 4)];
-        text[((index * MAREA_INTEGER_SIZE(2)) + MAREA_INTEGER_SIZE(1))] = DIGITS[(included->bytes[index] & 15)];
+        text[(index * MAREA_INTEGER_SIZE(2))] = DIGITS[(included->bytes[index] >> MAREA_UINTEGER_8(4))];
+        text[((index * MAREA_INTEGER_SIZE(2)) + MAREA_INTEGER_SIZE(1))] = DIGITS[(included->bytes[index] & MAREA_HEXADECIMAL(0F))];
     }
 
     text[(included->size * MAREA_INTEGER_SIZE(2))] = '\0';
@@ -1068,7 +1073,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsSpawnOfVoid(const MAREA_SemaTypedNode 
         return MAREA_BOOLEAN_FALSE;
     }
 
-    return ((length == MAREA_INTEGER_SIZE(4)) && (memcmp(text, "void", 4) == 0)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return ((length == MAREA_INTEGER_SIZE(4)) && (memcmp(text, "void", MAREA_INTEGER_SIZE(4)) == 0)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
 // INFO: an untyped expression that sema leaves untyped on purpose (the closed list of "Gaps" in the sema doc) is kept without a type and raises nothing: a name (a loop name, a function or a built-in name, any callee), a call whose callee has no type, an operation with an untyped operand, and a spawn of a void call. Every other untyped expression is a hole in sema and raises UNTYPED_EXPRESSION.

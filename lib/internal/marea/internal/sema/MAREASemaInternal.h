@@ -647,6 +647,13 @@ MAREA_BEGIN_EXTERN_C
     MAREA_NODISCARD MAREA_EXTERN_DECL const MAREA_AstNode *MAREA_CALL MAREA_SemaChildAt(const MAREA_AstNode *node, MAREA_IntegerSize index);
 
     /**
+     * @brief Looks through the parentheses around an expression, which name the same place or value as the inside.
+     * @param node Expression to read. Null returns null.
+     * @return The first node that is not a PARENTHESIZED_EXPRESSION.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL const MAREA_AstNode *MAREA_CALL MAREA_SemaUnparenthesize(const MAREA_AstNode *node);
+
+    /**
      * @brief Compares two texts that are not NUL terminated.
      * @param left Text on the left. Must not be null when leftLength is not 0.
      * @param leftLength Length of left in bytes.
@@ -2283,6 +2290,13 @@ MAREA_BEGIN_EXTERN_C
      * @return MAREA_BOOLEAN_TRUE when the node is an integer literal that fits 64 bits.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_SemaReadIntegerLiteral(const MAREA_AstNode *node, MAREA_Uinteger64 *outValue);
+
+    /**
+     * @brief Tells whether a member name is one of the library calls that change their receiver in place.
+     * @param method Member name node of a method callee. Null or a node that is not an identifier gives false.
+     * @return MAREA_BOOLEAN_TRUE when the name is one of those calls, else MAREA_BOOLEAN_FALSE.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_SemaIsChangingMethod(const MAREA_AstNode *method);
 
     /**
      * @brief Tells whether two places may name the same storage.

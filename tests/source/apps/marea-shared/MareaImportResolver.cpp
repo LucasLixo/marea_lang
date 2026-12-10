@@ -3,7 +3,9 @@
 
 #include "tests/dependencies.hpp"
 
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "MareaImportResolver.h"
 
@@ -71,4 +73,35 @@ TEST_F(MareaImportResolverTest, SearchesIncludeDirectoriesWhenThePrimaryDoesNotM
 
     ASSERT_EQ(result, MAREA_SEMA_IMPORT_RESULT_FOUND);
     ASSERT_NE(root, nullptr);
+}
+
+TEST_F(MareaImportResolverTest, ADiagnosticOfAnImportedFileNamesThatFile)
+{
+    const std::string directory{ ::testing::TempDir() };
+    std::FILE *source = std::fopen((directory + "/marea_broken_import.marea").c_str(), "wb");
+
+    ASSERT_NE(source, nullptr) << "The imported file of the test must open.";
+
+    std::fputs("namespace marea_broken_import;\n$\n", source);
+    std::fclose(source);
+
+    MareaImportResolverState state{};
+
+    MareaImportResolverInit(&state, arena, sink, nullptr, 0, reinterpret_cast<const MAREA_Character8 *>(directory.c_str()));
+
+    MAREA_SemaImportResult result{};
+    const MAREA_AstNode *root{ nullptr };
+    const char *namespaceText = "marea_broken_import";
+
+    MareaImportResolverResolve(&state, reinterpret_cast<const MAREA_Character8 *>(namespaceText), static_cast<MAREA_IntegerSize>(strlen(namespaceText)), &result, &root);
+
+    const MAREA_Diagnostic *diagnostic{ nullptr };
+
+    ASSERT_EQ(MAREA_DiagnosticSinkGetAt(sink, 0, &diagnostic), MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) << "The broken file must give a diagnostic.";
+
+    const MAREA_SourcePosition position = MAREA_DiagnosticGetPosition(diagnostic);
+
+    ASSERT_NE(position.file, nullptr) << "A diagnostic of a file has a file name.";
+
+    EXPECT_NE(std::string(reinterpret_cast<const char *>(position.file)).find("marea_broken_import.marea"), std::string::npos) << "The name is: " << position.file;
 }

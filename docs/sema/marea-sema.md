@@ -467,9 +467,10 @@ a user generic takes as many arguments as it has parameters. A number fills a va
 
 **Contracts.** `Copyable` is met by a primitive, an inline run (an index protocol, a copy class, no role) whose element is `Copyable`, any other
 registered type of the copy class, a function type and an enum; the enum case is a documented, intentional exception to "a non-primitive is never a copy contract" (no attribute exempts any
-other user type - the retired `#[value]` key does not exist). A type of the move class is never `Copyable`. `Movable` is met by every type of the move class, a `#[move_only]` type and a plain
-user type. Any other contract is met when the `implementation` blocks of the type hold every contract
-function with the same parameters and result, `Self` replaced by the type. A generic parameter meets a
+other user type - the retired `#[value]` key does not exist). A type of the move class is never `Copyable`. `Movable` is met by every type of the move class, a `#[move_only]` type, a plain
+user type and a tuple. Any other contract is met when the `implementation` blocks of the type hold every contract
+function with the same parameters and result, `Self` replaced by the type (a parameter or a result whose type
+text is 512 bytes or more matches none). A generic parameter meets a
 contract only when its own `where` clause lists it. The check runs at a call of a function of the file,
 with the types written in `f<T>(...)` or taken from the arguments (a name with a declared type, or a
 struct literal). A built-in type is not searched for contract functions.
@@ -498,9 +499,9 @@ either. Any other place (a top-level function, a generic implementation or funct
 or another type) is `LIFECYCLE_OPERATOR_NEEDS_CONCRETE_TYPE` (3028). A `destroy` has no parameter and no return
 type, and a `construct` has no return type and a default on every parameter; any other shape is
 `LIFECYCLE_OPERATOR_BAD_SHAPE` (3029), once per function. A call of such a function is
-`LIFECYCLE_OPERATOR_CALLED_DIRECTLY` (3027): by a bare name that no local and no top-level function of another
+`LIFECYCLE_OPERATOR_CALLED_DIRECTLY` (3027), with or without parentheses around the callee or its receiver: by a bare name that no local and no top-level function of another
 meaning hides, by the static form `Type.name(...)` where `Type` is the implemented type, and by a call on a value
-(`point.drop()`) whose inferred type is one plain type name of the file. The automatic call
+(`point.drop()`, also on a file constant) whose type is one plain type name of the file. The automatic call
 at creation and destruction is lowered in the ir, not here.
 
 **Operator signature.** A function with `#[operator = "<token>"]` in an `implementation` block is checked against its
@@ -595,7 +596,7 @@ move_only or plain, is never by value by itself). A registered type of the move 
 `copy x` or `move x`, in an assignment and in a local initializer. A call or a literal needs no word.
 A borrow parameter (`reference_read_only`, explicit or by default, or an explicit `reference_mutable`), a
 `for each` variable, a `partition` part and a `with` name cannot be returned, nor be the value of
-a field. A new local of the same name ends the reference. A file constant, or a field or element chain
+a field, and a field or an element of one that is not by value cannot be returned, be the value of a field or be appended. A new local of the same name ends the reference. A file constant, or a field or element chain
 rooted in one (`ORIGIN.inner`, `ORIGINS[0]`), passed as the argument of
 an explicit `reference_mutable` (write-borrow) parameter has no writable storage to
 back the borrow, so it is rejected with `CANNOT_BORROW_CONSTANT_AS_MUTABLE` (3032); a variable
@@ -608,12 +609,15 @@ statements is a design decision recorded in the last bullet of `## Gaps`.
 **Borrowed source.** While the body of a `for each` or a `with` block runs, its source is borrowed. `MAREA_SemaCheckBorrowedSource`
 (`MAREASemaBorrowLive.c`) walks the body once, when the visit reaches the statement, and reports `VALUE_CHANGED_WHILE_BORROWED` (3073) at a
 write whose target overlaps the source, at a `move` of a place that overlaps it, and at a call of `append`, `insert`, `remove`, `clear`,
-`pop`, `push` or `resize` on it. Two places overlap when they share a root name and one path starts with the other: a value and a field of
-it overlap, two fields do not, and two elements overlap unless both indices are integer literals of two values. A `with` over a call, and
+`pop`, `push`, `resize`, `fill`, `swap`, `reserve`, `erase` or `shrink_to_fit` on it. Two places overlap when they share a root name and one path starts with the other: a value and a field of
+it overlap, two fields do not, and two elements overlap unless both indices are integer literals of two values. Indices compare by value
+(`v[1]` and `v[0x1]` are one element), and parentheses around a place, an index or a method callee change nothing. A `with` over a call, and
 a write through the loop name or the `with` name, are not a source use. The borrow ends with the statement, so a change after it is
 accepted. This check keeps no table of its own: the scan of the body is the whole state, and every arm of a branch inside the body
-counts, which is the conservative direction for a loop that runs once. 3019 uses the same overlap rule for the arguments of one call; a
-`for each` name stands for its source there, and a `copy x` argument is a new value, not a use of `x`.
+counts, which is the conservative direction for a loop that runs once. 3019 uses the same overlap rule for the arguments of one call. Two
+places of one name compare as written, so two fields of one loop element do not overlap; between two names, a `for each` name stands for
+its source there, and a source that is itself a loop name stands for its own source. A `copy x` argument is a new value, not a use of
+`x`. The collection of a `for each` is no loop name: it stays the value it was, also when it is a bare name.
 
 **Move state.** `move x` of a whole local or parameter whose type is not by value (not a primitive, an enum, a copy-contract library
 type, or a type that sema cannot see) marks that local moved. A later read of it is `USE_OF_MOVED_VALUE` (3070), a later `move` of it is
@@ -623,19 +627,21 @@ a member name, a field key and a case label are not reads. A plain assignment `x
 its right side was read; `x.field = value;` and `x += 1;` are reads. A new local of the same name is a new, live local. The moved bit is
 a field of the entry of the `locals` table (`MAREA_SemaName`), so it pushes and pops with the scope of the local, and it is read and
 written in the one `MAREA_SemaVisit` pass (`MAREASemaMoveState.c`). A branch follows the merge rule of the design in `## Gaps`: every
-arm of an `if`/`elseif`/`else` or `switch` starts from the state the statement started with, an arm that ends the function
+arm of an `if`/`elseif`/`else` or `switch` starts from the state the statement started with (plus what the conditions of the
+earlier `elseif` clauses moved, which also counts after the statement), an arm that ends the function
 (`MAREA_SemaBlockTerminates`), or has a `break` among its own statements, takes no part, a local is moved after the statement when any arm that
 reaches the end moved it (OR over the arms), or when it was moved before a statement that has no `else` or `default`, and a local that every
 arm of a statement with an `else` or `default` made live again is live; a `do` block is not a branch. The body of a loop (`while`, `for`, `for each`,
 `partition`) starts from the state the loop started with, and nothing it moves counts after the loop, because it may run zero times. A
 body that moves a local declared outside the loop, and has no `break` or `return` among its own statements, would move it again on
-the next turn: `VALUE_MOVED_AGAIN` at the `move`. A move of a field or an element (`move x.inner`, `move xs[0]`) of a local that is not a borrow, when the part is not by value and sema can
+the next turn: `VALUE_MOVED_AGAIN` at the `move`. The condition of a `while` or a `do ... while` runs on each turn too, so a move in it follows the same rule.
+A move of a field or an element (`move x.inner`, `move xs[0]`) of a local that is not a borrow, when the part is not by value and sema can
 see its type, marks that part: the entry keeps the chain of the first part moved out (`partAt`), and it saves, loads and merges with the
 `moved` bit in the frame of a branch, but a part counts after a branch only when every arm that reaches the end moved the same part, so a partial move still rounds toward valid. A
 later use of a path that holds the moved part (`x`, passed or moved whole, or a method called on it) or lies inside it (`x.inner.y`, the
 part itself again) is `USE_OF_PARTIALLY_MOVED_VALUE` (3072), raised at the access; a path that differs from it at a field name or a
-literal index (`x.count`, `xs[1]`) is not a use. An index that is not an integer literal is never equal to another index, so it is never
-compared. A plain assignment to the part, or to a path that holds it, or to the whole local, makes the part live again. A `move` of a
+literal index of another value (`x.count`, `xs[1]`) is not a use. An index that is not an integer literal is never equal to another index,
+so it is never compared. A plain assignment to the part, or to a path that holds it, or to the whole local, makes the part live again. A `move` of a
 `for each` loop name, whose collection is a `vector`, `array` or `slice` (also inside `owned`) of a type that is not by value, is also
 3072 at the name, because the loop reads the collection again on the next turn; a loop with a key and a value is not read.
 
@@ -698,7 +704,10 @@ path) is the start of the path of the other, so a value and a field of it overla
 `partition` body, of a value declared before its `fork_join` block, is also 3074, because each turn is a new writer. A
 statement that stands directly in the block (the block body, outside every `spawn`, `partition` and nested `fork_join`) is
 scanned when the visit reaches it: a use of a value that an earlier worker writes, or a write of a value that an earlier
-worker reads, is 3074 at the use. The table is cut back when the `fork_join` block ends, so two blocks in a row do not meet.
+worker reads, is 3074 at the use. A write is an assignment target, a write-borrow argument, the collection of a mutable
+`for each`, a `move` of a value that is not by value and the receiver of a method that changes it in place (the list of
+the borrowed-source rule). A call through a member uses its whole receiver, the source of a `with` is a use, and a member name is no use
+of a local with the same name. The table is cut back when the `fork_join` block ends, so two blocks in a row do not meet.
 An argument that is already `INVALID_SPAWN_ARGUMENT` is not recorded, so one mistake gives one diagnostic.
 
 **Partition body.** After the scope and shape checks, `MAREA_SemaCheckPartition` scans the body of the `partition` once, in
@@ -712,7 +721,8 @@ rule 3020 owns. A nested partition has its own scan, so a write in its body to a
 
 **Control flow.** A function with a return type ends every path with `return value;`, through `if`,
 `elseif`, `else`, scope blocks and `switch`. A loop is never an ending path. `unreachable!()` and
-`compile_error!()` end a path. A `switch` over an enum names every variant or has a `default`.
+`compile_error!()` end a path. A `switch` over an enum names every variant or has a `default`. A `switch` over a
+`boolean` with no `default` ends a path when its cases name both `true` and `false`.
 
 **Result use.** A function with no result type has no value to give. `return value;` in it is `INVALID_RESULT_USE`
 (3054), reported at the statement. A call of a plain function of the file with no result type, by a bare name that no
@@ -995,13 +1005,14 @@ way, a structure to a primitive, a primitive to a structure, and a structure to 
 
 Two structures have the same layout when every field has the same primitive type, by exact name, or a structure of
 the same layout (below), at the same place (an alias of a primitive is the primitive, the names of the fields do not
-count), the same field `align`, they have the same alignment and, when both are `#[layout = c]`, the same size.
+count), the same field `align`, they have the same alignment, the same `pack` where a `pack` lowers the alignment
+of a field and, when both are `#[layout = c]`, the same size.
 Sema computes the alignment and the size by the rules of C: each field at the next multiple of its own alignment
 (the size of a primitive, the alignment of a nested structure), `pack = N` caps that alignment, a field
 `align = N` raises the alignment of the field, `align = N` on the structure raises the alignment of the structure,
 and the size is rounded up to the alignment. The layout may come from a file attribute. A structure held by value
 is measured too, up to 8 levels deep, and only inside a `c` structure when it is `c` itself. Two `marea` structures
-(the default layout) with the same fields, `pack` and `align` have the same layout, because the backend gives the
+(the default layout) with the same fields, capping `pack` and `align` have the same layout, because the backend gives the
 same input the same layout. A pair that sema cannot measure is a `TYPE_MISMATCH` (3011): a generic structure, a
 field that is not a fixed-width primitive (a `character` is one byte) or a structure of the file (`string`, `pointer`, `array`, `vector`, an enum, a
 library type), a `pack` or `align` value that is not an integer from 1 to 4294967296, a `marea` structure inside a
@@ -1346,7 +1357,7 @@ that is undecided today without a change of format. The reasons are:
   measure visits more than 1048576 declarations.
 - `UNRESOLVED`: a type that sema cannot trace to a declaration (an alias loop), an enum bound by an import (it belongs
   to another file, whose names and file attributes this run cannot see), and an enum tag that is not an integer
-  primitive, which `INVALID_ENUM_TAG_TYPE` (3031) rejects already.
+  primitive, which `INVALID_ENUM_TAG_TYPE` (3031) rejects already, and a size above 2^62 bytes.
 
 A structure or an enum that holds an undecided type is undecided too, with the reason of that type.
 
@@ -1375,7 +1386,7 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 | 3015 | `INSTANTIATION_TOO_DEEP` | a type argument nested 65 levels |
 | 3016 | `ASSIGNMENT_NEEDS_COPY_OR_MOVE` | `a = b;` when the type is not a primitive, a copyable `array` or an enum; a registered type of the move class needs the word too; so does a name, a field or an element given to a parameter with the owner role, reported at the argument (`MAREA_SemaCheckOwnedArguments`; a `vector` or `task` parameter is not checked, and an argument of unknown type is accepted) |
 | 3017 | `INVALID_BORROW` | `#[semantics = value_read_only] s: Shape` when `Shape` is not a primitive |
-| 3018 | `REFERENCE_ESCAPES_SCOPE` | `return s;` when `s` is a borrow parameter; `return s.inner;` when the field is not a value (also in an arm of `switch`); `shapes.append(s);` (the one storing library call that sema knows by name); `kept = part;` when `kept` is not declared in the `partition` body |
+| 3018 | `REFERENCE_ESCAPES_SCOPE` | `return s;` when `s` is a borrow parameter; `return s.inner;` when the field is not a value (also in an arm of `switch`), and the same for `Outer{ inner = s.inner }`, `o.inner = s.inner;` and `shapes.append(s.inner);`; `shapes.append(s);` (the one storing library call that sema knows by name); `kept = part;` when `kept` is not declared in the `partition` body |
 | 3019 | `EXCLUSIVE_BORROW_CONFLICT` | `take(s, s)` when one parameter's effective `semantics` is `reference_mutable`; also two arguments that name overlapping places when one is a write borrow or a `move` (`two_write(b.inner, b.inner)`, `two_write(v[0], v[0])`, `wr(b.inner, b)`, `wt(p, move p)`, `pair(item, v)` in a `for each item in mutable v`; `MAREA_SemaCheckAliasedArguments`) |
 | 3020 | `INVALID_SPAWN_ARGUMENT` | `spawn g(m)` in `fork_join` when `m`'s effective `semantics` is `reference_mutable` |
 | 3021 | `NON_EXHAUSTIVE_SWITCH` | a `switch` over an enum that misses a variant and has no `default` |
@@ -1429,7 +1440,7 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 | 3070 | `USE_OF_MOVED_VALUE` | `local b: Point = move a; local c: sinteger32 = a.x;`, `take(move a); read(a);`, `spawn read(a);` or `a.sum()` after `a` was moved, also after a `do` block or after a branch where any arm that reaches the end moved it |
 | 3071 | `VALUE_MOVED_AGAIN` | `move a;` twice, or `move a` of a local declared outside the loop in a loop body that has no `break` or `return` of its own, at the name or at the `move` |
 | 3072 | `USE_OF_PARTIALLY_MOVED_VALUE` | `local s: Shape = move o.inner; local x: float32 = o.inner.x;`, `move o.inner;` then `take(move o);`, `o.total()` after `move o.inner`, `move v[0]; ... v[0].x`, or `move item` of a `for each` element of a collection of a type that is not by value, at the access or at the name |
-| 3073 | `VALUE_CHANGED_WHILE_BORROWED` | `for each x in v do v[0] = ...; end`, `for each x in v do local o: marea.vector.Vector<P> = move v; end`, `for each x in mutable v do v.append(...); end`, `with p as view do p.x = 2; end` or `with p as view do local o: P = move p; end`: the source of a `for each` or a `with` block is written, moved or changed by a library call (`append`, `insert`, `remove`, `clear`, `pop`, `push`, `resize`) in the body |
+| 3073 | `VALUE_CHANGED_WHILE_BORROWED` | `for each x in v do v[0] = ...; end`, `for each x in v do local o: marea.vector.Vector<P> = move v; end`, `for each x in mutable v do v.append(...); end`, `with p as view do p.x = 2; end` or `with p as view do local o: P = move p; end`: the source of a `for each` or a `with` block is written, moved or changed by a library call (`append`, `insert`, `remove`, `clear`, `pop`, `push`, `resize`, `fill`, `swap`, `reserve`, `erase`, `shrink_to_fit`) in the body |
 | 3074 | `CONFLICTING_PARALLEL_ACCESS` | `spawn write(a); spawn write(a);`, `spawn write(a); spawn read(a);`, `spawn write(a); a.y = 5;` or a `spawn write(a);` in a loop in a `fork_join` block when `a` is declared before the block, and `partition xs ...` with a `spawn write(xs)` in the same block |
 | 3075 | `PARTITION_BODY_WRITES_OUTER_NAME` | `local c: sinteger32 = 0; fork_join partition values into 2 as part do c += 1; end end` (also `point.x = 2;` and a parameter) | `a partition body cannot write an outer name: 'c'` |
 | 3076 | `PARTITION_SOURCE_USED_IN_BODY` | `partition mutable values into 2 as part do values[0] = 1.0; end` (a read or a `for each` over the source too, except in a `spawn`, which is 3020) | `the source of a partition mutable cannot be used in the body: 'values'` |
@@ -1579,8 +1590,8 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 - `operator` is checked against its vocabulary; only `construct` and `destroy` have a placement and a shape check
   (see "Construct and destroy"), and any other operator has a signature check in an `implementation` only (3050, see
   "Operator signature"); `export` is checked for shape only.
-- `LIFECYCLE_OPERATOR_CALLED_DIRECTLY` (3027) on a call on a value judges only a receiver whose inferred type is one
-  plain type name of the file. A receiver of unknown type, of another file or a library, a call result that sema does
+- `LIFECYCLE_OPERATOR_CALLED_DIRECTLY` (3027) on a call on a value judges only a receiver whose inferred type, or for a
+  file constant its written type, is one plain type name of the file. A receiver of unknown type, of another file or a library, a call result that sema does
   not type, and a receiver typed `Self` (a recorded Gap: `Self` is not resolved to the implemented type here) raise nothing (round toward valid). A bare name that no
   top-level function declares also raises `UNDECLARED_NAME` (3004), as a member is not a bare name.
 - `MAREA_SemaTypedNodeGetResolvedType` covers the six declaring nodes, the literals and the expressions of "Resolved
@@ -1699,7 +1710,7 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
     only when every arm that reaches the end moved the same part. The whole-local moved bit is the exception, a
     maybe-moved join by OR (issue #198, decision of the user), because a move on one path is a real move.
 - The borrowed-source check (3073) is a scan, and it has these limits. A library call that changes its receiver is seen only by the names
-  `append`, `insert`, `remove`, `clear`, `pop`, `push` and `resize`. A change made inside a called function, or through a second name for the
+  `append`, `insert`, `remove`, `clear`, `pop`, `push`, `resize`, `fill`, `swap`, `reserve`, `erase` and `shrink_to_fit`. A change made inside a called function, or through a second name for the
   source (a `with` name that is a view of it), is not seen. A write or a move in a nested function-like body is not a case, because the language
   has none. Two elements of one vector overlap in a call unless both indices are integer literals of two values, so `two_write(v[i], v[j])` is
   rejected even when `i` and `j` differ at run time.
@@ -1714,6 +1725,11 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
   inside an arm does not end the arm for the merge. A name read through a function-type local is a read
   like any other. Move state is not read across a function call: a callee that takes an `owned` parameter is seen only through the
   `move` written at the call.
+- A call whose callee is in parentheses gets no call check: `(f)(a)` raises no argument count, argument type, 3019 or 3069 diagnostic.
+- 3069 sees a temporary given to a write borrow only when it is a call or a literal: `set(x + 1)`, `set(-x)` and `set(copy p)` raise
+  nothing, and the write is lost.
+- The shared access check (3074) does not see a write through a `with` name as a write of its source, so a block can write, through
+  that name, a value that a worker reads.
 - The shared access check (3074) is conservative. It sees only a callee that is a function of the same file, found by a bare
   name, so a worker that calls a method, a function of another namespace or a function value records nothing. A statement of
   the block body is compared with the workers that started in earlier statements only: a worker that starts inside the same

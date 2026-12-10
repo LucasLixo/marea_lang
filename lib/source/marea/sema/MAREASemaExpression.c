@@ -240,7 +240,6 @@ static MAREA_Boolean MAREA_CALL MAREA_G_SameName(const MAREA_G_Shape *left, cons
     return MAREA_SemaTextEquals(left->name, left->length, right->name, right->length);
 }
 
-// INFO: the target is a primitive, a view or a raw pointer. An enum, a library type, a generic parameter and an owned, task or vector value have no conversion rule, so each fits and a type is never guessed.
 // INFO: the shapes that have no conversion rule for convert<T>(x): an unknown shape, the known but undecided shapes, and a view or a raw pointer.
 static MAREA_Boolean MAREA_CALL MAREA_G_IsUndecided(const MAREA_G_Shape *shape)
 {
@@ -275,6 +274,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_FitsView(const MAREA_G_Shape *actual)
     }
 }
 
+// INFO: the target is a primitive, a view or a raw pointer. An enum, a library type, a generic parameter and an owned, task or vector value have no conversion rule, so each fits and a type is never guessed.
 static MAREA_Boolean MAREA_CALL MAREA_G_Fits(const MAREA_G_Shape *target, const MAREA_G_Shape *actual)
 {
     if (target->kind == MAREA_G_SHAPE_KIND_VIEW) {
@@ -678,9 +678,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsNoFunction(const MAREA_G_Shape *shape)
     }
 }
 
-// INFO: a value for a function type target. A bare name of a function of the file, not hidden by a local, must have the
-// signature of the function type, and so must a value that has a written function type (FUNCTION_TYPE_MISMATCH). A value
-// that is surely no function is TYPE_MISMATCH. Any other value is accepted.
+// INFO: a value for a function type target. A bare name of a function of the file, not hidden by a local, must have the signature of the function type, and so must a value that has a written function type (FUNCTION_TYPE_MISMATCH). A value that is surely no function is TYPE_MISMATCH. Any other value is accepted.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckFunctionTypeFit(MAREA_SemaContext *context, const MAREA_SemaWrittenType *target, const MAREA_AstNode *expression)
 {
     if (MAREA_G_IsKind(expression, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_TRUE) {
@@ -1096,8 +1094,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckDeclaredOperator(MAREA_SemaConte
         return TARGET_RESULT;
     }
 
-    // INFO: a qualified type name of a FOUND namespace classifies as a library shape, never as a structure or an
-    // enum shape, so that case is read from the resolved value target instead of the left shape.
+    // INFO: a qualified type name of a FOUND namespace classifies as a library shape, never as a structure or an enum shape, so that case is read from the resolved value target instead of the left shape.
     MAREA_G_Shape effective = *left;
 
     const MAREA_AstNode *importedRoot = MAREA_NULLPTR;
@@ -1944,9 +1941,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckExpressions(MAREA_SemaContext *contex
         return MAREA_SemaCheckLiteralFields(context, node);
     case MAREA_AST_KIND_LOCAL_DECLARATION:
     {
-        // INFO: the raw pointer role check runs once per written NAMED_TYPE (MAREA_SemaCheckNamedType,
-        // MAREASemaType.c), which this local's own type node reaches through the recursive visit below;
-        // no separate call is needed here.
+        // INFO: the raw pointer role check runs once per written NAMED_TYPE (MAREA_SemaCheckNamedType, MAREASemaType.c), which the type of this local reaches through the recursive visit, so no call is needed here.
         const MAREA_SemaExcept initializerResult = MAREA_SemaCheckLocalInitializer(context, node);
 
         if (initializerResult != MAREA_SEMA_EXCEPT_SUCCESS) {
@@ -2063,7 +2058,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckExpressions(MAREA_SemaContext *contex
 
         // INFO: a function with no result has no value to return, and a returned call is a value slot.
         if ((context->function != MAREA_NULLPTR) && (MAREA_SemaReturnType(context->function) == MAREA_NULLPTR)) {
-            const MAREA_AstNode *name = MAREA_SemaChildAt(context->function, 0);
+            const MAREA_AstNode *name = MAREA_G_FindChild(context->function, MAREA_AST_KIND_IDENTIFIER);
 
             return (MAREA_SemaChildAt(node, 0) == MAREA_NULLPTR) ? MAREA_SEMA_EXCEPT_SUCCESS : MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_RESULT_USE, MAREA_AstNodeGetPosition(node), "a function with no result cannot return a value:", MAREA_AstNodeGetText(name), MAREA_AstNodeGetTextLength(name));
         }

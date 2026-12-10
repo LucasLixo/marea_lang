@@ -113,3 +113,16 @@ TEST(MAREACgenStructure, AWriteBorrowOfAMemberOfAPackedStructureReachesIt)
 
     EXPECT_EQ(MAREA_parityValue(RESULT.MAREA_outcome("f()")), 2307) << "x is 23, y is 6 and a is 1.";
 }
+
+TEST(MAREACgenStructure, AMemberOfAStructureWithNoFieldTakesNoByte)
+{
+    GTEST_COUT << "Validating a field and a tuple element whose structure has no field keep the layout of sema, which gives them no byte." << std::endl;
+
+    const MAREA_ParityResult FIELD{ MAREA_parityCheck("namespace main; structure Nothing end structure Pair a: Nothing; b: sinteger32; end function f(): sinteger32 local p: Pair = Pair{ a = Nothing{}, b = 3 }; return p.b; end", {}) };
+
+    EXPECT_TRUE(FIELD.failures.empty()) << FIELD.MAREA_failures();
+
+    const MAREA_ParityResult ELEMENT{ MAREA_parityCheck("namespace main; require marea.tuple; structure Nothing end function f(): sinteger32 local t: marea.tuple.Tuple<Nothing, sinteger32> = marea.tuple.Tuple<Nothing, sinteger32>{ Nothing{}, 5 }; return t[1]; end", {}) };
+
+    EXPECT_TRUE(ELEMENT.failures.empty()) << ELEMENT.MAREA_failures();
+}

@@ -72,7 +72,7 @@ const MAREA_SemaTypedNode *MAREA_CALL MAREA_IrFindLifecycleFunction(const MAREA_
     static const MAREA_Character8 DESTROY_NAME[] = "destroy";
 
     const MAREA_Character8 *operatorName = (wantConstruct == MAREA_BOOLEAN_TRUE) ? CONSTRUCT_NAME : DESTROY_NAME;
-    const MAREA_IntegerSize operatorLength = (MAREA_IntegerSize)((wantConstruct == MAREA_BOOLEAN_TRUE) ? (sizeof(CONSTRUCT_NAME) - 1) : (sizeof(DESTROY_NAME) - 1));
+    const MAREA_IntegerSize operatorLength = (MAREA_IntegerSize)((wantConstruct == MAREA_BOOLEAN_TRUE) ? (sizeof(CONSTRUCT_NAME) - MAREA_INTEGER_SIZE(1)) : (sizeof(DESTROY_NAME) - MAREA_INTEGER_SIZE(1)));
 
     const MAREA_IntegerSize COUNT = MAREA_SemaTypedNodeGetChildCount(context->unit);
 

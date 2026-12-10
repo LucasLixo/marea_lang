@@ -234,3 +234,27 @@ TEST(MAREAIrCallDefaults, StaticCallThroughSelfInsideAnotherTypeUsesThatType)
 
     EXPECT_EQ(MAREA_argumentsOf("namespace main; " + VECTOR + OTHER, "make"), "(ARGUMENT_LIST (FLOAT_LITERAL 1.0) (FLOAT_LITERAL 9.0))") << "The call must be filled from Other.make.";
 }
+
+TEST(MAREAIrCallDefaults, ALocalOfTheCallerDoesNotHideACallInsideADefault)
+{
+    GTEST_COUT << "Validating a default is lowered in the scope of its own function, not in the scope of the caller." << std::endl;
+
+    const std::string SOURCE{ "namespace main; function seed(a: sinteger32 = 4): sinteger32 return a; end structure Holder x: sinteger32; end function run() local seed: sinteger32 = 1; Holder.use(); end implementation Holder function use(v: sinteger32 = seed()) end end" };
+
+    EXPECT_EQ(MAREA_argumentsOf(SOURCE, "use"), "(ARGUMENT_LIST (CALL_EXPRESSION :sinteger32 (IDENTIFIER seed) (ARGUMENT_LIST (INTEGER_LITERAL 4))))") << "The call inside the default must fill its own default.";
+}
+
+TEST(MAREAIrCallDefaults, ASelfCallInsideADefaultIsFilledAtACallOutsideTheImplementation)
+{
+    GTEST_COUT << "Validating Self inside a default means the implementation that declares the default." << std::endl;
+
+    const std::string SOURCE{ "namespace main; structure Counter x: sinteger32; end implementation Counter function seed(a: sinteger32 = 4): sinteger32 return a; end function build(v: sinteger32 = Self.seed()): sinteger32 return v; end end function run() local r: sinteger32 = Counter.build(); end" };
+
+    MAREA_IrFixture fixture;
+
+    ASSERT_EQ(fixture.MAREA_lower(SOURCE), MAREA_IR_EXCEPT_SUCCESS) << "The source must lower.";
+
+    const MAREA_IrNode *run{ MAREA_irChild(fixture.module, MAREA_IrNodeGetChildCount(fixture.module) - 1) };
+
+    EXPECT_NE(MAREA_irRender(run).find("(IDENTIFIER seed)) (ARGUMENT_LIST (INTEGER_LITERAL 4))"), std::string::npos) << "The default of seed must be filled: " << MAREA_irRender(run);
+}

@@ -3,6 +3,7 @@
 
 #include "marea/internal/sema/MAREASemaInternal.h"
 
+#include <locale.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,11 +14,11 @@
 // INFO: the answers of the evaluator: unknown, or a value of one of four kinds.
 typedef enum MAREA_G_ValueKind
 {
-    MAREA_G_VALUE_KIND_UNKNOWN = 0,
-    MAREA_G_VALUE_KIND_BOOLEAN = 1,
-    MAREA_G_VALUE_KIND_INTEGER = 2,
-    MAREA_G_VALUE_KIND_FLOAT = 3,
-    MAREA_G_VALUE_KIND_STRING = 4,
+    MAREA_G_VALUE_KIND_UNKNOWN = MAREA_UINTEGER_8(0),
+    MAREA_G_VALUE_KIND_BOOLEAN = MAREA_UINTEGER_8(1),
+    MAREA_G_VALUE_KIND_INTEGER = MAREA_UINTEGER_8(2),
+    MAREA_G_VALUE_KIND_FLOAT = MAREA_UINTEGER_8(3),
+    MAREA_G_VALUE_KIND_STRING = MAREA_UINTEGER_8(4),
 } MAREA_G_ValueKind;
 
 // INFO: bits is the width of the type of a number. Zero is a number with no type yet, which a literal gives.
@@ -300,17 +301,24 @@ static MAREA_G_Value MAREA_CALL MAREA_G_ReadFloat(const MAREA_Character8 *text, 
 
     MAREA_IntegerSize count = 0;
 
+    // INFO: strtod reads the decimal point of the host locale, so the point of the source is written in that form.
+    const MAREA_Character8 *point = localeconv()->decimal_point;
+    const MAREA_IntegerSize POINT_LENGTH = (MAREA_IntegerSize)strlen(point);
+
     for (MAREA_IntegerSize index = 0; index < length; ++index) {
         if (text[index] == '_') {
             continue;
         }
 
-        if ((count + 1) >= MAREA_G_FLOAT_TEXT_LIMIT) {
+        const MAREA_Boolean IS_POINT = (text[index] == '.') ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+        const MAREA_IntegerSize COUNT = (IS_POINT == MAREA_BOOLEAN_TRUE) ? POINT_LENGTH : MAREA_INTEGER_SIZE(1);
+
+        if ((count + COUNT) >= MAREA_G_FLOAT_TEXT_LIMIT) {
             return MAREA_G_Unknown();
         }
 
-        buffer[count] = text[index];
-        ++count;
+        memcpy(&buffer[count], ((IS_POINT == MAREA_BOOLEAN_TRUE) ? point : &text[index]), COUNT);
+        count = (count + COUNT);
     }
 
     buffer[count] = '\0';

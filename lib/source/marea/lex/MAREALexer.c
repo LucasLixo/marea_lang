@@ -3,7 +3,6 @@
 
 #include "marea/internal/lex/MAREALexInternal.h"
 
-#include <stdint.h>
 #include <string.h>
 
 #if !defined(MAREA_LEX_TOKEN_LIST_INITIAL_CAPACITY)
@@ -12,10 +11,10 @@
 
 MAREA_Sinteger32 MAREA_CALL MAREA_LexCursorPeek(const MAREA_LexCursor *cursor, MAREA_IntegerSize offsetFromCurrent)
 {
-    const MAREA_IntegerSize position = cursor->offset + offsetFromCurrent;
+    const MAREA_IntegerSize position = (cursor->offset + offsetFromCurrent);
 
     if (position >= cursor->length) {
-        return -1;
+        return MAREA_SINTEGER_32(-1);
     }
 
     return (MAREA_Sinteger32)(MAREA_Uinteger8)cursor->source[position];
@@ -29,13 +28,13 @@ MAREA_Boolean MAREA_CALL MAREA_LexCursorIsAtEnd(const MAREA_LexCursor *cursor)
 void MAREA_CALL MAREA_LexCursorAdvance(MAREA_LexCursor *cursor)
 {
     if (cursor->source[cursor->offset] == '\n') {
-        cursor->line = cursor->line + MAREA_UINTEGER_32(1);
+        cursor->line = (cursor->line + MAREA_UINTEGER_32(1));
         cursor->column = MAREA_UINTEGER_32(1);
     } else {
-        cursor->column = cursor->column + MAREA_UINTEGER_32(1);
+        cursor->column = (cursor->column + MAREA_UINTEGER_32(1));
     }
 
-    cursor->offset = cursor->offset + MAREA_INTEGER_SIZE(1);
+    cursor->offset = (cursor->offset + MAREA_INTEGER_SIZE(1));
 }
 
 MAREA_SourcePosition MAREA_CALL MAREA_LexCursorMakePosition(const MAREA_LexCursor *cursor, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn)
@@ -60,8 +59,25 @@ MAREA_LexExcept MAREA_CALL MAREA_LexCursorReportDiagnostic(const MAREA_LexCursor
     return MAREA_LEX_EXCEPT_SUCCESS;
 }
 
+MAREA_LexExcept MAREA_CALL MAREA_LexAppendError(MAREA_LexCursor *cursor, MAREA_TokenList *list, MAREA_IntegerSize startOffset, MAREA_Uinteger32 startLine, MAREA_Uinteger32 startColumn, MAREA_LexDiagnosticCode code, const MAREA_Character8 *message)
+{
+    const MAREA_SourcePosition POSITION = MAREA_LexCursorMakePosition(cursor, startOffset, startLine, startColumn);
+
+    const MAREA_LexExcept reportResult = MAREA_LexCursorReportDiagnostic(cursor, code, POSITION, message);
+
+    if (reportResult != MAREA_LEX_EXCEPT_SUCCESS) {
+        return reportResult;
+    }
+
+    return MAREA_LexTokenListAppend(list, MAREA_TOKEN_KIND_ERROR, &cursor->source[startOffset], POSITION.length, POSITION);
+}
+
 static MAREA_LexExcept MAREA_CALL MAREA_G_LexTokenListGrow(MAREA_TokenList *list)
 {
+    if (list->capacity > (MAREA_INTEGER_SIZE_MAXIMUM / (MAREA_INTEGER_SIZE(2) * sizeof(MAREA_Token)))) {
+        return MAREA_LEX_EXCEPT_ERROR_OUT_OF_MEMORY;
+    }
+
     const MAREA_IntegerSize newCapacity = (list->capacity == MAREA_INTEGER_SIZE(0)) ? MAREA_LEX_TOKEN_LIST_INITIAL_CAPACITY : (list->capacity * MAREA_INTEGER_SIZE(2));
 
     MAREA_Null newItemsMemory = MAREA_NULLPTR;
@@ -99,7 +115,7 @@ MAREA_LexExcept MAREA_CALL MAREA_LexTokenListAppend(MAREA_TokenList *list, MAREA
     token->length = length;
     token->kind = kind;
 
-    list->count = list->count + MAREA_INTEGER_SIZE(1);
+    list->count = (list->count + MAREA_INTEGER_SIZE(1));
 
     return MAREA_LEX_EXCEPT_SUCCESS;
 }
@@ -134,15 +150,7 @@ MAREA_Uinteger32 MAREA_CALL MAREA_TokenGetLength(const MAREA_Token *token)
 MAREA_SourcePosition MAREA_CALL MAREA_TokenGetPosition(const MAREA_Token *token)
 {
     if (token == MAREA_NULLPTR) {
-        MAREA_SourcePosition zeroed = {
-            .file = MAREA_NULLPTR,
-            .offset = MAREA_UINTEGER_32(0),
-            .line = MAREA_UINTEGER_32(0),
-            .column = MAREA_UINTEGER_32(0),
-            .length = MAREA_UINTEGER_32(0),
-        };
-
-        return zeroed;
+        return (MAREA_SourcePosition){ 0 };
     }
 
     return token->position;
@@ -251,67 +259,66 @@ static MAREA_Boolean MAREA_CALL MAREA_G_LexIsWhitespace(MAREA_Sinteger32 byte)
 typedef struct MAREA_G_LexSymbolRow
 {
     const MAREA_Character8 *text;
-    MAREA_IntegerSize length;
     MAREA_TokenKind kind;
 } MAREA_G_LexSymbolRow;
 
 static const MAREA_G_LexSymbolRow MAREA_G_LexSymbolsLength3[] = {
-    { .text = "**=", .length = 3, .kind = MAREA_TOKEN_KIND_STAR_STAR_EQUAL },
-    { .text = "<<=", .length = 3, .kind = MAREA_TOKEN_KIND_SHIFT_LEFT_EQUAL },
-    { .text = ">>=", .length = 3, .kind = MAREA_TOKEN_KIND_SHIFT_RIGHT_EQUAL },
-    { .text = "#![", .length = 3, .kind = MAREA_TOKEN_KIND_HASH_BANG_BRACKET },
+    { .text = "**=", .kind = MAREA_TOKEN_KIND_STAR_STAR_EQUAL },
+    { .text = "<<=", .kind = MAREA_TOKEN_KIND_SHIFT_LEFT_EQUAL },
+    { .text = ">>=", .kind = MAREA_TOKEN_KIND_SHIFT_RIGHT_EQUAL },
+    { .text = "#![", .kind = MAREA_TOKEN_KIND_HASH_BANG_BRACKET },
 };
 
 static const MAREA_G_LexSymbolRow MAREA_G_LexSymbolsLength2[] = {
-    { .text = "**", .length = 2, .kind = MAREA_TOKEN_KIND_STAR_STAR },
-    { .text = "+%", .length = 2, .kind = MAREA_TOKEN_KIND_PLUS_PERCENT },
-    { .text = "-%", .length = 2, .kind = MAREA_TOKEN_KIND_MINUS_PERCENT },
-    { .text = "*%", .length = 2, .kind = MAREA_TOKEN_KIND_STAR_PERCENT },
-    { .text = "+|", .length = 2, .kind = MAREA_TOKEN_KIND_PLUS_PIPE },
-    { .text = "-|", .length = 2, .kind = MAREA_TOKEN_KIND_MINUS_PIPE },
-    { .text = "*|", .length = 2, .kind = MAREA_TOKEN_KIND_STAR_PIPE },
-    { .text = "<<", .length = 2, .kind = MAREA_TOKEN_KIND_SHIFT_LEFT },
-    { .text = ">>", .length = 2, .kind = MAREA_TOKEN_KIND_SHIFT_RIGHT },
-    { .text = "==", .length = 2, .kind = MAREA_TOKEN_KIND_EQUAL_EQUAL },
-    { .text = "!=", .length = 2, .kind = MAREA_TOKEN_KIND_BANG_EQUAL },
-    { .text = "<=", .length = 2, .kind = MAREA_TOKEN_KIND_LESS_EQUAL },
-    { .text = ">=", .length = 2, .kind = MAREA_TOKEN_KIND_GREATER_EQUAL },
-    { .text = "+=", .length = 2, .kind = MAREA_TOKEN_KIND_PLUS_EQUAL },
-    { .text = "-=", .length = 2, .kind = MAREA_TOKEN_KIND_MINUS_EQUAL },
-    { .text = "*=", .length = 2, .kind = MAREA_TOKEN_KIND_STAR_EQUAL },
-    { .text = "/=", .length = 2, .kind = MAREA_TOKEN_KIND_SLASH_EQUAL },
-    { .text = "%=", .length = 2, .kind = MAREA_TOKEN_KIND_PERCENT_EQUAL },
-    { .text = "&=", .length = 2, .kind = MAREA_TOKEN_KIND_AMPERSAND_EQUAL },
-    { .text = "|=", .length = 2, .kind = MAREA_TOKEN_KIND_PIPE_EQUAL },
-    { .text = "^=", .length = 2, .kind = MAREA_TOKEN_KIND_CARET_EQUAL },
-    { .text = "..", .length = 2, .kind = MAREA_TOKEN_KIND_DOT_DOT },
-    { .text = "#[", .length = 2, .kind = MAREA_TOKEN_KIND_HASH_BRACKET },
+    { .text = "**", .kind = MAREA_TOKEN_KIND_STAR_STAR },
+    { .text = "+%", .kind = MAREA_TOKEN_KIND_PLUS_PERCENT },
+    { .text = "-%", .kind = MAREA_TOKEN_KIND_MINUS_PERCENT },
+    { .text = "*%", .kind = MAREA_TOKEN_KIND_STAR_PERCENT },
+    { .text = "+|", .kind = MAREA_TOKEN_KIND_PLUS_PIPE },
+    { .text = "-|", .kind = MAREA_TOKEN_KIND_MINUS_PIPE },
+    { .text = "*|", .kind = MAREA_TOKEN_KIND_STAR_PIPE },
+    { .text = "<<", .kind = MAREA_TOKEN_KIND_SHIFT_LEFT },
+    { .text = ">>", .kind = MAREA_TOKEN_KIND_SHIFT_RIGHT },
+    { .text = "==", .kind = MAREA_TOKEN_KIND_EQUAL_EQUAL },
+    { .text = "!=", .kind = MAREA_TOKEN_KIND_BANG_EQUAL },
+    { .text = "<=", .kind = MAREA_TOKEN_KIND_LESS_EQUAL },
+    { .text = ">=", .kind = MAREA_TOKEN_KIND_GREATER_EQUAL },
+    { .text = "+=", .kind = MAREA_TOKEN_KIND_PLUS_EQUAL },
+    { .text = "-=", .kind = MAREA_TOKEN_KIND_MINUS_EQUAL },
+    { .text = "*=", .kind = MAREA_TOKEN_KIND_STAR_EQUAL },
+    { .text = "/=", .kind = MAREA_TOKEN_KIND_SLASH_EQUAL },
+    { .text = "%=", .kind = MAREA_TOKEN_KIND_PERCENT_EQUAL },
+    { .text = "&=", .kind = MAREA_TOKEN_KIND_AMPERSAND_EQUAL },
+    { .text = "|=", .kind = MAREA_TOKEN_KIND_PIPE_EQUAL },
+    { .text = "^=", .kind = MAREA_TOKEN_KIND_CARET_EQUAL },
+    { .text = "..", .kind = MAREA_TOKEN_KIND_DOT_DOT },
+    { .text = "#[", .kind = MAREA_TOKEN_KIND_HASH_BRACKET },
 };
 
 static const MAREA_G_LexSymbolRow MAREA_G_LexSymbolsLength1[] = {
-    { .text = "+", .length = 1, .kind = MAREA_TOKEN_KIND_PLUS },
-    { .text = "-", .length = 1, .kind = MAREA_TOKEN_KIND_MINUS },
-    { .text = "*", .length = 1, .kind = MAREA_TOKEN_KIND_STAR },
-    { .text = "/", .length = 1, .kind = MAREA_TOKEN_KIND_SLASH },
-    { .text = "%", .length = 1, .kind = MAREA_TOKEN_KIND_PERCENT },
-    { .text = "~", .length = 1, .kind = MAREA_TOKEN_KIND_TILDE },
-    { .text = "&", .length = 1, .kind = MAREA_TOKEN_KIND_AMPERSAND },
-    { .text = "|", .length = 1, .kind = MAREA_TOKEN_KIND_PIPE },
-    { .text = "^", .length = 1, .kind = MAREA_TOKEN_KIND_CARET },
-    { .text = "<", .length = 1, .kind = MAREA_TOKEN_KIND_LESS },
-    { .text = ">", .length = 1, .kind = MAREA_TOKEN_KIND_GREATER },
-    { .text = "=", .length = 1, .kind = MAREA_TOKEN_KIND_EQUAL },
-    { .text = "(", .length = 1, .kind = MAREA_TOKEN_KIND_LEFT_PAREN },
-    { .text = ")", .length = 1, .kind = MAREA_TOKEN_KIND_RIGHT_PAREN },
-    { .text = "[", .length = 1, .kind = MAREA_TOKEN_KIND_LEFT_BRACKET },
-    { .text = "]", .length = 1, .kind = MAREA_TOKEN_KIND_RIGHT_BRACKET },
-    { .text = "{", .length = 1, .kind = MAREA_TOKEN_KIND_LEFT_BRACE },
-    { .text = "}", .length = 1, .kind = MAREA_TOKEN_KIND_RIGHT_BRACE },
-    { .text = ",", .length = 1, .kind = MAREA_TOKEN_KIND_COMMA },
-    { .text = ";", .length = 1, .kind = MAREA_TOKEN_KIND_SEMICOLON },
-    { .text = ":", .length = 1, .kind = MAREA_TOKEN_KIND_COLON },
-    { .text = ".", .length = 1, .kind = MAREA_TOKEN_KIND_DOT },
-    { .text = "!", .length = 1, .kind = MAREA_TOKEN_KIND_BANG },
+    { .text = "+", .kind = MAREA_TOKEN_KIND_PLUS },
+    { .text = "-", .kind = MAREA_TOKEN_KIND_MINUS },
+    { .text = "*", .kind = MAREA_TOKEN_KIND_STAR },
+    { .text = "/", .kind = MAREA_TOKEN_KIND_SLASH },
+    { .text = "%", .kind = MAREA_TOKEN_KIND_PERCENT },
+    { .text = "~", .kind = MAREA_TOKEN_KIND_TILDE },
+    { .text = "&", .kind = MAREA_TOKEN_KIND_AMPERSAND },
+    { .text = "|", .kind = MAREA_TOKEN_KIND_PIPE },
+    { .text = "^", .kind = MAREA_TOKEN_KIND_CARET },
+    { .text = "<", .kind = MAREA_TOKEN_KIND_LESS },
+    { .text = ">", .kind = MAREA_TOKEN_KIND_GREATER },
+    { .text = "=", .kind = MAREA_TOKEN_KIND_EQUAL },
+    { .text = "(", .kind = MAREA_TOKEN_KIND_LEFT_PAREN },
+    { .text = ")", .kind = MAREA_TOKEN_KIND_RIGHT_PAREN },
+    { .text = "[", .kind = MAREA_TOKEN_KIND_LEFT_BRACKET },
+    { .text = "]", .kind = MAREA_TOKEN_KIND_RIGHT_BRACKET },
+    { .text = "{", .kind = MAREA_TOKEN_KIND_LEFT_BRACE },
+    { .text = "}", .kind = MAREA_TOKEN_KIND_RIGHT_BRACE },
+    { .text = ",", .kind = MAREA_TOKEN_KIND_COMMA },
+    { .text = ";", .kind = MAREA_TOKEN_KIND_SEMICOLON },
+    { .text = ":", .kind = MAREA_TOKEN_KIND_COLON },
+    { .text = ".", .kind = MAREA_TOKEN_KIND_DOT },
+    { .text = "!", .kind = MAREA_TOKEN_KIND_BANG },
 };
 
 static MAREA_Boolean MAREA_CALL MAREA_G_LexTryMatchSymbol(const MAREA_LexCursor *cursor, const MAREA_G_LexSymbolRow *table, MAREA_IntegerSize tableLength, MAREA_IntegerSize symbolLength, MAREA_TokenKind *outKind)
@@ -320,7 +327,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_LexTryMatchSymbol(const MAREA_LexCursor 
         return MAREA_BOOLEAN_FALSE;
     }
 
-    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < tableLength; index = index + MAREA_INTEGER_SIZE(1)) {
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < tableLength; index = (index + MAREA_INTEGER_SIZE(1))) {
         if (memcmp(&cursor->source[cursor->offset], table[index].text, symbolLength) == 0) {
             *outKind = table[index].kind;
 
@@ -337,7 +344,7 @@ MAREA_LexExcept MAREA_CALL MAREA_LexTokenize(MAREA_LexContext *context, const MA
         return MAREA_LEX_EXCEPT_ERROR_NULL_POINTER;
     }
 
-    if (length > (MAREA_IntegerSize)UINT32_MAX) {
+    if (length > (MAREA_IntegerSize)MAREA_UINTEGER_32_MAXIMUM) {
         return MAREA_LEX_EXCEPT_ERROR_SOURCE_TOO_LARGE;
     }
 
@@ -449,7 +456,7 @@ MAREA_LexExcept MAREA_CALL MAREA_LexTokenize(MAREA_LexContext *context, const MA
         if (symbolLength > MAREA_INTEGER_SIZE(0)) {
             const MAREA_Character8 *text = &source[START_OFFSET];
 
-            for (MAREA_IntegerSize consumed = MAREA_INTEGER_SIZE(0); consumed < symbolLength; consumed = consumed + MAREA_INTEGER_SIZE(1)) {
+            for (MAREA_IntegerSize consumed = MAREA_INTEGER_SIZE(0); consumed < symbolLength; consumed = (consumed + MAREA_INTEGER_SIZE(1))) {
                 MAREA_LexCursorAdvance(&cursor);
             }
 
@@ -464,18 +471,10 @@ MAREA_LexExcept MAREA_CALL MAREA_LexTokenize(MAREA_LexContext *context, const MA
 
         MAREA_LexCursorAdvance(&cursor);
 
-        const MAREA_SourcePosition BAD_BYTE_POSITION = MAREA_LexCursorMakePosition(&cursor, START_OFFSET, START_LINE, START_COLUMN);
+        const MAREA_LexExcept errorResult = MAREA_LexAppendError(&cursor, list, START_OFFSET, START_LINE, START_COLUMN, MAREA_LEX_DIAGNOSTIC_CODE_UNKNOWN_BYTE, "unexpected byte in source");
 
-        const MAREA_LexExcept reportResult = MAREA_LexCursorReportDiagnostic(&cursor, MAREA_LEX_DIAGNOSTIC_CODE_UNKNOWN_BYTE, BAD_BYTE_POSITION, "unexpected byte in source");
-
-        if (reportResult != MAREA_LEX_EXCEPT_SUCCESS) {
-            return reportResult;
-        }
-
-        const MAREA_LexExcept appendResult = MAREA_LexTokenListAppend(list, MAREA_TOKEN_KIND_ERROR, &source[START_OFFSET], MAREA_UINTEGER_32(1), BAD_BYTE_POSITION);
-
-        if (appendResult != MAREA_LEX_EXCEPT_SUCCESS) {
-            return appendResult;
+        if (errorResult != MAREA_LEX_EXCEPT_SUCCESS) {
+            return errorResult;
         }
     }
 

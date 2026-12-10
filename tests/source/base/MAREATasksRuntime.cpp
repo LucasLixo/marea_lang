@@ -1,11 +1,6 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 
-// Adapted from this project's own reference material on a task's state machine (Pending, Running,
-// Completed, Cancelled - no Failed state) and the shape a future-like handle gives: a state query,
-// a completion query, and a result that is a defined trap before completion rather than a value
-// pulled out early.
-
 #include "tests/dependencies.hpp"
 
 #include "marea/base/MAREATasksRuntime.h"
@@ -17,7 +12,7 @@ TEST(MAREATasksRuntime, ANewTaskStartsPending)
 
     MAREA_Arena *arena{ nullptr };
 
-    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS) << "The arena must be created.";
 
     MAREA_TasksTask *task{ nullptr };
 
@@ -36,11 +31,11 @@ TEST(MAREATasksRuntime, StartMovesPendingToRunning)
 
     MAREA_Arena *arena{ nullptr };
 
-    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS) << "The arena must be created.";
 
     MAREA_TasksTask *task{ nullptr };
 
-    ASSERT_EQ(MAREA_TasksTaskCreate(arena, &task), MAREA_TASKS_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_TasksTaskCreate(arena, &task), MAREA_TASKS_EXCEPT_SUCCESS) << "The task must be created.";
 
     ASSERT_EQ(MAREA_TasksTaskStart(task), MAREA_TASKS_EXCEPT_SUCCESS) << "Starting a Pending task must succeed.";
 
@@ -57,13 +52,13 @@ TEST(MAREATasksRuntime, CompleteGivesTheResultBack)
 
     MAREA_Arena *arena{ nullptr };
 
-    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS) << "The arena must be created.";
 
     MAREA_TasksTask *task{ nullptr };
 
-    ASSERT_EQ(MAREA_TasksTaskCreate(arena, &task), MAREA_TASKS_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_TasksTaskCreate(arena, &task), MAREA_TASKS_EXCEPT_SUCCESS) << "The task must be created.";
 
-    ASSERT_EQ(MAREA_TasksTaskStart(task), MAREA_TASKS_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_TasksTaskStart(task), MAREA_TASKS_EXCEPT_SUCCESS) << "A pending task must start.";
 
     MAREA_Sinteger32 value{ 7 };
 
@@ -92,11 +87,11 @@ TEST(MAREATasksRuntime, ResultBeforeCompletionTrapsAsTaskNotCompleted)
 
     MAREA_Arena *arena{ nullptr };
 
-    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS) << "The arena must be created.";
 
     MAREA_TasksTask *task{ nullptr };
 
-    ASSERT_EQ(MAREA_TasksTaskCreate(arena, &task), MAREA_TASKS_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_TasksTaskCreate(arena, &task), MAREA_TASKS_EXCEPT_SUCCESS) << "The task must be created.";
 
     MAREA_HostContext context{};
 
@@ -117,11 +112,11 @@ TEST(MAREATasksRuntime, CancelMovesPendingOrRunningToCancelledAndNeverToFailed)
 
     MAREA_Arena *arena{ nullptr };
 
-    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_ArenaCreate(MAREA_INTEGER_SIZE(0), &arena), MAREA_ARENA_EXCEPT_SUCCESS) << "The arena must be created.";
 
     MAREA_TasksTask *task{ nullptr };
 
-    ASSERT_EQ(MAREA_TasksTaskCreate(arena, &task), MAREA_TASKS_EXCEPT_SUCCESS);
+    ASSERT_EQ(MAREA_TasksTaskCreate(arena, &task), MAREA_TASKS_EXCEPT_SUCCESS) << "The task must be created.";
 
     ASSERT_EQ(MAREA_TasksTaskCancel(task), MAREA_TASKS_EXCEPT_SUCCESS) << "Cancelling a Pending task must succeed.";
 

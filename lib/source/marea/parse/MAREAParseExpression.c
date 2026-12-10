@@ -7,16 +7,36 @@
     #define MAREA_PARSE_SCAN_LIMIT MAREA_INTEGER_SIZE(1024)
 #endif
 
-#define MAREA_G_LEVEL_NONE       MAREA_UINTEGER_32(0)
-#define MAREA_G_LEVEL_OR         MAREA_UINTEGER_32(1)
-#define MAREA_G_LEVEL_AND        MAREA_UINTEGER_32(2)
-#define MAREA_G_LEVEL_COMPARISON MAREA_UINTEGER_32(3)
-#define MAREA_G_LEVEL_BIT_OR     MAREA_UINTEGER_32(4)
-#define MAREA_G_LEVEL_BIT_XOR    MAREA_UINTEGER_32(5)
-#define MAREA_G_LEVEL_BIT_AND    MAREA_UINTEGER_32(6)
-#define MAREA_G_LEVEL_SHIFT      MAREA_UINTEGER_32(7)
-#define MAREA_G_LEVEL_ADDITIVE   MAREA_UINTEGER_32(8)
-#define MAREA_G_LEVEL_MULTIPLY   MAREA_UINTEGER_32(9)
+#if !defined(MAREA_G_LEVEL_NONE)
+    #define MAREA_G_LEVEL_NONE MAREA_UINTEGER_32(0)
+#endif
+#if !defined(MAREA_G_LEVEL_OR)
+    #define MAREA_G_LEVEL_OR MAREA_UINTEGER_32(1)
+#endif
+#if !defined(MAREA_G_LEVEL_AND)
+    #define MAREA_G_LEVEL_AND MAREA_UINTEGER_32(2)
+#endif
+#if !defined(MAREA_G_LEVEL_COMPARISON)
+    #define MAREA_G_LEVEL_COMPARISON MAREA_UINTEGER_32(3)
+#endif
+#if !defined(MAREA_G_LEVEL_BIT_OR)
+    #define MAREA_G_LEVEL_BIT_OR MAREA_UINTEGER_32(4)
+#endif
+#if !defined(MAREA_G_LEVEL_BIT_XOR)
+    #define MAREA_G_LEVEL_BIT_XOR MAREA_UINTEGER_32(5)
+#endif
+#if !defined(MAREA_G_LEVEL_BIT_AND)
+    #define MAREA_G_LEVEL_BIT_AND MAREA_UINTEGER_32(6)
+#endif
+#if !defined(MAREA_G_LEVEL_SHIFT)
+    #define MAREA_G_LEVEL_SHIFT MAREA_UINTEGER_32(7)
+#endif
+#if !defined(MAREA_G_LEVEL_ADDITIVE)
+    #define MAREA_G_LEVEL_ADDITIVE MAREA_UINTEGER_32(8)
+#endif
+#if !defined(MAREA_G_LEVEL_MULTIPLY)
+    #define MAREA_G_LEVEL_MULTIPLY MAREA_UINTEGER_32(9)
+#endif
 
 static MAREA_Uinteger32 MAREA_CALL MAREA_G_BinaryLevel(MAREA_TokenKind kind)
 {
@@ -62,47 +82,47 @@ static MAREA_Uinteger32 MAREA_CALL MAREA_G_BinaryLevel(MAREA_TokenKind kind)
 // INFO: Token level scan, no allocation. The less than at start opens type arguments only if a balanced closing angle bracket follows with only type tokens between. An attribute is a type token only inside a function type, where a parameter may carry one.
 static MAREA_IntegerSize MAREA_CALL MAREA_G_ScanTypeArguments(const MAREA_ParseState *state, MAREA_IntegerSize start)
 {
-    MAREA_Sinteger32 angleDepth = 0;
-    MAREA_Sinteger32 parenDepth = 0;
+    MAREA_Sinteger32 angleDepth = MAREA_SINTEGER_32(0);
+    MAREA_Sinteger32 parenDepth = MAREA_SINTEGER_32(0);
     MAREA_Boolean inAttribute = MAREA_BOOLEAN_FALSE;
 
     for (MAREA_IntegerSize ahead = start; ahead < (start + MAREA_PARSE_SCAN_LIMIT); ahead = (ahead + MAREA_INTEGER_SIZE(1))) {
         switch (MAREA_ParsePeekKind(state, ahead)) {
         case MAREA_TOKEN_KIND_LESS:
-            angleDepth = (angleDepth + 1);
+            angleDepth = (angleDepth + MAREA_SINTEGER_32(1));
             break;
         case MAREA_TOKEN_KIND_GREATER:
-            angleDepth = (angleDepth - 1);
+            angleDepth = (angleDepth - MAREA_SINTEGER_32(1));
 
-            if (angleDepth == 0) {
+            if (angleDepth == MAREA_SINTEGER_32(0)) {
                 return (ahead + MAREA_INTEGER_SIZE(1));
             }
 
             break;
         case MAREA_TOKEN_KIND_SHIFT_RIGHT:
-            if (angleDepth < 2) {
+            if (angleDepth < MAREA_SINTEGER_32(2)) {
                 return MAREA_INTEGER_SIZE(0);
             }
 
-            angleDepth = (angleDepth - 2);
+            angleDepth = (angleDepth - MAREA_SINTEGER_32(2));
 
-            if (angleDepth == 0) {
+            if (angleDepth == MAREA_SINTEGER_32(0)) {
                 return (ahead + MAREA_INTEGER_SIZE(1));
             }
 
             break;
         case MAREA_TOKEN_KIND_LEFT_PAREN:
-            parenDepth = (parenDepth + 1);
+            parenDepth = (parenDepth + MAREA_SINTEGER_32(1));
             break;
         case MAREA_TOKEN_KIND_RIGHT_PAREN:
-            if (parenDepth == 0) {
+            if (parenDepth == MAREA_SINTEGER_32(0)) {
                 return MAREA_INTEGER_SIZE(0);
             }
 
-            parenDepth = (parenDepth - 1);
+            parenDepth = (parenDepth - MAREA_SINTEGER_32(1));
             break;
         case MAREA_TOKEN_KIND_HASH_BRACKET:
-            if ((parenDepth == 0) || (inAttribute == MAREA_BOOLEAN_TRUE)) {
+            if ((parenDepth == MAREA_SINTEGER_32(0)) || (inAttribute == MAREA_BOOLEAN_TRUE)) {
                 return MAREA_INTEGER_SIZE(0);
             }
 
@@ -442,7 +462,14 @@ static MAREA_AstNode *MAREA_CALL MAREA_G_ParsePower(MAREA_ParseState *state)
 
     MAREA_ParseNodeAdd(state, power, base);
 
-    MAREA_ParseNodeAdd(state, power, MAREA_G_ParseUnary(state));
+    // INFO: The power is right to left, so a chain of powers recurses here and must count against the depth limit.
+    if (MAREA_ParseEnter(state) == MAREA_BOOLEAN_TRUE) {
+        MAREA_ParseNodeAdd(state, power, MAREA_G_ParseUnary(state));
+
+        MAREA_ParseLeave(state);
+    } else {
+        MAREA_ParseNodeAdd(state, power, MAREA_ParseErrorNode(state));
+    }
 
     MAREA_ParseNodeEnd(state, power);
 

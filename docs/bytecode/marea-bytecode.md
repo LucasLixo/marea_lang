@@ -275,7 +275,7 @@ registered with sema but that the host registers nowhere at run time is still th
   declared parameter type. The module takes the parameter and result types of an import from these nodes. The
   registry holds no signature, so the host must give sema the signature of the function that it registers.
 - **Arguments.** A scalar (an integer, a float or a `boolean`) is a value in the call window. A structure of the
-  unit is a borrow: the register holds the address of the local or of the field itself, and a structure literal, a
+  unit is a borrow: the register holds the address of the local, the field or the element itself, and a structure literal, a
   `copy`, a `move` or the result of another host call is first built in frame bytes of its own.
 - **Result.** A scalar comes back in the first register of the window. For a structure result the generator reserves
   frame bytes, puts their address in that register (`addr_of`) and clears them (`zero`) before the call. A local
@@ -318,7 +318,7 @@ line, column and offset of the IR node it was raised at.
 | 5024 | `TEXT_BAD_STRING` | a string with no opening or closing quote, an unknown escape, a character that is not printable ASCII |
 | 5030 | `UNSUPPORTED_CONSTRUCT` | a `with`, a `CONSTRUCT_CALL` or a `DESTROY_CALL` (a user `construct` or `destroy`), a structure literal that holds something that is not a named field, a call with the wrong argument count, a method call |
 | 5031 | `UNRESOLVED_NAME` | a name that is not a local, a parameter, a module constant or a function of the unit; a call that names no function of the unit and no registered name (another unit, `Self`, a local type alias); a structure field name a `MEMBER_ACCESS` or a `FIELD_ENTRY` does not declare |
-| 5032 | `OPERAND_OVERFLOW` | a function needs more than 65535 registers, a jump farther than 32767 instructions, a module needs more than 65535 constants, functions or imports, the frame area needs more bytes than this slice allows |
+| 5032 | `OPERAND_OVERFLOW` | a function needs more than 65535 registers, a jump farther than 32767 instructions, a module needs more than 65535 constants, functions or imports, the frame area needs more bytes than this slice allows, or an offset, a size or an index of an instruction is larger than 65535 (the position is the function) |
 | 5033 | `UNSUPPORTED_TYPE` | a parameter or a result of a `structure` in a function of the unit; a `string`, an `enum` with data, a `tuple` that holds one of these or an `enum`, or an `array` with no registry; a structure field of such a type; a `MEMBER_ACCESS` of a nested structure (reads only a scalar field); the handle of a `spawn` or the part of a `partition` used as a value |
 | 5034 | `UNWALKABLE_COLLECTION` | a `for each` over a collection that is no array |
 | 5035 | `UNTYPED_OPERAND` | a host call that sema gave no type, used as a value or as an argument of a host call |
@@ -384,4 +384,6 @@ The range 5000 to 5999 is reserved for this stage. The messages are fixed texts 
 - A module is limited by the format to 2^32 - 1 strings, types, functions, blobs and instructions, and the writer
   returns `MAREA_BYTECODE_EXCEPT_ERROR_OUT_OF_MEMORY` above that. This limit is not tested, because no test can build a
   module that large.
+- `MAREA_BytecodeDisassemble` does not validate: a module that a caller builds with an unknown opcode or type kind is
+  written as `nop` or `primitive`, and no error is given. Both binary and text readers refuse such input.
 - The string pool lookup in `AddString` is linear, so building a pool of n strings costs n squared comparisons.

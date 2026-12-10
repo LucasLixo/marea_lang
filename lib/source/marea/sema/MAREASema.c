@@ -202,27 +202,27 @@ void MAREA_CALL MAREA_SemaReport(MAREA_SemaContext *context, MAREA_SemaDiagnosti
 
 MAREA_SemaExcept MAREA_CALL MAREA_SemaReportNamed(MAREA_SemaContext *context, MAREA_SemaDiagnosticCode code, MAREA_SourcePosition position, const MAREA_Character8 *prefix, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
 {
-    const MAREA_IntegerSize prefixLength = strlen(prefix);
+    const MAREA_IntegerSize PREFIX_LENGTH = strlen(prefix);
 
     // ERROR: a total that does not fit in MAREA_IntegerSize would allocate a small block and then copy past it.
-    if (nameLength > (MAREA_INTEGER_SIZE_MAXIMUM - prefixLength - MAREA_INTEGER_SIZE(4))) {
+    if (nameLength > ((MAREA_INTEGER_SIZE_MAXIMUM - PREFIX_LENGTH) - MAREA_INTEGER_SIZE(4))) {
         return MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(context->arena, (prefixLength + nameLength + MAREA_INTEGER_SIZE(4)), MAREA_ALIGNOF(MAREA_Character8), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(context->arena, ((PREFIX_LENGTH + nameLength) + MAREA_INTEGER_SIZE(4)), MAREA_ALIGNOF(MAREA_Character8), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
     MAREA_Character8 *message = memory;
 
-    memcpy(message, prefix, prefixLength);
-    message[prefixLength] = ' ';
-    message[(prefixLength + MAREA_INTEGER_SIZE(1))] = '\'';
-    memcpy((message + prefixLength + MAREA_INTEGER_SIZE(2)), name, nameLength);
-    message[(prefixLength + nameLength + MAREA_INTEGER_SIZE(2))] = '\'';
-    message[(prefixLength + nameLength + MAREA_INTEGER_SIZE(3))] = '\0';
+    memcpy(message, prefix, PREFIX_LENGTH);
+    message[PREFIX_LENGTH] = ' ';
+    message[(PREFIX_LENGTH + MAREA_INTEGER_SIZE(1))] = '\'';
+    memcpy(((message + PREFIX_LENGTH) + MAREA_INTEGER_SIZE(2)), name, nameLength);
+    message[((PREFIX_LENGTH + nameLength) + MAREA_INTEGER_SIZE(2))] = '\'';
+    message[((PREFIX_LENGTH + nameLength) + MAREA_INTEGER_SIZE(3))] = '\0';
 
     MAREA_SemaReport(context, code, position, message);
 

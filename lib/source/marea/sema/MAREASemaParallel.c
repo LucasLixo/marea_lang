@@ -182,13 +182,13 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckSpawn(MAREA_SemaContext *context, con
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }
 
-typedef struct MAREA_PartitionScan
+typedef struct MAREA_G_PartitionScan
 {
     MAREA_SemaContext *context;
     const MAREA_AstNode *body;
     const MAREA_AstNode *partName;
     const MAREA_AstNode *source;
-} MAREA_PartitionScan;
+} MAREA_G_PartitionScan;
 
 static MAREA_Boolean MAREA_CALL MAREA_G_SameNode(const MAREA_AstNode *left, const MAREA_AstNode *right)
 {
@@ -250,7 +250,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_DeclaredBefore(const MAREA_AstNode *node
     return MAREA_BOOLEAN_FALSE;
 }
 
-static MAREA_Boolean MAREA_CALL MAREA_G_IsBodyName(const MAREA_PartitionScan *scan, const MAREA_AstNode *name, const MAREA_AstNode *at)
+static MAREA_Boolean MAREA_CALL MAREA_G_IsBodyName(const MAREA_G_PartitionScan *scan, const MAREA_AstNode *name, const MAREA_AstNode *at)
 {
     MAREA_Boolean reached = MAREA_BOOLEAN_FALSE;
 
@@ -266,7 +266,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_RootName(const MAREA_AstNode *tar
     return ((target != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(target) == MAREA_AST_KIND_IDENTIFIER)) ? target : MAREA_NULLPTR;
 }
 
-static MAREA_SemaExcept MAREA_CALL MAREA_G_ScanPartition(const MAREA_PartitionScan *scan, const MAREA_AstNode *node)
+static MAREA_SemaExcept MAREA_CALL MAREA_G_ScanPartition(const MAREA_G_PartitionScan *scan, const MAREA_AstNode *node)
 {
     const MAREA_AstKind KIND = MAREA_AstNodeGetKind(node);
 
@@ -344,7 +344,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckPartition(MAREA_SemaContext *context,
 
     if ((body != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(body) == MAREA_AST_KIND_BLOCK)) {
         const MAREA_Boolean IS_MUTABLE = ((MAREA_AstNodeGetFlags(node) & MAREA_AST_FLAG_MUTABLE) != 0) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
-        const MAREA_PartitionScan SCAN = { .context = context, .body = body, .partName = MAREA_SemaChildAt(node, 2), .source = ((IS_MUTABLE == MAREA_BOOLEAN_TRUE) && (source != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(source) == MAREA_AST_KIND_IDENTIFIER)) ? source : MAREA_NULLPTR };
+        const MAREA_G_PartitionScan SCAN = { .context = context, .body = body, .partName = MAREA_SemaChildAt(node, 2), .source = ((IS_MUTABLE == MAREA_BOOLEAN_TRUE) && (source != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(source) == MAREA_AST_KIND_IDENTIFIER)) ? source : MAREA_NULLPTR };
 
         const MAREA_SemaExcept SCAN_RESULT = MAREA_G_ScanPartition(&SCAN, body);
 

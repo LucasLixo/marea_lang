@@ -123,7 +123,6 @@ static void MAREA_CALL MAREA_G_TypeTextRenderFunction(const MAREA_SemaContext *c
     }
 }
 
-// INFO: the name of a type, then its arguments. An import alias is replaced by what it stands for, the way the ir does it: a whole-path or a member alias by its original, the head of a dotted name that is an import alias by its original with the tail kept. A local type alias without generic parameters, written with no arguments, is replaced by the type it names, so the full type is kept.
 // INFO: a structure or an enum is written by the name it was declared with, then the type arguments, each read in the given frame.
 static void MAREA_CALL MAREA_G_TypeTextRenderNominal(const MAREA_SemaContext *context, const MAREA_AstNode *declaration, const MAREA_AstNode *arguments, const MAREA_SemaTypeFrame *frame, MAREA_IntegerSize depth, MAREA_G_TypeText *text)
 {
@@ -268,6 +267,7 @@ static void MAREA_CALL MAREA_G_TypeTextRenderForeign(const MAREA_SemaContext *co
     MAREA_G_TypeTextRenderArgumentList(context, arguments, frame, depth, text);
 }
 
+// INFO: the name of a type, then its arguments. An import alias is replaced by what it stands for, the way the ir does it: a whole-path or a member alias by its original, the head of a dotted name that is an import alias by its original with the tail kept. A local type alias without generic parameters, written with no arguments, is replaced by the type it names, so the full type is kept.
 static void MAREA_CALL MAREA_G_TypeTextRenderNamed(const MAREA_SemaContext *context, const MAREA_AstNode *type, const MAREA_SemaTypeFrame *frame, MAREA_IntegerSize depth, MAREA_G_TypeText *text)
 {
     const MAREA_AstNode *qualified = MAREA_SemaChildAt(type, 0);
@@ -359,8 +359,7 @@ static void MAREA_CALL MAREA_G_TypeTextRender(const MAREA_SemaContext *context, 
         return;
     }
 
-    // INFO: a generic name (array<float32,16> read as the receiver of a static library call) has the same shape as
-    // a NAMED_TYPE - a qualified name, then its type arguments - and is rendered the same way.
+    // INFO: a generic name (array<float32,16> read as the receiver of a static library call) has the same shape as a NAMED_TYPE - a qualified name, then its type arguments - and is rendered the same way.
     if ((KIND == MAREA_AST_KIND_NAMED_TYPE) || (KIND == MAREA_AST_KIND_GENERIC_NAME)) {
         MAREA_G_TypeTextRenderNamed(context, type, frame, depth, text);
 

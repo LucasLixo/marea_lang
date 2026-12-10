@@ -489,7 +489,7 @@ MAREA_IrExcept MAREA_CALL MAREA_IrNodeSetQualifiedText(MAREA_IrContext *context,
 
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(context->arena, (qualifierLength + MAREA_INTEGER_SIZE(1) + nameLength), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(context->arena, ((qualifierLength + MAREA_INTEGER_SIZE(1)) + nameLength), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_IR_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
@@ -499,10 +499,10 @@ MAREA_IrExcept MAREA_CALL MAREA_IrNodeSetQualifiedText(MAREA_IrContext *context,
 
     joined[qualifierLength] = '.';
 
-    memcpy((joined + qualifierLength + MAREA_INTEGER_SIZE(1)), name, nameLength);
+    memcpy(((joined + qualifierLength) + MAREA_INTEGER_SIZE(1)), name, nameLength);
 
     node->text = joined;
-    node->textLength = (MAREA_Uinteger32)(qualifierLength + MAREA_INTEGER_SIZE(1) + nameLength);
+    node->textLength = (MAREA_Uinteger32)((qualifierLength + MAREA_INTEGER_SIZE(1)) + nameLength);
 
     return MAREA_IR_EXCEPT_SUCCESS;
 }

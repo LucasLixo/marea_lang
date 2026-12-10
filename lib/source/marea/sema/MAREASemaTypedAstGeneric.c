@@ -189,10 +189,7 @@ static MAREA_IntegerSize MAREA_CALL MAREA_G_SplitArguments(const MAREA_Character
     return count;
 }
 
-// INFO: a pattern that is exactly one of the callee's generic parameters binds whole to the concrete text; a compound
-// pattern (array<Item,N>) unifies head to head and argument to argument, each one recursively. A shape mismatch
-// (a different head, a different argument count, no angle brackets on one side) binds nothing: it is not a conflict,
-// the parameter simply contributes no information, the way a non-generic parameter type does.
+// INFO: a pattern that is exactly one of the callee's generic parameters binds whole to the concrete text; a compound pattern (array<Item,N>) unifies head to head and argument to argument, each one recursively. A shape mismatch (a different head, a different argument count, no angle brackets on one side) binds nothing: it is not a conflict, the parameter simply contributes no information, the way a non-generic parameter type does.
 static void MAREA_CALL MAREA_G_UnifyGenericText(const MAREA_AstNode *genericParameters, const MAREA_Character8 *pattern, MAREA_IntegerSize patternLength, const MAREA_Character8 *concrete, MAREA_IntegerSize concreteLength, MAREA_IntegerSize depth, MAREA_G_GenericBindings *bindings)
 {
     if ((bindings->conflict == MAREA_BOOLEAN_TRUE) || (depth >= MAREA_G_GENERIC_UNIFY_DEPTH_LIMIT)) {

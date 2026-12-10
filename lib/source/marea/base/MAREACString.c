@@ -53,7 +53,7 @@ MAREA_Boolean MAREA_CALL MAREA_CStringContains(const MAREA_String *haystack, con
     const MAREA_IntegerSize LAST_START = (haystack->lengthInBytes - needle->lengthInBytes);
 
     for (MAREA_IntegerSize start = MAREA_INTEGER_SIZE(0); start <= LAST_START; start = (start + MAREA_INTEGER_SIZE(1))) {
-        if (memcmp((haystack->data + start), needle->data, (size_t)needle->lengthInBytes) == 0) {
+        if (memcmp((haystack->data + start), needle->data, needle->lengthInBytes) == 0) {
             return MAREA_BOOLEAN_TRUE;
         }
     }
@@ -127,8 +127,8 @@ void MAREA_CALL MAREA_CStringAppend(MAREA_HostContext *context, MAREA_String *ta
             return;
         }
 
-        if (target->lengthInBytes > 0) {
-            memcpy(newBlock, target->data, (size_t)target->lengthInBytes);
+        if (target->lengthInBytes > MAREA_INTEGER_SIZE(0)) {
+            memcpy(newBlock, target->data, target->lengthInBytes);
         }
 
         MAREA_HostContextFree(context, target->data);
@@ -138,8 +138,8 @@ void MAREA_CALL MAREA_CStringAppend(MAREA_HostContext *context, MAREA_String *ta
         target->capacityInBytes = newCapacity;
     }
 
-    if (suffix->lengthInBytes > 0) {
-        memcpy((target->data + target->lengthInBytes), suffix->data, (size_t)suffix->lengthInBytes);
+    if (suffix->lengthInBytes > MAREA_INTEGER_SIZE(0)) {
+        memcpy((target->data + target->lengthInBytes), suffix->data, suffix->lengthInBytes);
     }
 
     target->lengthInBytes = REQUIRED_LENGTH;
@@ -156,8 +156,8 @@ MAREA_Sinteger32 MAREA_CALL MAREA_CStringCompare(const MAREA_String *left, const
 
     MAREA_Sinteger32 result = MAREA_SINTEGER_32(0);
 
-    if (MINIMUM_LENGTH > 0) {
-        result = (MAREA_Sinteger32)memcmp(left->data, right->data, (size_t)MINIMUM_LENGTH);
+    if (MINIMUM_LENGTH > MAREA_INTEGER_SIZE(0)) {
+        result = (MAREA_Sinteger32)memcmp(left->data, right->data, MINIMUM_LENGTH);
     }
 
     if (result != MAREA_SINTEGER_32(0)) {
@@ -185,58 +185,43 @@ MAREA_HOST_FUNCTION(MAREA_CStringAppend, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_
 MAREA_HOST_FUNCTION(MAREA_CStringClear, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_BORROW_MUTABLE(MAREA_String));
 MAREA_HOST_FUNCTION(MAREA_CStringCompare, MAREA_HOST_RETURNS(sinteger32), MAREA_HOST_BORROW(MAREA_String), MAREA_HOST_BORROW(MAREA_String));
 
+#define MAREA_G_REGISTER(registry, name, function) MAREA_REGISTER_FUNCTION((registry), MAREA_LIBRARY_FLAG_C_STRING, "c.string", MAREA_INTEGER_SIZE(8), (name), strlen(name), function)
+
 MAREA_TypeRegistryExcept MAREA_CALL MAREA_CStringRegister(MAREA_TypeRegistry *registry)
 {
-    static const MAREA_Character8 NAMESPACE_TEXT[] = "c.string";
-    static const MAREA_IntegerSize NAMESPACE_LENGTH = MAREA_INTEGER_SIZE(8);
+    MAREA_TypeRegistryExcept except = MAREA_G_REGISTER(registry, "length", MAREA_CStringLength);
 
-    MAREA_TypeRegistryExcept except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "length", MAREA_INTEGER_SIZE(6), MAREA_CStringLength);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "length_bytes", MAREA_CStringLengthBytes);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "length_bytes", MAREA_INTEGER_SIZE(12), MAREA_CStringLengthBytes);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "is_empty", MAREA_CStringIsEmpty);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "is_empty", MAREA_INTEGER_SIZE(8), MAREA_CStringIsEmpty);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "contains", MAREA_CStringContains);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "contains", MAREA_INTEGER_SIZE(8), MAREA_CStringContains);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "to_lowercase", MAREA_CStringToLowercase);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "to_lowercase", MAREA_INTEGER_SIZE(12), MAREA_CStringToLowercase);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "to_uppercase", MAREA_CStringToUppercase);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "to_uppercase", MAREA_INTEGER_SIZE(12), MAREA_CStringToUppercase);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "append", MAREA_CStringAppend);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "append", MAREA_INTEGER_SIZE(6), MAREA_CStringAppend);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "clear", MAREA_CStringClear);
     }
 
-    except = MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "clear", MAREA_INTEGER_SIZE(5), MAREA_CStringClear);
-
-    if (except != MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
-        return except;
+    if (except == MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) {
+        except = MAREA_G_REGISTER(registry, "compare", MAREA_CStringCompare);
     }
 
-    return MAREA_REGISTER_FUNCTION(registry, MAREA_LIBRARY_FLAG_C_STRING, NAMESPACE_TEXT, NAMESPACE_LENGTH, "compare", MAREA_INTEGER_SIZE(7), MAREA_CStringCompare);
+    return except;
 }

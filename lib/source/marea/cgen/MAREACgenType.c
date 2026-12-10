@@ -1059,6 +1059,23 @@ MAREA_Boolean MAREA_CALL MAREA_CgenFindVariant(const MAREA_CgenGenerator *genera
     return MAREA_BOOLEAN_FALSE;
 }
 
+MAREA_Uinteger32 MAREA_CALL MAREA_CgenVariantFieldType(const MAREA_CgenGenerator *generator, MAREA_Uinteger32 type, const MAREA_Character8 *name, MAREA_IntegerSize length)
+{
+    const MAREA_CgenType *entry = MAREA_G_Entry(generator, type);
+
+    for (MAREA_IntegerSize variant = MAREA_INTEGER_SIZE(0); variant < entry->memberCount; variant = (variant + MAREA_INTEGER_SIZE(1))) {
+        for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < entry->variants[variant].fieldCount; index = (index + MAREA_INTEGER_SIZE(1))) {
+            const MAREA_CgenField *row = &entry->variants[variant].fields[index];
+
+            if (MAREA_CgenSameText(row->name, row->nameLength, name, length) == MAREA_BOOLEAN_TRUE) {
+                return row->type;
+            }
+        }
+    }
+
+    return MAREA_CGEN_KIND_NONE;
+}
+
 const MAREA_CgenField *MAREA_CALL MAREA_CgenFindField(const MAREA_CgenGenerator *generator, MAREA_Uinteger32 type, const MAREA_Character8 *name, MAREA_IntegerSize length)
 {
     const MAREA_CgenType *entry = MAREA_G_Entry(generator, type);

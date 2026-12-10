@@ -12,9 +12,9 @@
 // INFO: the visit state of one constant in the depth-first search.
 typedef enum MAREA_G_CycleState
 {
-    MAREA_G_CYCLE_STATE_NEW = 0,
-    MAREA_G_CYCLE_STATE_OPEN = 1,
-    MAREA_G_CYCLE_STATE_DONE = 2,
+    MAREA_G_CYCLE_STATE_NEW = MAREA_UINTEGER_8(0),
+    MAREA_G_CYCLE_STATE_OPEN = MAREA_UINTEGER_8(1),
+    MAREA_G_CYCLE_STATE_DONE = MAREA_UINTEGER_8(2),
 } MAREA_G_CycleState;
 
 // INFO: the constants of the file and of its implementation blocks in file order, and the edges of each one in one flat array. A constant reads edgeCount[index] edges from edgeStart[index]. The count pass may count an edge twice, so the fill pass sets the real count.
@@ -411,7 +411,7 @@ static MAREA_IntegerSize MAREA_CALL MAREA_G_ListConstants(const MAREA_AstNode *r
     return count;
 }
 
-static MAREA_SemaExcept MAREA_CALL MAREA_G_Allocate(MAREA_SemaContext *context, MAREA_IntegerSize count, MAREA_IntegerSize size, MAREA_IntegerSize alignment, void **outMemory)
+static MAREA_SemaExcept MAREA_CALL MAREA_G_Allocate(MAREA_SemaContext *context, MAREA_IntegerSize count, MAREA_IntegerSize size, MAREA_IntegerSize alignment, MAREA_Null *outMemory)
 {
     if ((count == 0) || (MAREA_ArenaAllocate(context->arena, (count * size), alignment, outMemory) != MAREA_ARENA_EXCEPT_SUCCESS)) {
         return MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;
@@ -434,7 +434,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckConstantCycles(MAREA_SemaContext *con
         return MAREA_SEMA_EXCEPT_SUCCESS;
     }
 
-    void *memory = MAREA_NULLPTR;
+    MAREA_Null memory = MAREA_NULLPTR;
 
     // INFO: one block holds the constants and then the implementation block of each one.
     if (MAREA_G_Allocate(context, (graph.count * 2), sizeof(const MAREA_AstNode *), MAREA_ALIGNOF(const MAREA_AstNode *), &memory) != MAREA_SEMA_EXCEPT_SUCCESS) {
@@ -546,7 +546,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckConstantCycles(MAREA_SemaContext *con
                 }
             }
 
-            const MAREA_AstNode *name = MAREA_SemaChildAt(graph.constants[first], 0);
+            const MAREA_AstNode *name = MAREA_G_FindChild(graph.constants[first], MAREA_AST_KIND_IDENTIFIER);
 
             const MAREA_SemaExcept REPORT = MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_CYCLIC_CONSTANT, MAREA_AstNodeGetPosition(name), "constant depends on itself:", MAREA_AstNodeGetText(name), MAREA_AstNodeGetTextLength(name));
 

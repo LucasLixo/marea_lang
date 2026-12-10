@@ -118,6 +118,19 @@ TEST(MAREASemaAttributes, AlignMustBeAPowerOfTwo)
     EXPECT_EQ(MAREA_codesOf("#[align = true] structure S end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ATTRIBUTE_VALUE }) << "A boolean must raise INVALID_ATTRIBUTE_VALUE.";
 }
 
+TEST(MAREASemaAttributes, AnIntegerValueIsReadInEveryBase)
+{
+    GTEST_COUT << "Validating an integer attribute value is read as decimal, 0x or 0b, with _ between digits." << std::endl;
+
+    EXPECT_TRUE(MAREA_codesOf("#[align = 0b1_0000] structure S end").empty()) << "align = 0b1_0000 must raise nothing.";
+
+    EXPECT_TRUE(MAREA_codesOf("#[align = 0x10] structure S end").empty()) << "align = 0x10 must raise nothing.";
+
+    EXPECT_TRUE(MAREA_codesOf("#[pack = 0b1] structure S end").empty()) << "pack = 0b1 must raise nothing.";
+
+    EXPECT_EQ(MAREA_codesOf("#[align = 0b1111] structure S end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ALIGNMENT }) << "align = 0b1111 must raise INVALID_ALIGNMENT.";
+}
+
 TEST(MAREASemaAttributes, PackAndAlignTogetherConflict)
 {
     GTEST_COUT << "Validating pack alone is valid and pack with align conflicts." << std::endl;

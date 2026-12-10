@@ -82,7 +82,8 @@ static void MAREA_CALL MAREA_G_WriteOpening(MAREA_CgenGenerator *generator, cons
 {
     const MAREA_Character8 *aligned = ((entry->alignment != natural) || (entry->alignment >= MAREA_UINTEGER_64(8))) ? MAREA_CGEN_JOIN(generator, ", __aligned__(", MAREA_CgenNumber(generator, entry->alignment), ")") : "";
 
-    MAREA_CGEN_WRITE(generator->types, "typedef struct __attribute__((__may_alias__", ((entry->packed == MAREA_BOOLEAN_TRUE) ? ", __packed__" : ""), aligned, ")) ", entry->cName, " {\n");
+    // INFO: sema gives a structure with no field no byte, and the extension of the C compiler that says so is marked.
+    MAREA_CGEN_WRITE(generator->types, ((entry->size == MAREA_UINTEGER_64(0)) ? "__extension__ " : ""), "typedef struct __attribute__((__may_alias__", ((entry->packed == MAREA_BOOLEAN_TRUE) ? ", __packed__" : ""), aligned, ")) ", entry->cName, " {\n");
 }
 
 void MAREA_CALL MAREA_CgenWriteStructureDefinition(MAREA_CgenGenerator *generator, MAREA_CgenType *entry)
@@ -104,9 +105,9 @@ void MAREA_CALL MAREA_CgenWriteStructureDefinition(MAREA_CgenGenerator *generato
 
     MAREA_G_WriteFields(generator, entry->fields, entry->memberCount, MAREA_UINTEGER_64(0), "    ", &padding, &end);
 
-    // INFO: C has no empty struct, so a structure with no field holds one byte that nothing reads.
+    // INFO: C has no empty struct, so a structure with no field holds an array of no byte.
     if (entry->memberCount == MAREA_INTEGER_SIZE(0)) {
-        MAREA_CgenWriteText(generator->types, "    uint8_t marea_empty;\n");
+        MAREA_CgenWriteText(generator->types, "    uint8_t marea_empty[0];\n");
     } else if (entry->size > end) {
         MAREA_G_WritePadding(generator, "    ", (entry->size - end), &padding);
     }
@@ -139,25 +140,22 @@ static MAREA_Uinteger64 MAREA_CALL MAREA_G_UnionSize(const MAREA_CgenGenerator *
         MAREA_Uinteger64 widest = MAREA_UINTEGER_64(1);
 
         for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < row->fieldCount; index = (index + MAREA_INTEGER_SIZE(1))) {
-            const MAREA_Uinteger64
-FIELD_END
-= ((row->fields[index].offset - payload) + MAREA_CgenSizeOf(generator, row->fields[index].type));
-const MAREA_Uinteger64 ALIGNMENT = MAREA_CgenAlignmentOf(generator, row->fields[index].type);
+            const MAREA_Uinteger64 FIELD_STOP = ((row->fields[index].offset - payload) + MAREA_CgenSizeOf(generator, row->fields[index].type));
+            const MAREA_Uinteger64 ALIGNMENT = MAREA_CgenAlignmentOf(generator, row->fields[index].type);
 
-end = (FIELD_END > end) ?
-FIELD_END : end;
-widest = (ALIGNMENT > widest) ? ALIGNMENT : widest;
-}
+            end = (FIELD_STOP > end) ? FIELD_STOP : end;
+            widest = (ALIGNMENT > widest) ? ALIGNMENT : widest;
+        }
 
-end = (packed == MAREA_BOOLEAN_TRUE) ? end : MAREA_G_RoundUp(end, widest);
+        end = (packed == MAREA_BOOLEAN_TRUE) ? end : MAREA_G_RoundUp(end, widest);
 
-size = (end > size) ? end : size;
-alignment = (widest > alignment) ? widest : alignment;
-}
+        size = (end > size) ? end : size;
+        alignment = (widest > alignment) ? widest : alignment;
+    }
 
-*outAlignment = (packed == MAREA_BOOLEAN_TRUE) ? MAREA_UINTEGER_64(1) : alignment;
+    *outAlignment = (packed == MAREA_BOOLEAN_TRUE) ? MAREA_UINTEGER_64(1) : alignment;
 
-return (packed == MAREA_BOOLEAN_TRUE) ? size : MAREA_G_RoundUp(size, alignment);
+    return (packed == MAREA_BOOLEAN_TRUE) ? size : MAREA_G_RoundUp(size, alignment);
 }
 
 static MAREA_Boolean MAREA_CALL MAREA_G_HasData(const MAREA_CgenType *entry)

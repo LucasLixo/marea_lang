@@ -50,7 +50,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ImportBindsName(const MAREA_SemaTypedNod
 {
     const MAREA_SemaTypedNode *path = MAREA_IrTypedFindChild(item, MAREA_AST_KIND_QUALIFIED_NAME);
 
-    if ((MAREA_AstNodeGetFlags(MAREA_SemaTypedNodeGetAstNode(item)) & (MAREA_Uinteger32)MAREA_AST_FLAG_HAS_MEMBERS) == 0) {
+    if ((MAREA_AstNodeGetFlags(MAREA_SemaTypedNodeGetAstNode(item)) & (MAREA_Uinteger32)MAREA_AST_FLAG_HAS_MEMBERS) == MAREA_UINTEGER_32(0)) {
         const MAREA_SemaTypedNode *alias = MAREA_IrTypedFindChild(item, MAREA_AST_KIND_IDENTIFIER);
 
         const MAREA_SemaTypedNode *bound = (alias != MAREA_NULLPTR) ? alias : MAREA_IrTypedChildAt(path, (MAREA_SemaTypedNodeGetChildCount(path) - MAREA_INTEGER_SIZE(1)));

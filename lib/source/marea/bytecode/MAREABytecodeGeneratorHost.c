@@ -94,30 +94,16 @@ static MAREA_BytecodeExcept MAREA_CALL MAREA_G_LowerHostArgument(MAREA_BytecodeG
     MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorAggregateKind(generator, argument, &kind, &aggregateIndex));
 
     if (kind == MAREA_BYTECODE_GENERATOR_KIND_AGGREGATE) {
-        const MAREA_Uinteger64 SIZE = generator->aggregates[aggregateIndex].size;
-        const MAREA_Uinteger64 ALIGNMENT = generator->aggregates[aggregateIndex].alignment;
-
         outParameter->type = generator->aggregates[aggregateIndex].typeIndex;
         outParameter->flags = MAREA_BYTECODE_PARAMETER_FLAG_BORROW;
 
-        const MAREA_IrKind NODE_KIND = MAREA_IrNodeGetKind(argument);
+        MAREA_Uinteger32 address = MAREA_UINTEGER_32(0);
+        MAREA_Uinteger32 found = MAREA_BYTECODE_NONE;
 
-        if ((NODE_KIND == MAREA_IR_KIND_IDENTIFIER) || (NODE_KIND == MAREA_IR_KIND_MEMBER_ACCESS)) {
-            MAREA_Uinteger32 address = MAREA_UINTEGER_32(0);
-            MAREA_Uinteger32 found = MAREA_BYTECODE_NONE;
+        // INFO: a place is borrowed where it stands, and any other value is built in bytes that the block owns.
+        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorAggregateAddress(generator, argument, &address, &found));
 
-            MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorAggregateAddress(generator, argument, &address, &found));
-
-            return MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_MOVE, destination, address, MAREA_UINTEGER_32(0), MAREA_NULLPTR);
-        }
-
-        MAREA_Uinteger32 offset = MAREA_UINTEGER_32(0);
-
-        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorAllocateFrame(generator, argument, SIZE, ALIGNMENT, &offset));
-
-        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_ADDRESS_OF, destination, offset, MAREA_UINTEGER_32(0), MAREA_NULLPTR));
-
-        return MAREA_BytecodeGeneratorConstructAggregate(generator, argument, destination, aggregateIndex);
+        return MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_MOVE, destination, address, MAREA_UINTEGER_32(0), MAREA_NULLPTR);
     }
 
     if (MAREA_IrNodeGetResolvedType(argument) == MAREA_NULLPTR) {

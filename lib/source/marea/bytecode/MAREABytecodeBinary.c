@@ -9,7 +9,7 @@
 #define MAREA_G_SECTION_COUNT       MAREA_INTEGER_SIZE(5)
 #define MAREA_G_HEADER_SIZE         MAREA_INTEGER_SIZE(16)
 #define MAREA_G_SECTION_ENTRY_SIZE  MAREA_INTEGER_SIZE(20)
-#define MAREA_G_TABLE_END           (MAREA_G_HEADER_SIZE + (MAREA_G_SECTION_COUNT * MAREA_G_SECTION_ENTRY_SIZE))
+#define MAREA_G_SECTIONS_OFFSET     (MAREA_G_HEADER_SIZE + (MAREA_G_SECTION_COUNT * MAREA_G_SECTION_ENTRY_SIZE))
 #define MAREA_G_TYPE_FIXED_SIZE     MAREA_INTEGER_SIZE(33)
 #define MAREA_G_MEMBER_SIZE         MAREA_INTEGER_SIZE(16)
 #define MAREA_G_FUNCTION_FIXED_SIZE MAREA_INTEGER_SIZE(36)
@@ -241,53 +241,49 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeSerialize(const MAREA_BytecodeModu
         return MAREA_BYTECODE_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
-    MAREA_IntegerSize total =
-MAREA_G_TABLE_END
-;
+    MAREA_IntegerSize total = MAREA_G_SECTIONS_OFFSET;
 
-for (MAREA_IntegerSize slot = MAREA_INTEGER_SIZE(0); slot < MAREA_G_SECTION_COUNT; slot += MAREA_INTEGER_SIZE(1)) {
-    if (!MAREA_G_AddSize(&total, sizes[slot])) {
+    for (MAREA_IntegerSize slot = MAREA_INTEGER_SIZE(0); slot < MAREA_G_SECTION_COUNT; slot += MAREA_INTEGER_SIZE(1)) {
+        if (!MAREA_G_AddSize(&total, sizes[slot])) {
+            return MAREA_BYTECODE_EXCEPT_ERROR_OUT_OF_MEMORY;
+        }
+    }
+
+    MAREA_Null memory = MAREA_NULLPTR;
+
+    if (MAREA_ArenaAllocate(module->context->arena, total, MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_BYTECODE_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
-}
 
-MAREA_Null memory = MAREA_NULLPTR;
+    MAREA_G_Writer writer = { .bytes = memory, .position = MAREA_INTEGER_SIZE(0) };
 
-if (MAREA_ArenaAllocate(module->context->arena, total, MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
-    return MAREA_BYTECODE_EXCEPT_ERROR_OUT_OF_MEMORY;
-}
+    MAREA_G_PutBytes(&writer, (const MAREA_Byte *)"MBC", MAREA_INTEGER_SIZE(3));
+    MAREA_G_Put8(&writer, MAREA_UINTEGER_8(0));
+    MAREA_G_Put16(&writer, MAREA_BYTECODE_FORMAT_VERSION_MAJOR);
+    MAREA_G_Put16(&writer, MAREA_BYTECODE_FORMAT_VERSION_MINOR);
+    MAREA_G_Put32(&writer, MAREA_UINTEGER_32(0));
+    MAREA_G_Put32(&writer, (MAREA_Uinteger32)MAREA_G_SECTION_COUNT);
 
-MAREA_G_Writer writer = { .bytes = memory, .position = MAREA_INTEGER_SIZE(0) };
+    MAREA_IntegerSize offset = MAREA_G_SECTIONS_OFFSET;
 
-MAREA_G_PutBytes(&writer, (const MAREA_Byte *)"MBC", MAREA_INTEGER_SIZE(3));
-MAREA_G_Put8(&writer, MAREA_UINTEGER_8(0));
-MAREA_G_Put16(&writer, MAREA_BYTECODE_FORMAT_VERSION_MAJOR);
-MAREA_G_Put16(&writer, MAREA_BYTECODE_FORMAT_VERSION_MINOR);
-MAREA_G_Put32(&writer, MAREA_UINTEGER_32(0));
-MAREA_G_Put32(&writer, (MAREA_Uinteger32)MAREA_G_SECTION_COUNT);
+    for (MAREA_IntegerSize slot = MAREA_INTEGER_SIZE(0); slot < MAREA_G_SECTION_COUNT; slot += MAREA_INTEGER_SIZE(1)) {
+        MAREA_G_Put32(&writer, MAREA_G_SECTION_IDS[slot]);
+        MAREA_G_Put64(&writer, (MAREA_Uinteger64)offset);
+        MAREA_G_Put64(&writer, (MAREA_Uinteger64)sizes[slot]);
 
-MAREA_IntegerSize offset =
-MAREA_G_TABLE_END
-;
+        offset += sizes[slot];
+    }
 
-for (MAREA_IntegerSize slot = MAREA_INTEGER_SIZE(0); slot < MAREA_G_SECTION_COUNT; slot += MAREA_INTEGER_SIZE(1)) {
-    MAREA_G_Put32(&writer, MAREA_G_SECTION_IDS[slot]);
-    MAREA_G_Put64(&writer, (MAREA_Uinteger64)offset);
-    MAREA_G_Put64(&writer, (MAREA_Uinteger64)sizes[slot]);
+    MAREA_G_WriteStrings(&writer, module);
+    MAREA_G_WriteTypes(&writer, module);
+    MAREA_G_WriteFunctions(&writer, module);
+    MAREA_G_WriteCode(&writer, module);
+    MAREA_G_WriteData(&writer, module);
 
-    offset += sizes[slot];
-}
+    *outBytes = writer.bytes;
+    *outSize = writer.position;
 
-MAREA_G_WriteStrings(&writer, module);
-MAREA_G_WriteTypes(&writer, module);
-MAREA_G_WriteFunctions(&writer, module);
-MAREA_G_WriteCode(&writer, module);
-MAREA_G_WriteData(&writer, module);
-
-*outBytes = writer.bytes;
-*outSize = writer.position;
-
-return MAREA_BYTECODE_EXCEPT_SUCCESS;
+    return MAREA_BYTECODE_EXCEPT_SUCCESS;
 }
 
 typedef struct MAREA_G_Reader
@@ -558,48 +554,46 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ReadTable(MAREA_G_Reader *reader, MAREA_
         return MAREA_BOOLEAN_FALSE;
     }
 
-    if (size < MAREA_G_TABLE_END) {
+    if (size < MAREA_G_SECTIONS_OFFSET) {
         MAREA_G_Fail(reader, MAREA_BYTECODE_DIAGNOSTIC_CODE_TRUNCATED, size, "The input is shorter than the section table.");
 
         return MAREA_BOOLEAN_FALSE;
     }
 
-    MAREA_IntegerSize expected =
-MAREA_G_TABLE_END
-;
+    MAREA_IntegerSize expected = MAREA_G_SECTIONS_OFFSET;
 
-for (MAREA_IntegerSize slot = MAREA_INTEGER_SIZE(0); slot < MAREA_G_SECTION_COUNT; slot += MAREA_INTEGER_SIZE(1)) {
-    const MAREA_IntegerSize entry = (MAREA_G_HEADER_SIZE + (slot * MAREA_G_SECTION_ENTRY_SIZE));
+    for (MAREA_IntegerSize slot = MAREA_INTEGER_SIZE(0); slot < MAREA_G_SECTION_COUNT; slot += MAREA_INTEGER_SIZE(1)) {
+        const MAREA_IntegerSize entry = (MAREA_G_HEADER_SIZE + (slot * MAREA_G_SECTION_ENTRY_SIZE));
 
-    const MAREA_Uinteger64 id = MAREA_G_PeekLittle(&bytes[entry], MAREA_INTEGER_SIZE(4));
-    const MAREA_Uinteger64 offset = MAREA_G_PeekLittle(&bytes[(entry + MAREA_INTEGER_SIZE(4))], MAREA_INTEGER_SIZE(8));
-    const MAREA_Uinteger64 length = MAREA_G_PeekLittle(&bytes[(entry + MAREA_INTEGER_SIZE(12))], MAREA_INTEGER_SIZE(8));
+        const MAREA_Uinteger64 id = MAREA_G_PeekLittle(&bytes[entry], MAREA_INTEGER_SIZE(4));
+        const MAREA_Uinteger64 offset = MAREA_G_PeekLittle(&bytes[(entry + MAREA_INTEGER_SIZE(4))], MAREA_INTEGER_SIZE(8));
+        const MAREA_Uinteger64 length = MAREA_G_PeekLittle(&bytes[(entry + MAREA_INTEGER_SIZE(12))], MAREA_INTEGER_SIZE(8));
 
-    if ((id != MAREA_G_SECTION_IDS[slot]) || (offset != expected) || (length > (MAREA_UINTEGER_64_MAXIMUM - offset))) {
-        MAREA_G_Fail(reader, MAREA_BYTECODE_DIAGNOSTIC_CODE_BAD_SECTION_TABLE, entry, "A section entry has the wrong id, offset or size.");
+        if ((id != MAREA_G_SECTION_IDS[slot]) || (offset != expected) || (length > (MAREA_UINTEGER_64_MAXIMUM - offset))) {
+            MAREA_G_Fail(reader, MAREA_BYTECODE_DIAGNOSTIC_CODE_BAD_SECTION_TABLE, entry, "A section entry has the wrong id, offset or size.");
+
+            return MAREA_BOOLEAN_FALSE;
+        }
+
+        if ((offset + length) > size) {
+            MAREA_G_Fail(reader, MAREA_BYTECODE_DIAGNOSTIC_CODE_TRUNCATED, size, "A section ends after the end of the input.");
+
+            return MAREA_BOOLEAN_FALSE;
+        }
+
+        offsets[slot] = (MAREA_IntegerSize)offset;
+        sizes[slot] = (MAREA_IntegerSize)length;
+
+        expected = (MAREA_IntegerSize)(offset + length);
+    }
+
+    if (expected != size) {
+        MAREA_G_Fail(reader, MAREA_BYTECODE_DIAGNOSTIC_CODE_BAD_SECTION_TABLE, expected, "Bytes follow the last section.");
 
         return MAREA_BOOLEAN_FALSE;
     }
 
-    if ((offset + length) > size) {
-        MAREA_G_Fail(reader, MAREA_BYTECODE_DIAGNOSTIC_CODE_TRUNCATED, size, "A section ends after the end of the input.");
-
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    offsets[slot] = (MAREA_IntegerSize)offset;
-    sizes[slot] = (MAREA_IntegerSize)length;
-
-    expected = (MAREA_IntegerSize)(offset + length);
-}
-
-if (expected != size) {
-    MAREA_G_Fail(reader, MAREA_BYTECODE_DIAGNOSTIC_CODE_BAD_SECTION_TABLE, expected, "Bytes follow the last section.");
-
-    return MAREA_BOOLEAN_FALSE;
-}
-
-return MAREA_BOOLEAN_TRUE;
+    return MAREA_BOOLEAN_TRUE;
 }
 
 static void MAREA_CALL MAREA_G_EnterSection(MAREA_G_Reader *reader, MAREA_IntegerSize offset, MAREA_IntegerSize length)

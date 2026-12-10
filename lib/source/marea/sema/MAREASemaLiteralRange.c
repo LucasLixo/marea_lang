@@ -96,7 +96,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_SkipParentheses(const MAREA_AstNo
 // INFO: the range row of a primitive name, or null for a float, a string, a boolean, a character and any other name.
 static const MAREA_G_IntegerRange *MAREA_CALL MAREA_G_FindRange(const MAREA_Character8 *name, MAREA_IntegerSize length)
 {
-    for (MAREA_IntegerSize index = 0; index < (sizeof(MAREA_G_RANGES) / sizeof(MAREA_G_RANGES[0])); ++index) {
+    for (MAREA_IntegerSize index = 0; index < MAREA_ARRAY_SIZE(MAREA_G_RANGES); ++index) {
         if (MAREA_SemaTextEquals(name, length, MAREA_G_RANGES[index].name, strlen(MAREA_G_RANGES[index].name)) == MAREA_BOOLEAN_TRUE) {
             return &MAREA_G_RANGES[index];
         }
@@ -146,7 +146,10 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckLiteral(MAREA_SemaContext *conte
         return MAREA_SEMA_EXCEPT_SUCCESS;
     }
 
-    return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_LITERAL_OUT_OF_RANGE, MAREA_AstNodeGetPosition(expression), "integer literal is out of range for the type", (range == MAREA_NULLPTR) ? "uinteger64" : name, (range == MAREA_NULLPTR) ? strlen("uinteger64") : length);
+    // INFO: with no known target, a negative literal is checked against sinteger64 and any other one against uinteger64.
+    const MAREA_Character8 *widest = (negative == MAREA_BOOLEAN_TRUE) ? "sinteger64" : "uinteger64";
+
+    return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_LITERAL_OUT_OF_RANGE, MAREA_AstNodeGetPosition(expression), "integer literal is out of range for the type", (range == MAREA_NULLPTR) ? widest : name, (range == MAREA_NULLPTR) ? strlen(widest) : length);
 }
 
 MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckLiteralRange(MAREA_SemaContext *context, const MAREA_AstNode *type, const MAREA_AstNode *expression)
@@ -220,7 +223,8 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckLiteralFields(MAREA_SemaContext *cont
                 continue;
             }
 
-            const MAREA_AstNode *fieldName = MAREA_SemaChildAt(field, 0);
+            // INFO: the attributes of a field come first, so its name is the child before the type.
+            const MAREA_AstNode *fieldName = MAREA_SemaChildAt(field, (MAREA_AstNodeGetChildCount(field) - 2));
 
             if ((fieldName != MAREA_NULLPTR) && (entryName != MAREA_NULLPTR) && (MAREA_SemaTextEquals(MAREA_AstNodeGetText(fieldName), MAREA_AstNodeGetTextLength(fieldName), MAREA_AstNodeGetText(entryName), MAREA_AstNodeGetTextLength(entryName)) == MAREA_BOOLEAN_TRUE)) {
                 fieldType = MAREA_SemaChildAt(field, (MAREA_AstNodeGetChildCount(field) - 1));

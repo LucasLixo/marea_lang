@@ -118,7 +118,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_PeekIsWord(const MAREA_ParseState *state
 
     const MAREA_IntegerSize wordLength = strlen(word);
 
-    return ((MAREA_TokenGetLength(token) == wordLength) && (memcmp(MAREA_TokenGetText(token), word, wordLength) == 0)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return ((MAREA_TokenGetLength(token) == wordLength) && (memcmp(MAREA_TokenGetText(token), word, wordLength) == MAREA_SINTEGER_32(0))) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
 static MAREA_AstNode *MAREA_CALL MAREA_G_ParseWhenPredicate(MAREA_ParseState *state);

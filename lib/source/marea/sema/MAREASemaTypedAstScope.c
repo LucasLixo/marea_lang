@@ -165,33 +165,29 @@ static MAREA_SemaTypedAstExcept MAREA_CALL MAREA_G_TypePartitionPart(MAREA_SemaC
 
     MAREA_IntegerSize length = 0;
 
-    const MAREA_SemaTypedAstExcept
-RENDERED
-= MAREA_SemaTypedAstRenderExprType(context, &element, &text, &length);
+    const MAREA_SemaTypedAstExcept TEXT_RESULT = MAREA_SemaTypedAstRenderExprType(context, &element, &text, &length);
 
-if ((RENDERED != MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS) || (text == MAREA_NULLPTR)) {
-    return
-RENDERED
-;
-}
+    if ((TEXT_RESULT != MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS) || (text == MAREA_NULLPTR)) {
+        return TEXT_RESULT;
+    }
 
-const MAREA_Character8 *wrapped = MAREA_NULLPTR;
+    const MAREA_Character8 *wrapped = MAREA_NULLPTR;
 
-MAREA_IntegerSize wrappedLength = 0;
+    MAREA_IntegerSize wrappedLength = 0;
 
-const MAREA_SemaExcept WRAPPED = MAREA_SemaWrapInRoleType(context, MAREA_TYPE_ROLE_PARTITION_PART, text, length, &wrapped, &wrappedLength);
+    const MAREA_SemaExcept WRAPPED = MAREA_SemaWrapInRoleType(context, MAREA_TYPE_ROLE_PARTITION_PART, text, length, &wrapped, &wrappedLength);
 
-if (WRAPPED != MAREA_SEMA_EXCEPT_SUCCESS) {
-    return MAREA_SEMA_TYPED_AST_EXCEPT_ERROR_OUT_OF_MEMORY;
-}
+    if (WRAPPED != MAREA_SEMA_EXCEPT_SUCCESS) {
+        return MAREA_SEMA_TYPED_AST_EXCEPT_ERROR_OUT_OF_MEMORY;
+    }
 
-if (wrapped == MAREA_NULLPTR) {
-    return MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS;
-}
+    if (wrapped == MAREA_NULLPTR) {
+        return MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS;
+    }
 
-const MAREA_SemaExprType PART = MAREA_G_TypeOfFixedText(wrapped, wrappedLength);
+    const MAREA_SemaExprType PART = MAREA_G_TypeOfFixedText(wrapped, wrappedLength);
 
-return MAREA_G_BindType(context, MAREA_SemaChildAt(built->astNode, 2), &PART);
+    return MAREA_G_BindType(context, MAREA_SemaChildAt(built->astNode, 2), &PART);
 }
 
 MAREA_SemaTypedAstExcept MAREA_CALL MAREA_SemaTypedAstTypeScopeNames(MAREA_SemaContext *context, const MAREA_SemaTypedNode *built, MAREA_IntegerSize index)

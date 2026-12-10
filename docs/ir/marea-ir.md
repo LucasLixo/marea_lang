@@ -178,7 +178,9 @@ Other shapes:
 - A `CALL_EXPRESSION` whose callee is the bare name of a function of the same unit fills every
   parameter the call omitted: the `ARGUMENT_LIST` holds the lowered written arguments first, then, for
   each trailing parameter the call did not supply, the lowered default read fresh from that parameter in
-  the callee's own typed parameter list. The ir materializes every default, so a backend never looks at
+  the callee's own typed parameter list. The default is lowered in the scope of the callee: a name of the caller
+  hides nothing in it, and `Self` there finds the implementation of the callee. The ir materializes every default, so a
+  backend never looks at
   the callee's declaration to find one (see Gaps for what callee shape this does not cover). A parameter
   or a local of the enclosing function that hides the module name (`MAREA_IrFunctionDeclares`, the same
   check an import alias uses) is never matched to the module function, so a call of the local fills
@@ -267,8 +269,9 @@ loop body, a branch, an `if`, a `do ... end` scope) gets the destroys of its own
 - **Fall through.** The destroys are appended at the end of the block, unless the block already ends in a `return`,
   `break` or `continue` (a jump leaves them in front of the jump instead). A loop body therefore destroys its
   locals once per iteration.
-- **Early exit.** A `return`, `break` or `continue` that leaves the block is replaced by `BLOCK(destroy..., jump)`,
-  with a fresh `DESTROY_CALL` set for each exit (a node is never shared between two places). A `return` leaves every
+- **Early exit.** A `return`, `break` or `continue` that leaves the block is replaced by `BLOCK(destroy..., jump)`.
+  Only the locals declared before that statement are destroyed: a jump in front of a local gets no destroy for it. The
+  exit gets a fresh `DESTROY_CALL` set (a node is never shared between two places). A `return` leaves every
   enclosing block, so it also leaves the inner blocks of a nested loop; a `break` or `continue` is wrapped only up to
   the nearest `WHILE_STATEMENT` or `FOR_EACH_STATEMENT`, which it targets, so it never destroys a local of a block
   outside its own loop. The inner block wraps first, so the destroys of the inner locals run before those of the
@@ -856,3 +859,12 @@ Each diagnostic carries the position of the construct that raised it. The messag
   the resolved type for the type and the type name for the path, and must match them by the end of the name.
 - A generic function or structure (B7) is still not instantiated and raises 4004, as decided; a generic call across
   namespaces needs it first.
+- A parameter default that calls its own function (`function f(a: sinteger32 = f())`) is not refused by sema, and the
+  IR fills it with no end: the lowering overflows the stack and the process stops. The IR has no diagnostic code for
+  this case.
+- The IR names a local by its source text and holds no scope, and sema lets a nested block declare a name again. A
+  `DESTROY_CALL` that an early exit places inside such a block then reads the inner local. A `continue` of a
+  `do ... while` places the test inside the body, so a body local with a name that the condition reads takes its place.
+  By reading the code only: a `move` of the inner local also stops the destroy of the outer one.
+- A default that writes `Self` keeps that name when it is filled at a call outside the implementation, so a backend
+  reads `Self` in the scope of the caller. The IR does not replace it with the name of the type.

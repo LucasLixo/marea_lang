@@ -520,17 +520,14 @@ MAREA_SemaTypedAstExcept MAREA_CALL MAREA_SemaTypedAstExternalNameSignature(MARE
 
     *outSignature = MAREA_NULLPTR;
 
-    if (MAREA_G_IsKind(identifier, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_FALSE) {
+    // INFO: a local hides an imported name of the same name.
+    if ((MAREA_G_IsKind(identifier, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_FALSE) || (MAREA_SemaLocalFind(context, MAREA_AstNodeGetText(identifier), MAREA_AstNodeGetTextLength(identifier)) != MAREA_NULLPTR)) {
         return MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS;
     }
 
     const MAREA_SemaName *entry = MAREA_SemaNameTableFind(context, MAREA_AstNodeGetText(identifier), MAREA_AstNodeGetTextLength(identifier));
 
-    // INFO: an import of a full path into an EXTERNAL namespace with no tree (import c.math.pow as power;) never
-    // resolves its own full joined path as NOT_FOUND, because every depth of it answers EXTERNAL, so the name stays
-    // bound as a NAMESPACE with the member kept as its original, never becoming an IMPORTED_SYMBOL the way a
-    // deeper member of a FOUND namespace does (MAREA_G_CheckImport, the "unresolved import" branch). Both shapes
-    // are read the same way here: the qualifier is the namespace, the original (or the name itself) is the member.
+    // INFO: an import of a full path into an EXTERNAL namespace with no tree (import c.math.pow as power;) never resolves its own full joined path as NOT_FOUND, because every depth of it answers EXTERNAL, so the name stays bound as a NAMESPACE with the member kept as its original, never becoming an IMPORTED_SYMBOL the way a deeper member of a FOUND namespace does (MAREA_G_CheckImport, the "unresolved import" branch). Both shapes are read the same way here: the qualifier is the namespace, the original (or the name itself) is the member.
     if ((entry == MAREA_NULLPTR) || (entry->kind == MAREA_SEMA_NAME_KIND_DECLARATION) || (entry->qualifierLength == 0)) {
         return MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS;
     }

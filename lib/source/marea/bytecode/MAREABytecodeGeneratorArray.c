@@ -293,15 +293,11 @@ static MAREA_BytecodeExcept MAREA_CALL MAREA_G_Constant(MAREA_BytecodeGenerator 
 // INFO: destination = base + index * stride, with the address arithmetic on the bit pattern.
 static MAREA_BytecodeExcept MAREA_CALL MAREA_G_ElementAt(MAREA_BytecodeGenerator *generator, const MAREA_IrNode *node, MAREA_Uinteger32 base, MAREA_Uinteger32 index, MAREA_Uinteger64 stride, MAREA_Uinteger32 destination)
 {
-    MAREA_Uinteger32 scale = MAREA_UINTEGER_32(0);
+    MAREA_Uinteger32 address = MAREA_UINTEGER_32(0);
 
-    MAREA_BYTECODE_TRY(MAREA_G_Constant(generator, node, stride, &scale));
+    MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorStride(generator, node, base, index, stride, &address));
 
-    MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_MUL, scale, index, MAREA_BYTECODE_NUMBER_KIND_UINTEGER_64, MAREA_NULLPTR));
-
-    MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_ADD, scale, base, MAREA_BYTECODE_NUMBER_KIND_UINTEGER_64, MAREA_NULLPTR));
-
-    return MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_MOVE, destination, scale, MAREA_UINTEGER_32(0), MAREA_NULLPTR);
+    return MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_MOVE, destination, address, MAREA_UINTEGER_32(0), MAREA_NULLPTR);
 }
 
 // INFO: an index is compared as an unsigned value, so a negative one, which a register holds sign extended, is past
@@ -720,7 +716,7 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorConstructRun(MAREA_Byteco
 
 static MAREA_Byte MAREA_CALL MAREA_G_HexDigit(MAREA_Character8 digit)
 {
-    return (MAREA_Byte)((digit <= '9') ? (digit - '0') : (digit - 'a' + 10));
+    return (MAREA_Byte)((digit <= '9') ? (digit - '0') : ((digit - 'a') + 10));
 }
 
 // INFO: the bytes of an included file go to the read only data section, and are copied from there to the place of the value.

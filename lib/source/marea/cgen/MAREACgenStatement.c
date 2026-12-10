@@ -5,11 +5,20 @@
 
 #include "marea/parse/MAREAAst.h"
 
-#include <string.h>
-
 static MAREA_Boolean MAREA_CALL MAREA_G_IsShiftAssignment(MAREA_TokenKind token)
 {
     return ((token == MAREA_TOKEN_KIND_SHIFT_LEFT_EQUAL) || (token == MAREA_TOKEN_KIND_SHIFT_RIGHT_EQUAL));
+}
+
+// INFO: a name that hides a visible one gets a C name of its own, since the destroys and the elements of a loop are written with the C name of the outer one.
+static const MAREA_Character8 *MAREA_CALL MAREA_G_DeclaredName(MAREA_CgenGenerator *generator, const MAREA_IrNode *node)
+{
+    const MAREA_Character8 *text = MAREA_IrNodeGetText(node);
+    const MAREA_IntegerSize LENGTH = MAREA_IrNodeGetTextLength(node);
+
+    const MAREA_Character8 *name = MAREA_CgenLocalName(generator, text, LENGTH);
+
+    return (MAREA_CgenFindSymbol(generator, text, LENGTH) == MAREA_NULLPTR) ? name : MAREA_CGEN_JOIN(generator, MAREA_CgenTemporaryName(generator), "_", name);
 }
 
 static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteLocal(MAREA_CgenGenerator *generator, const MAREA_IrNode *node)
@@ -36,12 +45,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteLocal(MAREA_CgenGenerator *gener
         return MAREA_CGEN_EXCEPT_SUCCESS;
     }
 
-    const MAREA_Character8 *name = MAREA_CgenLocalName(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node));
-
-    // INFO: the value is computed before the name is declared, so it reads the local that the new one hides.
-    if (strstr(value.text, name) != MAREA_NULLPTR) {
-        MAREA_CgenSnapshot(generator, &value);
-    }
+    const MAREA_Character8 *name = MAREA_G_DeclaredName(generator, node);
 
     MAREA_CGEN_WRITE(generator->buffer, MAREA_CgenTypeName(generator, type), " ", name, " = ", value.text, ";\n(void)", name, ";\n");
 
@@ -50,6 +54,11 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteLocal(MAREA_CgenGenerator *gener
     }
 
     return MAREA_CgenPushSymbol(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node), name, type, (MAREA_CgenIsAggregate(generator, type) == MAREA_BOOLEAN_FALSE), MAREA_BOOLEAN_FALSE);
+}
+
+static MAREA_Boolean MAREA_CALL MAREA_G_IsDataEnum(const MAREA_CgenGenerator *generator, MAREA_Uinteger32 type)
+{
+    return ((MAREA_CgenCategoryOf(generator, type) == MAREA_CGEN_CATEGORY_ENUM) && (MAREA_CgenIsAggregate(generator, type) == MAREA_BOOLEAN_TRUE));
 }
 
 // INFO: the data of an enum is written under its tag; a variant without the field is the unreachable trap.
@@ -76,23 +85,6 @@ static void MAREA_CALL MAREA_G_WriteVariantStore(MAREA_CgenGenerator *generator,
     MAREA_CgenWriteText(generator->buffer, "}\n");
 }
 
-static MAREA_Uinteger32 MAREA_CALL MAREA_G_VariantFieldType(const MAREA_CgenGenerator *generator, MAREA_Uinteger32 type, const MAREA_IrNode *member)
-{
-    const MAREA_CgenType *entry = MAREA_CgenTypeAt(generator, type);
-
-    for (MAREA_IntegerSize variant = MAREA_INTEGER_SIZE(0); variant < entry->memberCount; variant = (variant + MAREA_INTEGER_SIZE(1))) {
-        for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < entry->variants[variant].fieldCount; index = (index + MAREA_INTEGER_SIZE(1))) {
-            const MAREA_CgenField *row = &entry->variants[variant].fields[index];
-
-            if (MAREA_CgenSameText(row->name, row->nameLength, MAREA_IrNodeGetText(member), MAREA_IrNodeGetTextLength(member)) == MAREA_BOOLEAN_TRUE) {
-                return row->type;
-            }
-        }
-    }
-
-    return MAREA_CGEN_KIND_NONE;
-}
-
 // INFO: the right side of a compound assignment runs before the target is read, and a fault of the operator stops the run before the store. ioValue holds the right side and receives the result.
 static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteCombined(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_CgenValue *current, MAREA_CgenValue *ioValue)
 {
@@ -107,12 +99,47 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteCombined(MAREA_CgenGenerator *ge
     return MAREA_CgenWriteOperator(generator, node, PLAIN, current, &RIGHT, ioValue);
 }
 
+// INFO: stores a value that already ran into the data of an enum, whose place is reached through the tag.
+static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEnumStore(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_CgenValue *base, MAREA_Uinteger32 type, MAREA_CgenValue *ioValue)
+{
+    const MAREA_IrNode *target = MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(0));
+    const MAREA_IrNode *member = MAREA_CgenChildAt(target, MAREA_INTEGER_SIZE(1));
+
+    if (MAREA_IrNodeGetOperator(node) != MAREA_TOKEN_KIND_EQUAL) {
+        MAREA_CgenValue current = { 0 };
+
+        MAREA_CGEN_TRY(MAREA_CgenWriteMember(generator, target, base, &current));
+        MAREA_CGEN_TRY(MAREA_G_WriteCombined(generator, node, &current, ioValue));
+
+        if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
+            return MAREA_CGEN_EXCEPT_SUCCESS;
+        }
+    }
+
+    // INFO: data that holds storage is reached through the tag, then the old value is destroyed as in a plain assignment.
+    if (MAREA_CgenNeedsDrop(generator, type) == MAREA_BOOLEAN_TRUE) {
+        MAREA_CgenValue place = { 0 };
+
+        MAREA_CgenSnapshot(generator, ioValue);
+        MAREA_CGEN_TRY(MAREA_CgenWriteMember(generator, target, base, &place));
+        MAREA_CGEN_TRY(MAREA_CgenWriteDrop(generator, node, place.text, type, MAREA_BOOLEAN_FALSE));
+
+        MAREA_CgenStore(generator, place.text, type, ioValue->text);
+
+        return MAREA_CGEN_EXCEPT_SUCCESS;
+    }
+
+    MAREA_G_WriteVariantStore(generator, base, member, type, ioValue->text);
+
+    return MAREA_CGEN_EXCEPT_SUCCESS;
+}
+
 static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEnumAssignment(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_CgenValue *base)
 {
     const MAREA_IrNode *target = MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(0));
     const MAREA_IrNode *member = MAREA_CgenChildAt(target, MAREA_INTEGER_SIZE(1));
 
-    const MAREA_Uinteger32 TYPE = MAREA_G_VariantFieldType(generator, base->type, member);
+    const MAREA_Uinteger32 TYPE = MAREA_CgenVariantFieldType(generator, base->type, MAREA_IrNodeGetText(member), MAREA_IrNodeGetTextLength(member));
 
     if (TYPE == MAREA_CGEN_KIND_NONE) {
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNRESOLVED_NAME, "No variant of the enum has a field of this name.");
@@ -123,7 +150,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEnumAssignment(MAREA_CgenGenerat
     MAREA_CgenValue value = { 0 };
 
     if (OPERATOR == MAREA_TOKEN_KIND_EQUAL) {
-        MAREA_CGEN_TRY(MAREA_CgenWriteTyped(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(1)), TYPE, &value));
+        MAREA_CGEN_TRY(MAREA_CgenWriteOwned(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(1)), TYPE, &value));
     } else {
         MAREA_CGEN_TRY(MAREA_CgenWriteValue(generator, MAREA_CgenChildAt(node, MAREA_INTEGER_SIZE(1)), ((MAREA_G_IsShiftAssignment(OPERATOR) == MAREA_BOOLEAN_TRUE) ? (MAREA_Uinteger32)MAREA_CGEN_KIND_NONE : TYPE), &value));
     }
@@ -136,20 +163,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEnumAssignment(MAREA_CgenGenerat
         MAREA_CgenSnapshot(generator, &value);
     }
 
-    if (OPERATOR != MAREA_TOKEN_KIND_EQUAL) {
-        MAREA_CgenValue current = { 0 };
-
-        MAREA_CGEN_TRY(MAREA_CgenWriteMember(generator, target, base, &current));
-        MAREA_CGEN_TRY(MAREA_G_WriteCombined(generator, node, &current, &value));
-
-        if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
-            return MAREA_CGEN_EXCEPT_SUCCESS;
-        }
-    }
-
-    MAREA_G_WriteVariantStore(generator, base, member, TYPE, value.text);
-
-    return MAREA_CGEN_EXCEPT_SUCCESS;
+    return MAREA_G_WriteEnumStore(generator, node, base, TYPE, &value);
 }
 
 static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteStore(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_CgenValue *place)
@@ -245,7 +259,24 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteVectorAssignment(MAREA_CgenGener
 
     MAREA_CgenValue place = { 0 };
 
-    MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, target, MAREA_CGEN_KIND_NONE, &place));
+    if (MAREA_IrNodeGetKind(target) == MAREA_IR_KIND_MEMBER_ACCESS) {
+        MAREA_CgenValue base = { 0 };
+
+        MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, MAREA_CgenChildAt(target, MAREA_INTEGER_SIZE(0)), MAREA_CGEN_KIND_NONE, &base));
+
+        if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
+            return MAREA_CGEN_EXCEPT_SUCCESS;
+        }
+
+        // INFO: a read of the data of an enum gives a copy, so the write goes through the tag instead.
+        if (MAREA_G_IsDataEnum(generator, base.type) == MAREA_BOOLEAN_TRUE) {
+            return MAREA_G_WriteEnumStore(generator, node, &base, type, &value);
+        }
+
+        MAREA_CGEN_TRY(MAREA_CgenWriteMember(generator, target, &base, &place));
+    } else {
+        MAREA_CGEN_TRY(MAREA_CgenWritePlace(generator, target, MAREA_CGEN_KIND_NONE, &place));
+    }
 
     if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
         return MAREA_CGEN_EXCEPT_SUCCESS;
@@ -306,7 +337,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteAssignment(MAREA_CgenGenerator *
             return MAREA_CGEN_EXCEPT_SUCCESS;
         }
 
-        if ((MAREA_CgenCategoryOf(generator, base.type) == MAREA_CGEN_CATEGORY_ENUM) && (MAREA_CgenIsAggregate(generator, base.type) == MAREA_BOOLEAN_TRUE)) {
+        if (MAREA_G_IsDataEnum(generator, base.type) == MAREA_BOOLEAN_TRUE) {
             return MAREA_G_WriteEnumAssignment(generator, node, &base);
         }
 
@@ -341,8 +372,14 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteExpressionStatement(MAREA_CgenGe
         MAREA_CGEN_TRY(MAREA_CgenWriteValue(generator, expression, MAREA_CGEN_KIND_NONE, &value));
     }
 
-    // INFO: a result that nothing takes over is destroyed at once.
-    if ((generator->functionFailed == MAREA_BOOLEAN_FALSE) && (MAREA_CgenNeedsDrop(generator, value.type) == MAREA_BOOLEAN_TRUE) && (MAREA_IrNodeGetKind(expression) == MAREA_IR_KIND_CALL_EXPRESSION)) {
+    const MAREA_IrKind KIND = MAREA_IrNodeGetKind(expression);
+
+    // INFO: these make a value of their own, as a constant does; a local, a field or an element still has its owner.
+    const MAREA_Boolean CONSTANT = ((KIND == MAREA_IR_KIND_IDENTIFIER) && (MAREA_CgenFindSymbol(generator, MAREA_IrNodeGetText(expression), MAREA_IrNodeGetTextLength(expression)) == MAREA_NULLPTR));
+    const MAREA_Boolean MADE = ((CONSTANT == MAREA_BOOLEAN_TRUE) || (KIND == MAREA_IR_KIND_CALL_EXPRESSION) || (KIND == MAREA_IR_KIND_UNARY_EXPRESSION) || (KIND == MAREA_IR_KIND_CONSTRUCT_CALL) || (KIND == MAREA_IR_KIND_LITERAL_VALUE));
+
+    // INFO: a value that nothing takes over is destroyed at once.
+    if ((generator->functionFailed == MAREA_BOOLEAN_FALSE) && (MAREA_CgenNeedsDrop(generator, value.type) == MAREA_BOOLEAN_TRUE) && (MADE == MAREA_BOOLEAN_TRUE)) {
         MAREA_CGEN_TRY(MAREA_CgenWriteDrop(generator, node, value.text, value.type, MAREA_BOOLEAN_FALSE));
     }
 
@@ -500,7 +537,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteForEachBody(MAREA_CgenGenerator 
             return MAREA_CgenGeneratorFail(generator, key, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "The key of an element is an integer.");
         }
 
-        const MAREA_Character8 *name = MAREA_CgenLocalName(generator, MAREA_IrNodeGetText(key), MAREA_IrNodeGetTextLength(key));
+        const MAREA_Character8 *name = MAREA_G_DeclaredName(generator, key);
 
         MAREA_CGEN_WRITE(generator->buffer, MAREA_CgenTypeName(generator, type), " ", name, " = (", MAREA_CgenTypeName(generator, type), ")", index, ";\n(void)", name, ";\n");
         MAREA_CGEN_TRY(MAREA_CgenPushSymbol(generator, MAREA_IrNodeGetText(key), MAREA_IrNodeGetTextLength(key), name, type, MAREA_BOOLEAN_TRUE, MAREA_BOOLEAN_FALSE));
@@ -510,7 +547,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteForEachBody(MAREA_CgenGenerator 
     if (((MAREA_IrNodeGetFlags(node) & (MAREA_Uinteger32)MAREA_AST_FLAG_MUTABLE) != MAREA_UINTEGER_32(0)) || (MAREA_CgenNeedsDrop(generator, ELEMENT) == MAREA_BOOLEAN_TRUE)) {
         MAREA_CGEN_TRY(MAREA_CgenPushSymbol(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node), element, ELEMENT, MAREA_BOOLEAN_FALSE, collection->unaligned));
     } else {
-        const MAREA_Character8 *name = MAREA_CgenLocalName(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node));
+        const MAREA_Character8 *name = MAREA_G_DeclaredName(generator, node);
 
         MAREA_CGEN_WRITE(generator->buffer, MAREA_CgenTypeName(generator, ELEMENT), " ", name, " = ", element, ";\n(void)", name, ";\n");
         MAREA_CGEN_TRY(MAREA_CgenPushSymbol(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node), name, ELEMENT, (MAREA_CgenIsAggregate(generator, ELEMENT) == MAREA_BOOLEAN_FALSE), MAREA_BOOLEAN_FALSE));
@@ -619,7 +656,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteDestroy(MAREA_CgenGenerator *gen
     return MAREA_CGEN_EXCEPT_SUCCESS;
 }
 
-MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteStatement(MAREA_CgenGenerator *generator, const MAREA_IrNode *node)
+static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteStatement(MAREA_CgenGenerator *generator, const MAREA_IrNode *node)
 {
     if (generator->functionFailed == MAREA_BOOLEAN_TRUE) {
         return MAREA_CGEN_EXCEPT_SUCCESS;
@@ -678,7 +715,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteBlock(MAREA_CgenGenerator *generator,
     MAREA_CgenWriteText(generator->buffer, "{\n");
 
     for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); (generator->functionFailed == MAREA_BOOLEAN_FALSE) && (index < COUNT); index = (index + MAREA_INTEGER_SIZE(1))) {
-        MAREA_CGEN_TRY(MAREA_CgenWriteStatement(generator, MAREA_CgenChildAt(node, index)));
+        MAREA_CGEN_TRY(MAREA_G_WriteStatement(generator, MAREA_CgenChildAt(node, index)));
     }
 
     MAREA_CGEN_TRY(MAREA_CgenWriteDrops(generator, node, OWNED_MARK));

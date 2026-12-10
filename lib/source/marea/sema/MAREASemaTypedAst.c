@@ -292,6 +292,17 @@ static void MAREA_CALL MAREA_G_TypedAstClassifyCall(MAREA_SemaContext *context, 
         return;
     }
 
+    // INFO: a local hides a file declaration of the same name, and its function type gives the result.
+    if (MAREA_SemaLocalFind(context, MAREA_AstNodeGetText(callee), MAREA_AstNodeGetTextLength(callee)) != MAREA_NULLPTR) {
+        const MAREA_AstNode *localResult = MAREA_SemaReturnType(MAREA_SemaInferType(context, callee));
+
+        if (localResult != MAREA_NULLPTR) {
+            MAREA_G_TypedAstApplyType(context, built, localResult);
+        }
+
+        return;
+    }
+
     const MAREA_SemaName *entry = MAREA_SemaNameTableFind(context, MAREA_AstNodeGetText(callee), MAREA_AstNodeGetTextLength(callee));
 
     if ((entry == MAREA_NULLPTR) || (entry->kind != MAREA_SEMA_NAME_KIND_DECLARATION) || (entry->declaration == MAREA_NULLPTR)) {
@@ -300,8 +311,7 @@ static void MAREA_CALL MAREA_G_TypedAstClassifyCall(MAREA_SemaContext *context, 
 
     const MAREA_AstKind DECLARATION_KIND = MAREA_AstNodeGetKind(entry->declaration);
 
-    // INFO: a call whose callee names a structure or an enum is construction: the typed node carries the
-    // constructed type itself, never the construct function that checks its arguments.
+    // INFO: a call whose callee names a structure or an enum is construction: the typed node carries the constructed type itself, never the construct function that checks its arguments.
     if ((DECLARATION_KIND == MAREA_AST_KIND_STRUCTURE_DECLARATION) || (DECLARATION_KIND == MAREA_AST_KIND_ENUM_DECLARATION)) {
         built->typeClass = MAREA_SEMA_TYPE_CLASS_USER;
         built->typeDeclaration = entry->declaration;
@@ -358,20 +368,9 @@ static void MAREA_CALL MAREA_G_TypedAstClassify(MAREA_SemaContext *context, MARE
 
     const MAREA_AstNode *type = MAREA_G_InferTypedResultType(context, built->astNode);
 
-    if (type == MAREA_NULLPTR) {
-        return;
+    if (type != MAREA_NULLPTR) {
+        MAREA_G_TypedAstApplyType(context, built, type);
     }
-
-    const MAREA_AstNode *declaration = MAREA_NULLPTR;
-
-    const MAREA_Character8 *name = MAREA_NULLPTR;
-
-    MAREA_IntegerSize length = 0;
-
-    built->typeClass = MAREA_SemaClassifyType(context, type, &declaration, &name, &length);
-    built->typeDeclaration = declaration;
-    built->typeName = name;
-    built->typeNameLength = length;
 }
 
 static MAREA_SemaTypedAstExcept MAREA_CALL MAREA_G_TypedAstBuildNode(MAREA_SemaContext *context, const MAREA_AstNode *node, const MAREA_AstNode *parent, MAREA_IntegerSize position, MAREA_SemaTypedNode **outNode)
