@@ -458,3 +458,14 @@ TEST(MAREASemaControlFlow, SwitchOverAnExternalEnumIsStillExempt)
 
     EXPECT_TRUE(fixture.MAREA_semaCodes().empty()) << "An external type has no tree, so it must raise nothing.";
 }
+
+TEST(MAREASemaControlFlow, RepeatedValueOfConstantsWithAnAttributeIsRejected)
+{
+    GTEST_COUT << "Validating two constants with an attribute and one value raise DUPLICATE_SWITCH_ARM." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("#[visibility = public] constant A: sinteger32 = 1; #[visibility = public] constant B: sinteger32 = 1; function f(n: sinteger32): sinteger32 switch n case A then return 1; case B then return 2; default then return 3; end end"), Codes{ DUPLICATE_ARM }) << "Two constants of one value must raise DUPLICATE_SWITCH_ARM.";
+
+    EXPECT_EQ(MAREA_codesOf("#[visibility = public] constant A: sinteger32 = 1; function f(n: sinteger32): sinteger32 switch n case A then return 1; case 1 then return 2; default then return 3; end end"), Codes{ DUPLICATE_ARM }) << "A constant and a literal of one value must raise DUPLICATE_SWITCH_ARM.";
+
+    EXPECT_TRUE(MAREA_codesOf("#[visibility = public] constant A: sinteger32 = 1; function f(n: sinteger32): sinteger32 switch n case A then return 1; case 2 then return 2; default then return 3; end end").empty()) << "Two values must raise nothing.";
+}

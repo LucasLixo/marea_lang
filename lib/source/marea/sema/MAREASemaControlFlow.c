@@ -344,7 +344,8 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_ResolveConstant(const MAREA_SemaC
             return current;
         }
 
-        const MAREA_AstNode *initializer = MAREA_SemaChildAt(entry->declaration, 2);
+        // INFO: the attributes of a constant come first, so its initial value is the last child.
+        const MAREA_AstNode *initializer = MAREA_SemaChildAt(entry->declaration, (MAREA_AstNodeGetChildCount(entry->declaration) - 1));
 
         if (MAREA_G_IsError(initializer) == MAREA_BOOLEAN_TRUE) {
             return current;
