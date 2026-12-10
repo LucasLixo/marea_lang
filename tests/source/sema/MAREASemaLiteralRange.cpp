@@ -117,3 +117,12 @@ TEST(MAREASemaLiteralRange, TypeMismatchIsNotReportedTwice)
 
     EXPECT_EQ(MAREA_codesOf("function f() local a: string = 300; end"), Codes{ MISMATCH }) << "A number for a string raises TYPE_MISMATCH only.";
 }
+
+TEST(MAREASemaLiteralRange, AFieldWithAnAttributeIsCheckedAgainstItsType)
+{
+    GTEST_COUT << "Validating that a struct literal field with an attribute is checked against the declared type of the field." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("structure Pixel #[align = 8] alpha: uinteger8; end function f(): Pixel return Pixel{ alpha = 256 }; end"), Codes{ OUT_OF_RANGE }) << "A field with an attribute must raise.";
+
+    EXPECT_EQ(MAREA_codesOf("structure Pixel #[align = 8] alpha: uinteger8; end function f(): Pixel return Pixel{ alpha = 255 }; end"), Codes{}) << "A value that fits a field with an attribute must raise nothing.";
+}

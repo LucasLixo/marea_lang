@@ -220,7 +220,8 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckLiteralFields(MAREA_SemaContext *cont
                 continue;
             }
 
-            const MAREA_AstNode *fieldName = MAREA_SemaChildAt(field, 0);
+            // INFO: the attributes of a field come first, so its name is the child before the type.
+            const MAREA_AstNode *fieldName = MAREA_SemaChildAt(field, (MAREA_AstNodeGetChildCount(field) - 2));
 
             if ((fieldName != MAREA_NULLPTR) && (entryName != MAREA_NULLPTR) && (MAREA_SemaTextEquals(MAREA_AstNodeGetText(fieldName), MAREA_AstNodeGetTextLength(fieldName), MAREA_AstNodeGetText(entryName), MAREA_AstNodeGetTextLength(entryName)) == MAREA_BOOLEAN_TRUE)) {
                 fieldType = MAREA_SemaChildAt(field, (MAREA_AstNodeGetChildCount(field) - 1));
