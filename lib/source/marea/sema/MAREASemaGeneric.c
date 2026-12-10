@@ -2119,7 +2119,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckCall(MAREA_SemaContext *context, cons
         return MAREA_SEMA_EXCEPT_ERROR_NULL_POINTER;
     }
 
-    const MAREA_AstNode *callee = MAREA_SemaChildAt(node, 0);
+    const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(node, 0));
 
     const MAREA_SemaSignature *externalSignature = MAREA_NULLPTR;
 

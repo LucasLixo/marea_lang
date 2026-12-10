@@ -487,7 +487,8 @@ block. Two blocks of the same written type stay with `DUPLICATE_MEMBER`.
 
 **Default parameter values.** A parameter may end with `= value`. A call of a function of the file passes
 from the number of parameters up to the last one with no default, to the total number of parameters; any other
-count is `ARGUMENT_COUNT_MISMATCH` (3010). Each default is checked like a local initializer: a name in it must
+count is `ARGUMENT_COUNT_MISMATCH` (3010). A callee in parentheses is the callee it holds: `(f)(a)` and
+`((f))(a)` get every check of `f(a)`, the argument count and type and the borrow rules 3019 and 3069. Each default is checked like a local initializer: a name in it must
 be declared (`UNDECLARED_NAME`) and it must fit the parameter type (`TYPE_MISMATCH`). A defaulted parameter
 that has a required parameter after it is `DEFAULT_PARAMETER_BEFORE_REQUIRED` (3030), once per defaulted
 parameter. Sema keeps the default in the tree; it does not copy it into a call.
@@ -1725,7 +1726,6 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
   inside an arm does not end the arm for the merge. A name read through a function-type local is a read
   like any other. Move state is not read across a function call: a callee that takes an `owned` parameter is seen only through the
   `move` written at the call.
-- A call whose callee is in parentheses gets no call check: `(f)(a)` raises no argument count, argument type, 3019 or 3069 diagnostic.
 - 3069 sees a temporary given to a write borrow only when it is a call or a literal: `set(x + 1)`, `set(-x)` and `set(copy p)` raise
   nothing, and the write is lost.
 - The shared access check (3074) does not see a write through a `with` name as a write of its source, so a block can write, through

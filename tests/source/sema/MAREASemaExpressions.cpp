@@ -792,6 +792,41 @@ TEST(MAREASemaExpressions, CallMayOmitDefaultedTrailingArguments)
     EXPECT_EQ(MAREA_codesOf(HEAD + "f(1, 2, 3); end"), Codes{ COUNT_MISMATCH }) << "A call with too many arguments must raise ARGUMENT_COUNT_MISMATCH.";
 }
 
+TEST(MAREASemaExpressions, ParenthesizedCalleeIsCheckedAsTheBareOne)
+{
+    GTEST_COUT << "Validating a call through a callee in parentheses is checked like the bare call." << std::endl;
+
+    const std::string HEAD{ "function f(a: sinteger32) end function g() " };
+
+    EXPECT_TRUE(MAREA_codesOf(HEAD + "(f)(1); end").empty()) << "A parenthesized callee with the right argument must raise nothing.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "(f)(1, 2); end"), Codes{ COUNT_MISMATCH }) << "A parenthesized callee with too many arguments must raise ARGUMENT_COUNT_MISMATCH.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "((f))(); end"), Codes{ COUNT_MISMATCH }) << "A callee in two pairs of parentheses with too few arguments must raise ARGUMENT_COUNT_MISMATCH.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "(f)(\"x\"); end"), MAREA_codesOf(HEAD + "f(\"x\"); end")) << "A parenthesized callee with a wrong argument type must raise what the bare call raises.";
+
+    const std::string POINT{ "structure Point x: float32; end implementation Point #[operator = \"construct\"] function make(x: float32 = 0.0) end end function g() " };
+
+    EXPECT_EQ(MAREA_codesOf(POINT + "(Point)(1.0, 2.0); end"), Codes{ COUNT_MISMATCH }) << "A parenthesized type name with too many arguments must raise ARGUMENT_COUNT_MISMATCH.";
+
+    const std::string PAIR{ "require marea.tuple; function g() local pair: marea.tuple.Tuple<sinteger32, sinteger32> = marea.tuple.Tuple<sinteger32, sinteger32>{ 1, 2 }; " };
+
+    ASSERT_EQ(MAREA_codesOf(PAIR + "pair.swap(pair); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_EXCLUSIVE_BORROW_CONFLICT }) << "A swap of a tuple with itself must raise EXCLUSIVE_BORROW_CONFLICT.";
+
+    EXPECT_EQ(MAREA_codesOf(PAIR + "(pair.swap)(pair); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_EXCLUSIVE_BORROW_CONFLICT }) << "A parenthesized swap of a tuple with itself must raise EXCLUSIVE_BORROW_CONFLICT.";
+
+    EXPECT_EQ(MAREA_codesOf(PAIR + "(pair.size)(); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_UNKNOWN_TYPE_FUNCTION }) << "A parenthesized call of a function a tuple does not have must raise UNKNOWN_TYPE_FUNCTION.";
+
+    const std::string VALUES{ "require marea.vector; function g() local values: marea.vector.Vector<sinteger32> = marea.vector.Vector<sinteger32>{ 1 }; " };
+
+    ASSERT_EQ(MAREA_codesOf(VALUES + "values.swap(values); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_EXCLUSIVE_BORROW_CONFLICT }) << "A swap of a vector with itself must raise EXCLUSIVE_BORROW_CONFLICT.";
+
+    EXPECT_EQ(MAREA_codesOf(VALUES + "(values.swap)(values); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_EXCLUSIVE_BORROW_CONFLICT }) << "A parenthesized swap of a vector with itself must raise EXCLUSIVE_BORROW_CONFLICT.";
+
+    EXPECT_EQ(MAREA_codesOf(VALUES + "(values.append)(); end"), Codes{ COUNT_MISMATCH }) << "A parenthesized append with no argument must raise ARGUMENT_COUNT_MISMATCH.";
+}
+
 TEST(MAREASemaExpressions, DefaultValueMustFitItsParameterType)
 {
     GTEST_COUT << "Validating a default value is checked against the type of its parameter." << std::endl;
