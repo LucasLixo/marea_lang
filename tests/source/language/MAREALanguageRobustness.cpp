@@ -21,6 +21,8 @@ namespace
     // The whole sweep must stay inside this budget. A watchdog aborts the run when a case hangs.
     constexpr std::chrono::seconds WATCHDOG_LIMIT{ 60 };
 
+    constexpr std::chrono::seconds SHAPE_LIMIT{ 5 };
+
     struct MAREA_Example
     {
         std::string path;
@@ -108,12 +110,20 @@ namespace
         return result;
     }
 
+    std::size_t MAREA_lineCount(const std::string &text)
+    {
+        return static_cast<std::size_t>(std::count(text.begin(), text.end(), '\n')) + 1;
+    }
+
     // A diagnostic line is valid when it is 1-based and no later than the last line of the text.
+    bool MAREA_lineInsideCount(MAREA_Uinteger32 line, std::size_t lineCount)
+    {
+        return (line >= 1) && (line <= lineCount);
+    }
+
     bool MAREA_lineInsideFile(MAREA_Uinteger32 line, const std::string &text)
     {
-        const std::size_t LINE_COUNT{ static_cast<std::size_t>(std::count(text.begin(), text.end(), '\n')) + 1 };
-
-        return (line >= 1) && (line <= LINE_COUNT);
+        return MAREA_lineInsideCount(line, MAREA_lineCount(text));
     }
 
     // Runs lex, parse and sema on one text and returns "" or the reason it broke the contract.
@@ -125,6 +135,8 @@ namespace
 
         const MAREA_IntegerSize COUNT{ MAREA_DiagnosticSinkGetCount(fixture.parser.lexer.sink) };
 
+        const std::size_t LINE_COUNT{ MAREA_lineCount(text) };
+
         for (MAREA_IntegerSize index{ 0 }; index < COUNT; ++index) {
             const MAREA_Diagnostic *diagnostic{ nullptr };
 
@@ -132,7 +144,7 @@ namespace
 
             const MAREA_SourcePosition POSITION{ MAREA_DiagnosticGetPosition(diagnostic) };
 
-            if (!MAREA_lineInsideFile(POSITION.line, text)) {
+            if (!MAREA_lineInsideCount(POSITION.line, LINE_COUNT)) {
                 return "diagnostic " + std::to_string(MAREA_DiagnosticGetCode(diagnostic)) + " has line " + std::to_string(POSITION.line) + " outside the file";
             }
         }
@@ -282,9 +294,15 @@ namespace
 
         MAREA_Sweep sweep(watchdog);
 
+        const std::chrono::steady_clock::time_point START{ std::chrono::steady_clock::now() };
+
         sweep.MAREA_run(shape + "-" + std::to_string(depth), MAREA_shape(shape, depth));
 
+        const std::chrono::steady_clock::duration ELAPSED{ std::chrono::steady_clock::now() - START };
+
         MAREA_expectClean(sweep);
+
+        EXPECT_LT(ELAPSED, SHAPE_LIMIT) << shape << "-" << depth << " took " << std::chrono::duration_cast<std::chrono::milliseconds>(ELAPSED).count() << " ms.";
     }
 } // namespace
 
@@ -370,34 +388,30 @@ TEST(MAREALanguageRobustness, DISABLED_KnownDefectBinaryChainOf100000OperatorsOv
     MAREA_runShape("binary", 100000);
 }
 
-// BUG: issue #193
-TEST(MAREALanguageRobustness, DISABLED_KnownDefectGenericArgumentsNested10000DoNotReturnInTime)
+TEST(MAREALanguageRobustness, GenericArgumentsNested10000ReturnInTime)
 {
-    GTEST_COUT << "Defect: 10000 nested generic arguments run past 60 seconds." << std::endl;
+    GTEST_COUT << "Validating 10000 nested generic arguments return inside the shape limit with valid lines." << std::endl;
 
     MAREA_runShape("generic-arguments", 10000);
 }
 
-// BUG: issue #193
-TEST(MAREALanguageRobustness, DISABLED_KnownDefectUnclosedGenericArguments10000AreSlow)
+TEST(MAREALanguageRobustness, UnclosedGenericArguments10000ReturnInTime)
 {
-    GTEST_COUT << "Defect: 10000 unclosed generic arguments take seconds." << std::endl;
+    GTEST_COUT << "Validating 10000 unclosed generic arguments return inside the shape limit with valid lines." << std::endl;
 
     MAREA_runShape("unclosed-generic-arguments", 10000);
 }
 
-// BUG: issue #194
-TEST(MAREALanguageRobustness, DISABLED_KnownDefectNestedIfs10000AreSlow)
+TEST(MAREALanguageRobustness, NestedIfs10000ReturnInTime)
 {
-    GTEST_COUT << "Defect: 10000 nested ifs take about 39 seconds in the debug build." << std::endl;
+    GTEST_COUT << "Validating 10000 nested ifs return inside the shape limit with valid lines." << std::endl;
 
     MAREA_runShape("if", 10000);
 }
 
-// BUG: issue #194
-TEST(MAREALanguageRobustness, DISABLED_KnownDefectNestedBlocks10000AreSlow)
+TEST(MAREALanguageRobustness, NestedBlocks10000ReturnInTime)
 {
-    GTEST_COUT << "Defect: 10000 nested blocks take about 12 seconds in the debug build." << std::endl;
+    GTEST_COUT << "Validating 10000 nested blocks return inside the shape limit with valid lines." << std::endl;
 
     MAREA_runShape("blocks", 10000);
 }
