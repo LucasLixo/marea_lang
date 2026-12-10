@@ -84,7 +84,8 @@ MAREA_BEGIN_EXTERN_C
      * Growth doubles the capacity (at least to 4 bytes) until target's bytes plus suffix's bytes fit,
      * through MAREA_HostContextAllocate, a copy of the live bytes, and MAREA_HostContextFree of the old
      * block. On a failed grow, raises MAREA_HOST_TRAP_OUT_OF_MEMORY on context and leaves target exactly
-     * as it was: no partial write.
+     * as it was: no partial write. A sum of the two lengths that does not fit in the size type is a failed
+     * grow too.
      * @param context Context of the call, for the allocator and the trap. Must not be null.
      * @param target String to grow and append to. Must not be null and must not alias suffix.
      * @param suffix String whose bytes are appended. Must not be null and must not alias target.

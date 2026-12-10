@@ -110,13 +110,24 @@ void MAREA_CALL MAREA_CStringToUppercase(MAREA_HostContext *context, const MAREA
 
 void MAREA_CALL MAREA_CStringAppend(MAREA_HostContext *context, MAREA_String *target, const MAREA_String *suffix)
 {
+    if (suffix->lengthInBytes > (MAREA_INTEGER_SIZE_MAXIMUM - target->lengthInBytes)) {
+        MAREA_HostContextRaiseTrap(context, MAREA_HOST_TRAP_OUT_OF_MEMORY);
+
+        return;
+    }
+
     const MAREA_IntegerSize REQUIRED_LENGTH = (target->lengthInBytes + suffix->lengthInBytes);
 
     if (REQUIRED_LENGTH > target->capacityInBytes) {
         MAREA_IntegerSize newCapacity = ((target->capacityInBytes < MAREA_C_STRING_MINIMUM_CAPACITY) ? MAREA_C_STRING_MINIMUM_CAPACITY : (target->capacityInBytes * MAREA_INTEGER_SIZE(2)));
 
+        // INFO: a double that does not fit in the size type gives the required length itself.
+        if (target->capacityInBytes > (MAREA_INTEGER_SIZE_MAXIMUM / MAREA_INTEGER_SIZE(2))) {
+            newCapacity = REQUIRED_LENGTH;
+        }
+
         while (newCapacity < REQUIRED_LENGTH) {
-            newCapacity = (newCapacity * MAREA_INTEGER_SIZE(2));
+            newCapacity = (newCapacity > (MAREA_INTEGER_SIZE_MAXIMUM / MAREA_INTEGER_SIZE(2))) ? REQUIRED_LENGTH : (newCapacity * MAREA_INTEGER_SIZE(2));
         }
 
         MAREA_Null newBlock = MAREA_NULLPTR;
