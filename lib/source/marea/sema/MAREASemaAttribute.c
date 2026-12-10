@@ -77,21 +77,21 @@ static const MAREA_Character8 *const MAREA_G_OperatorVocabulary[] = {
 };
 
 // INFO: the index of each key in MAREA_G_RULES, and the bit that MAREA_G_PLACE_KEYS uses for it.
-enum
+typedef enum MAREA_G_RuleIndex
 {
-    MAREA_G_RULE_VISIBILITY = 0,
-    MAREA_G_RULE_INLINE = 1,
-    MAREA_G_RULE_BUILD = 2,
-    MAREA_G_RULE_LAYOUT = 3,
-    MAREA_G_RULE_ALIGN = 4,
-    MAREA_G_RULE_PACK = 5,
-    MAREA_G_RULE_MOVE_ONLY = 6,
-    MAREA_G_RULE_OPERATOR = 7,
-    MAREA_G_RULE_EXPORT = 8,
-    MAREA_G_RULE_SEMANTICS = 9,
-    MAREA_G_RULE_BACKEND = 10,
-    MAREA_G_RULE_COUNT = 11,
-};
+    MAREA_G_RULE_VISIBILITY = MAREA_UINTEGER_8(0),
+    MAREA_G_RULE_INLINE = MAREA_UINTEGER_8(1),
+    MAREA_G_RULE_BUILD = MAREA_UINTEGER_8(2),
+    MAREA_G_RULE_LAYOUT = MAREA_UINTEGER_8(3),
+    MAREA_G_RULE_ALIGN = MAREA_UINTEGER_8(4),
+    MAREA_G_RULE_PACK = MAREA_UINTEGER_8(5),
+    MAREA_G_RULE_MOVE_ONLY = MAREA_UINTEGER_8(6),
+    MAREA_G_RULE_OPERATOR = MAREA_UINTEGER_8(7),
+    MAREA_G_RULE_EXPORT = MAREA_UINTEGER_8(8),
+    MAREA_G_RULE_SEMANTICS = MAREA_UINTEGER_8(9),
+    MAREA_G_RULE_BACKEND = MAREA_UINTEGER_8(10),
+    MAREA_G_RULE_COUNT = MAREA_UINTEGER_8(11),
+} MAREA_G_RuleIndex;
 
 // INFO: the order is fixed because the MAREA_G_RULE_ indexes above name entries of this table.
 static const MAREA_G_AttributeRule MAREA_G_RULES[MAREA_G_RULE_COUNT] = {
@@ -301,8 +301,6 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsOn(const MAREA_AstNode *item)
     return ((value != MAREA_NULLPTR) && (MAREA_G_TextIs(value, "false") == MAREA_BOOLEAN_TRUE)) ? MAREA_BOOLEAN_FALSE : MAREA_BOOLEAN_TRUE;
 }
 
-// =========================================== the places of a key ===========================================
-
 // INFO: the places the placement matrix of the attribute map (section 6) lists, one for each row.
 typedef enum MAREA_G_Place
 {
@@ -438,8 +436,6 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_FileIsMareaMath(MAREA_SemaContext *co
 
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }
-
-// ================================ the target, the predicates and the backends ================================
 
 typedef enum MAREA_G_PredicateKind
 {
@@ -640,8 +636,6 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ReportUnavailable(MAREA_SemaContext *
 
     return MAREA_SemaReportParts(context, MAREA_SEMA_DIAGNOSTIC_CODE_BACKEND_UNAVAILABLE, MAREA_AstNodeGetPosition(item), PARTS, LENGTHS, MAREA_ARRAY_SIZE(PARTS));
 }
-
-// =========================================== the checks of a group ===========================================
 
 // INFO: the state of the lists of one owner: the keys seen as plain items, the keys that a when item that holds gave, and the backend items that decide the backend (a holding when wins over the plain item).
 typedef struct MAREA_G_Group

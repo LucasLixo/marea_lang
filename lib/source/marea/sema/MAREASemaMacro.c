@@ -111,13 +111,13 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ReportArgument(MAREA_SemaContext *con
 
     const MAREA_IntegerSize REST_LENGTH = strlen(rest);
 
-    if (NAME_LENGTH > (MAREA_INTEGER_SIZE_MAXIMUM - PREFIX_LENGTH - REST_LENGTH - MAREA_INTEGER_SIZE(3))) {
+    if (NAME_LENGTH > (((MAREA_INTEGER_SIZE_MAXIMUM - PREFIX_LENGTH) - REST_LENGTH) - MAREA_INTEGER_SIZE(3))) {
         return MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(context->arena, (PREFIX_LENGTH + NAME_LENGTH + REST_LENGTH + MAREA_INTEGER_SIZE(3)), MAREA_ALIGNOF(MAREA_Character8), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(context->arena, (((PREFIX_LENGTH + NAME_LENGTH) + REST_LENGTH) + MAREA_INTEGER_SIZE(3)), MAREA_ALIGNOF(MAREA_Character8), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
@@ -126,8 +126,8 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ReportArgument(MAREA_SemaContext *con
     memcpy(message, PREFIX, PREFIX_LENGTH);
     memcpy((message + PREFIX_LENGTH), MAREA_AstNodeGetText(name), NAME_LENGTH);
     message[(PREFIX_LENGTH + NAME_LENGTH)] = '\'';
-    message[(PREFIX_LENGTH + NAME_LENGTH + MAREA_INTEGER_SIZE(1))] = ' ';
-    memcpy((message + PREFIX_LENGTH + NAME_LENGTH + MAREA_INTEGER_SIZE(2)), rest, (REST_LENGTH + MAREA_INTEGER_SIZE(1)));
+    message[((PREFIX_LENGTH + NAME_LENGTH) + MAREA_INTEGER_SIZE(1))] = ' ';
+    memcpy((((message + PREFIX_LENGTH) + NAME_LENGTH) + MAREA_INTEGER_SIZE(2)), rest, (REST_LENGTH + MAREA_INTEGER_SIZE(1)));
 
     MAREA_SemaReport(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_MACRO_ARGUMENT, position, message);
 
@@ -212,7 +212,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckFormat(MAREA_SemaContext *contex
         return MAREA_G_ReportArgument(context, MAREA_AstNodeGetPosition(text), name, "needs a string literal as the format text");
     }
 
-    if (MAREA_G_CountPlaceholders(text) != (COUNT - first - 1)) {
+    if (MAREA_G_CountPlaceholders(text) != ((COUNT - first) - 1)) {
         return MAREA_G_ReportArgument(context, MAREA_AstNodeGetPosition(text), name, "has a count of {} that differs from the count of values");
     }
 
@@ -266,8 +266,6 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckShape(MAREA_SemaContext *context
         return MAREA_SEMA_EXCEPT_SUCCESS;
     }
 }
-
-// =========================================== build_value! ===========================================
 
 #define MAREA_G_BUILD_ARGUMENT_COUNT MAREA_INTEGER_SIZE(3)
 
@@ -458,7 +456,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ReadIntegerText(const MAREA_Character8 *
 
 static MAREA_G_BuildValue MAREA_CALL MAREA_G_ConvertInteger(const MAREA_G_BuildType *type, const MAREA_Character8 *text, MAREA_IntegerSize length)
 {
-    MAREA_G_BuildValue value = { 0, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE };
+    MAREA_G_BuildValue value = { .integer = 0, .valid = MAREA_BOOLEAN_FALSE, .known = MAREA_BOOLEAN_FALSE, .boolean = MAREA_BOOLEAN_FALSE };
 
     MAREA_Boolean negative = MAREA_BOOLEAN_FALSE;
 
@@ -558,14 +556,14 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsOneCharacter(const MAREA_Character8 *t
 
     const MAREA_Uinteger8 LEAD = (MAREA_Uinteger8)text[0];
 
-    const MAREA_IntegerSize EXPECTED = ((LEAD & 0xE0U) == 0xC0U) ? 2 : (((LEAD & 0xF0U) == 0xE0U) ? 3 : (((LEAD & 0xF8U) == 0xF0U) ? 4 : 0));
+    const MAREA_IntegerSize EXPECTED = ((LEAD & MAREA_HEXADECIMAL(E0)) == MAREA_HEXADECIMAL(C0)) ? 2 : (((LEAD & MAREA_HEXADECIMAL(F0)) == MAREA_HEXADECIMAL(E0)) ? 3 : (((LEAD & MAREA_HEXADECIMAL(F8)) == MAREA_HEXADECIMAL(F0)) ? 4 : 0));
 
     if (EXPECTED != length) {
         return MAREA_BOOLEAN_FALSE;
     }
 
     for (MAREA_IntegerSize index = 1; index < length; ++index) {
-        if ((((MAREA_Uinteger8)text[index]) & 0xC0U) != 0x80U) {
+        if ((((MAREA_Uinteger8)text[index]) & MAREA_HEXADECIMAL(C0)) != MAREA_HEXADECIMAL(80)) {
             return MAREA_BOOLEAN_FALSE;
         }
     }
@@ -587,7 +585,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsCharacterText(const MAREA_Character8 *
 
 static MAREA_G_BuildValue MAREA_CALL MAREA_G_ConvertText(const MAREA_G_BuildType *type, const MAREA_Character8 *text, MAREA_IntegerSize length)
 {
-    MAREA_G_BuildValue value = { 0, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE };
+    MAREA_G_BuildValue value = { .integer = 0, .valid = MAREA_BOOLEAN_FALSE, .known = MAREA_BOOLEAN_FALSE, .boolean = MAREA_BOOLEAN_FALSE };
 
     switch (type->kind) {
     case MAREA_G_BUILD_KIND_BOOLEAN:
@@ -816,8 +814,6 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckBuildValue(MAREA_SemaContext *co
     return MAREA_G_ReportBuildValue(context, MAREA_AstNodeGetPosition(call), setting, &type, pair->value);
 }
 
-// ====================================== macros of a shipped library ======================================
-
 // INFO: what the name of a qualified call is: a registered macro, or not.
 typedef enum MAREA_G_ResolveStatus
 {
@@ -920,8 +916,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ExpandRegistered(const MAREA_SemaContext
     return descriptor->expand(&REQUEST, outCount);
 }
 
-// INFO: a macro whose result is an inline run of uinteger8 gives the bytes of the file that its argument names. Sema
-// knows no macro by name.
+// INFO: a macro whose result is an inline run of uinteger8 gives the bytes of the file that its argument names. Sema knows no macro by name.
 static MAREA_Boolean MAREA_CALL MAREA_G_GivesBytes(const MAREA_MacroDescriptor *descriptor)
 {
     const MAREA_TypeDescriptor *result = descriptor->resultType;
