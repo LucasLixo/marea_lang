@@ -876,3 +876,31 @@ TEST(MAREAVm, LoadStringOfAStringPastThePoolIsRefused)
 
     EXPECT_EQ(MAREA_VmCall(fixture.context, module, FUNCTION, nullptr, 0, &result), MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE) << "A missing pool string is a malformed module.";
 }
+
+TEST(MAREAVm, EqualStringOfASliceWithNoTextOrARegisterPastTheLimitIsRefused)
+{
+    GTEST_COUT << "Validating eq_string fails the run for a slice that has a length and no address, and for a register past the limit." << std::endl;
+
+    MAREA_RawVmFixture fixture;
+    MAREA_BytecodeModule *module{ fixture.MAREA_newModule() };
+    const std::uint32_t NO_TEXT{ fixture.MAREA_addFunction(module, MAREA_BYTECODE_NONE, MAREA_BYTECODE_NONE, 3, 16, 0) };
+
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_ADDRESS_OF, 0, 0, 0);
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_LOAD_IMMEDIATE, 1, 1, 0);
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_FIELD, 2, 0, 8);
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_STORE, 2, 1, MAREA_BYTECODE_NUMBER_KIND_UINTEGER_64);
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_EQUAL_STRING, 1, 0, 0);
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_RETURN, 1, 0, 0);
+
+    const std::uint32_t PAST_LIMIT{ fixture.MAREA_addFunction(module, MAREA_BYTECODE_NONE, MAREA_BYTECODE_NONE, 2, 16, 0) };
+
+    fixture.MAREA_addInstruction(module, PAST_LIMIT, MAREA_BYTECODE_OPCODE_ADDRESS_OF, 0, 0, 0);
+    fixture.MAREA_addInstruction(module, PAST_LIMIT, MAREA_BYTECODE_OPCODE_EQUAL_STRING, 1, 0, 300);
+    fixture.MAREA_addInstruction(module, PAST_LIMIT, MAREA_BYTECODE_OPCODE_RETURN, 1, 0, 0);
+
+    MAREA_VmResult result{};
+
+    EXPECT_EQ(MAREA_VmCall(fixture.context, module, NO_TEXT, nullptr, 0, &result), MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE) << "A slice of length 1 with no address is a malformed module.";
+
+    EXPECT_EQ(MAREA_VmCall(fixture.context, module, PAST_LIMIT, nullptr, 0, &result), MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE) << "A register past the limit is a malformed module.";
+}
