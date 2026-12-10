@@ -305,7 +305,7 @@ arm of `switch`, loop.
 What sema enforces today is small: 3016 (an existing structure, field or element assigned with no word), 3017
 (`value_read_only` on a non-primitive), 3018 (a borrow or a field of a borrow returned, stored in a field, appended to a vector, or a partition part stored outside its body), 3019 (a bare name passed twice
 with a write borrow among them, or two places of one call that overlap, a field and its owner, one field or element twice, a loop element and its own vector, a value and a move of it, when one is a write borrow), 3032 (a file constant, or a field or element of one, as a write borrow), 3069 (a write through a read-only
-borrow, and a write borrow of a call result or a literal), 3073 (the source of a `for each` or a `with` block written, moved or appended to inside its body). Everything else in the known_gap tables below is accepted
+borrow, and a write borrow of anything that is not a place: a call result, a literal, an operator, `copy` or `move`), 3073 (the source of a `for each` or a `with` block written, moved or appended to inside its body). Everything else in the known_gap tables below is accepted
 today. The holes are grouped by kind: memory, permission and aliasing. A gap that shares an
 issue shows one hole through more than one program.
 
@@ -1165,7 +1165,7 @@ Facts the items fix, checked by running the compiler:
 | L-PARALLEL-033 | An element of a vector is the argument of a spawn | 3020 @57 |
 | L-PARALLEL-034 | A computed value is the argument of a spawn | 3020 @58 |
 | L-PARALLEL-035 | A field of a write-borrow parameter is the argument of a spawn | 3020 @53 |
-| L-PARALLEL-036 | A moved value is the argument of a spawn | 3020 @58 |
+| L-PARALLEL-036 | A moved value is the argument of a spawn | 3020 @58, 3069 @58 |
 | L-PARALLEL-037 | A copy is the argument of a spawn | 3020 @54 |
 | L-PARALLEL-038 | A write-borrow parameter is spawned in a nested fork_join | 3020 @54 |
 | L-PARALLEL-039 | The source of a partition mutable is spawned inside its own partition | 3020 @54 |

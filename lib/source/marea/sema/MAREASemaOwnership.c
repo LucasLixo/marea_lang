@@ -784,22 +784,6 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckBorrowArguments(MAREA_SemaContext *co
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }
 
-static MAREA_Boolean MAREA_CALL MAREA_G_IsTemporary(const MAREA_AstNode *argument)
-{
-    switch (MAREA_AstNodeGetKind(argument)) {
-    case MAREA_AST_KIND_CALL_EXPRESSION:
-    case MAREA_AST_KIND_LITERAL_VALUE:
-    case MAREA_AST_KIND_INTEGER_LITERAL:
-    case MAREA_AST_KIND_FLOAT_LITERAL:
-    case MAREA_AST_KIND_STRING_LITERAL:
-    case MAREA_AST_KIND_CHARACTER_LITERAL:
-    case MAREA_AST_KIND_BOOLEAN_LITERAL:
-        return MAREA_BOOLEAN_TRUE;
-    default:
-        return MAREA_BOOLEAN_FALSE;
-    }
-}
-
 MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckWriteArguments(MAREA_SemaContext *context, const MAREA_AstNode *parameters, const MAREA_AstNode *arguments)
 {
     if ((context == MAREA_NULLPTR) || (parameters == MAREA_NULLPTR) || (arguments == MAREA_NULLPTR)) {
@@ -828,15 +812,16 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckWriteArguments(MAREA_SemaContext *con
             continue;
         }
 
-        if (MAREA_G_IsTemporary(MAREA_SemaUnparenthesize(argument)) == MAREA_BOOLEAN_TRUE) {
+        const MAREA_AstNode *root = MAREA_G_RootOf(argument);
+
+        // INFO: a place is a name, a field path or an index path, also in parentheses. Any other argument is a temporary, which has no storage to write back.
+        if (root == MAREA_NULLPTR) {
             MAREA_SemaReport(context, MAREA_SEMA_DIAGNOSTIC_CODE_WRITE_THROUGH_READ_ONLY_BORROW, MAREA_AstNodeGetPosition(argument), "a write borrow of a temporary, which has no storage to write back");
 
             continue;
         }
 
-        const MAREA_AstNode *root = MAREA_G_RootOf(argument);
-
-        if ((root == MAREA_NULLPTR) || (MAREA_SemaIsReadOnly(context, argument) == MAREA_BOOLEAN_FALSE)) {
+        if (MAREA_SemaIsReadOnly(context, argument) == MAREA_BOOLEAN_FALSE) {
             continue;
         }
 

@@ -579,8 +579,10 @@ that reuses a read-only name is a writable shadow. The root of an expression is 
 element chain; a root that is not in the table (a plain local, a by-value parameter, a file name) is writable, so sema
 rounds toward valid. `WRITE_THROUGH_READ_ONLY_BORROW` (3069) is raised in four shapes: an assignment of any operator
 whose target is rooted in a read-only borrow; `for each ... in mutable` or `partition mutable` over a read-only source,
-at the source; a read-only borrow given to a write-borrow parameter; and a call result or a literal given to a
-write-borrow parameter (a temporary has no storage to write back). A move-in parameter (a type of the move class) is
+at the source; a read-only borrow given to a write-borrow parameter; and an argument of a write-borrow parameter
+that is not a place (a temporary has no storage to write back). A place is a name, a field path or an index path rooted
+in a name, also inside parentheses (`x`, `(x)`, `p.x`, `(b).inner`, `ps[0]`); a call, a literal, an operator
+(`x + 1`, `-x`), `copy p` and `move p` are not places. A move-in parameter (a type of the move class) is
 not a write borrow of a place and takes a call result. The rule runs in `MAREA_SemaCheckOwnership` and
 `MAREA_SemaCheckWriteArguments`; the typed AST pass only rebuilds the table and reports nothing.
 `value_read_only` is legal only on a primitive; writing it on anything else is `INVALID_BORROW`
@@ -1442,7 +1444,7 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 | 3066 | `PRIVATE_SYMBOL_ACCESS` | `b.hidden()` or `b.LIMIT` after `import a.b;` (or an alias) when the member is a top-level declaration of a `FOUND` namespace with `#[visibility = private]` |
 | 3067 | `PRIVATE_TYPE_ACCESS` | `s: b.Secret`, `b.Secret{ }` or any written `b.Secret` when the structure, enum, opaque or alias of a `FOUND` namespace is private |
 | 3068 | `PRIVATE_FIELD_ACCESS` | `box.value`, `box.value = 1` or `b.Box{ value = 1 }` when `box` is written `b.Box` and the field has `#[visibility = private]` |
-| 3069 | `WRITE_THROUGH_READ_ONLY_BORROW` | `function f(p: Point) p.x = 1; end`, `for each v in mutable xs do end` with `xs` read-only, `write_point(p)` with a read-only `p`, `write_point(make_point())` or `set(1)` for a write-borrow parameter |
+| 3069 | `WRITE_THROUGH_READ_ONLY_BORROW` | `function f(p: Point) p.x = 1; end`, `for each v in mutable xs do end` with `xs` read-only, `write_point(p)` with a read-only `p`, `write_point(make_point())`, `set(1)`, `set(x + 1)`, `set(-x)` or `write_point(copy p)` for a write-borrow parameter |
 | 3070 | `USE_OF_MOVED_VALUE` | `local b: Point = move a; local c: sinteger32 = a.x;`, `take(move a); read(a);`, `spawn read(a);` or `a.sum()` after `a` was moved, also after a `do` block or after a branch where any arm that reaches the end moved it |
 | 3071 | `VALUE_MOVED_AGAIN` | `move a;` twice, or `move a` of a local declared outside the loop in a loop body that has no `break` or `return` of its own, at the name or at the `move` |
 | 3072 | `USE_OF_PARTIALLY_MOVED_VALUE` | `local s: Shape = move o.inner; local x: float32 = o.inner.x;`, `move o.inner;` then `take(move o);`, `o.total()` after `move o.inner`, `move v[0]; ... v[0].x`, or `move item` of a `for each` element of a collection of a type that is not by value, at the access or at the name |
@@ -1732,8 +1734,6 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
   inside an arm does not end the arm for the merge. A name read through a function-type local is a read
   like any other. Move state is not read across a function call: a callee that takes an `owned` parameter is seen only through the
   `move` written at the call.
-- 3069 sees a temporary given to a write borrow only when it is a call or a literal: `set(x + 1)`, `set(-x)` and `set(copy p)` raise
-  nothing, and the write is lost.
 - The shared access check (3074) does not see a write through a `with` name as a write of its source, so a block can write, through
   that name, a value that a worker reads.
 - The shared access check (3074) is conservative. It sees only a callee that is a function of the same file, found by a bare
