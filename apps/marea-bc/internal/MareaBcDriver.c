@@ -38,6 +38,7 @@ MAREA_Boolean MareaBcDriverCompile(const char *inputPath, const char *outputPath
     MAREA_Arena *arena;
     MAREA_DiagnosticSink *sink;
     const MAREA_IrNode *irModule;
+    const MAREA_TypeRegistry *registry;
     MAREA_BytecodeContext *bytecodeContext;
     MAREA_BytecodeModule *bytecodeModule;
     const MAREA_Byte *bytes;
@@ -55,14 +56,14 @@ MAREA_Boolean MareaBcDriverCompile(const char *inputPath, const char *outputPath
         return MAREA_BOOLEAN_FALSE;
     }
 
-    succeeded = MareaFrontendLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule);
+    succeeded = MareaFrontendLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule, &registry);
 
     if (!succeeded) {
         MAREA_ArenaDestroy(arena);
         return MAREA_BOOLEAN_FALSE;
     }
 
-    if (MAREA_BytecodeContextCreate(arena, sink, &bytecodeContext) != MAREA_BYTECODE_EXCEPT_SUCCESS || MAREA_BytecodeGenerate(bytecodeContext, irModule, &bytecodeModule) != MAREA_BYTECODE_EXCEPT_SUCCESS || MAREA_DiagnosticSinkGetErrorCount(sink) != 0) {
+    if (MAREA_BytecodeContextCreate(arena, sink, &bytecodeContext) != MAREA_BYTECODE_EXCEPT_SUCCESS || MAREA_BytecodeContextSetTypeRegistry(bytecodeContext, registry) != MAREA_BYTECODE_EXCEPT_SUCCESS || MAREA_BytecodeGenerate(bytecodeContext, irModule, &bytecodeModule) != MAREA_BYTECODE_EXCEPT_SUCCESS || MAREA_DiagnosticSinkGetErrorCount(sink) != 0) {
         MareaDiagnosticPrinterPrint(sink, errorStream);
         MAREA_ArenaDestroy(arena);
         return MAREA_BOOLEAN_FALSE;
@@ -302,7 +303,7 @@ MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libra
         return MAREA_BOOLEAN_FALSE;
     }
 
-    result = MareaFrontendLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule);
+    result = MareaFrontendLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule, NULL);
 
     if (result) {
         if (MAREA_IrModuleDump(arena, irModule, &text, &textLength) != MAREA_IR_EXCEPT_SUCCESS) {
@@ -316,13 +317,4 @@ MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libra
 
     MAREA_ArenaDestroy(arena);
     return result;
-}
-
-void MareaBcDriverListSettings(MAREA_SemaSettings settings, FILE *outStream)
-{
-    MAREA_IntegerSize index;
-
-    for (index = 0; index < settings.count; index = index + 1) {
-        fprintf(outStream, "%s=%s\n", settings.pairs[index].name, settings.pairs[index].value);
-    }
 }

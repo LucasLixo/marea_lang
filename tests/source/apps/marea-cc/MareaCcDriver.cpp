@@ -101,32 +101,50 @@ TEST(MareaCcDriver, DetectCompilerFindsOneOnThisMachine)
     std::free(compilerPath);
 }
 
-TEST(MareaCcDriver, ListSettingsPrintsEveryPair)
+TEST(MareaCcDriver, GenerateCAcceptsARequireOfAShippedLibrary)
 {
-    MAREA_SemaSetting pairs[2] = {
-        { reinterpret_cast<const MAREA_Character8 *>("DEBUG"), reinterpret_cast<const MAREA_Character8 *>("true") },
-        { reinterpret_cast<const MAREA_Character8 *>("LEVEL"), reinterpret_cast<const MAREA_Character8 *>("3") },
-    };
-    MAREA_SemaSettings settings{};
-    settings.pairs = pairs;
-    settings.count = 2;
+    GTEST_COUT << "Validating marea-cc checks a require of marea.array with the default library mask." << std::endl;
 
-    const std::string outputPath = MAREA_scratchPath("-settings.txt");
-    std::FILE *outFile = std::fopen(outputPath.c_str(), "wb");
-    ASSERT_NE(outFile, nullptr);
+    MAREA_SemaTarget target{};
+    MareaTargetDescriptionDetectHost(&target);
 
-    MareaCcDriverListSettings(settings, outFile);
-    std::fclose(outFile);
+    const std::filesystem::path PREVIOUS_DIRECTORY = std::filesystem::current_path();
 
-    std::FILE *readBack = std::fopen(outputPath.c_str(), "rb");
-    ASSERT_NE(readBack, nullptr);
-    char contents[256] = { 0 };
-    std::size_t read = std::fread(contents, 1, sizeof(contents) - 1, readBack);
-    contents[read] = '\0';
-    std::fclose(readBack);
+    std::filesystem::current_path(::testing::TempDir());
 
-    ASSERT_NE(std::string(contents).find("DEBUG=true"), std::string::npos);
-    ASSERT_NE(std::string(contents).find("LEVEL=3"), std::string::npos);
+    std::FILE *source = std::fopen("marea_cc_array.marea", "wb");
+
+    ASSERT_NE(source, nullptr) << "The source of the test must open.";
+
+    std::fputs("namespace marea_cc_array;\nrequire marea.array;\nfunction first(): sinteger32\n    local values: marea.array.Array<sinteger32, 4> = marea.array.Array<sinteger32, 4>{ 1, 2, 3, 4 };\n    return values[0];\nend\n", source);
+    std::fclose(source);
+
+    EXPECT_TRUE(MareaCcDriverGenerateC("marea_cc_array.marea", "marea_cc_array.c", MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, stderr)) << "A require of an enabled shipped library must check.";
+
+    std::filesystem::current_path(PREVIOUS_DIRECTORY);
+}
+
+TEST(MareaCcDriver, RunCommandReportsOutOfMemoryForAMissingCommand)
+{
+    GTEST_COUT << "Validating a command that could not be built is out of memory, not a compiler exit code." << std::endl;
+
+    std::FILE *errorStream{ std::tmpfile() };
+
+    ASSERT_NE(errorStream, nullptr) << "The error stream of the test must open.";
+
+    EXPECT_FALSE(MareaCcDriverRunCommand(nullptr, errorStream)) << "A missing command must fail.";
+
+    char buffer[256]{};
+
+    std::rewind(errorStream);
+
+    const bool READ{ std::fgets(buffer, sizeof(buffer), errorStream) != nullptr };
+
+    std::fclose(errorStream);
+
+    ASSERT_TRUE(READ) << "The failure must print a message.";
+
+    EXPECT_STREQ(buffer, "error: out of memory\n") << "The message must say out of memory.";
 }
 
 #if defined(__linux__)

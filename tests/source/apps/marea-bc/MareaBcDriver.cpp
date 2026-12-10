@@ -165,34 +165,6 @@ TEST_F(MareaBcDriverExamplesTest, DumpIrPrintsTheModuleHeader)
     ASSERT_NE(std::string(firstLine).find("MODULE"), std::string::npos);
 }
 
-TEST(MareaBcDriver, ListSettingsPrintsEveryPair)
-{
-    MAREA_SemaSetting pairs[2] = {
-        { reinterpret_cast<const MAREA_Character8 *>("DEBUG"), reinterpret_cast<const MAREA_Character8 *>("true") },
-        { reinterpret_cast<const MAREA_Character8 *>("LEVEL"), reinterpret_cast<const MAREA_Character8 *>("3") },
-    };
-    MAREA_SemaSettings settings{};
-    settings.pairs = pairs;
-    settings.count = 2;
-
-    const std::string outputPath = MAREA_scratchPath("-settings.txt");
-    std::FILE *outFile = std::fopen(outputPath.c_str(), "wb");
-    ASSERT_NE(outFile, nullptr);
-
-    MareaBcDriverListSettings(settings, outFile);
-    std::fclose(outFile);
-
-    std::FILE *readBack = std::fopen(outputPath.c_str(), "rb");
-    ASSERT_NE(readBack, nullptr);
-    char contents[256] = { 0 };
-    std::size_t read = std::fread(contents, 1, sizeof(contents) - 1, readBack);
-    contents[read] = '\0';
-    std::fclose(readBack);
-
-    ASSERT_NE(std::string(contents).find("DEBUG=true"), std::string::npos);
-    ASSERT_NE(std::string(contents).find("LEVEL=3"), std::string::npos);
-}
-
 TEST(MareaBcDriver, DumpIrGivesTheBuildSettingsToSema)
 {
     MAREA_SemaTarget target{};
@@ -224,6 +196,29 @@ TEST(MareaBcDriver, DumpIrGivesTheBuildSettingsToSema)
 
     std::fclose(outFile);
     std::filesystem::current_path(previousDirectory);
+}
+
+TEST(MareaBcDriver, CompileAcceptsARequireOfAShippedLibrary)
+{
+    GTEST_COUT << "Validating marea-bc checks a require of marea.array with the default library mask." << std::endl;
+
+    MAREA_SemaTarget target{};
+    MareaTargetDescriptionDetectHost(&target);
+
+    const std::filesystem::path PREVIOUS_DIRECTORY = std::filesystem::current_path();
+
+    std::filesystem::current_path(::testing::TempDir());
+
+    std::FILE *source = std::fopen("marea_bc_array.marea", "wb");
+
+    ASSERT_NE(source, nullptr) << "The source of the test must open.";
+
+    std::fputs("namespace marea_bc_array;\nrequire marea.array;\nfunction first(): sinteger32\n    local values: marea.array.Array<sinteger32, 4> = marea.array.Array<sinteger32, 4>{ 1, 2, 3, 4 };\n    return values[0];\nend\n", source);
+    std::fclose(source);
+
+    EXPECT_TRUE(MareaBcDriverCompile("marea_bc_array.marea", "marea_bc_array.mbc", MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, stderr)) << "A require of an enabled shipped library must check.";
+
+    std::filesystem::current_path(PREVIOUS_DIRECTORY);
 }
 
 #if defined(__linux__)

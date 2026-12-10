@@ -34,13 +34,14 @@ static const char MAREA_CC_STUB_MAIN[] = "\nint main(void)\n{\n    return 0;\n}\
 static MAREA_Boolean MareaCcDriverGenerateText(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, MAREA_Arena *arena, MAREA_DiagnosticSink *sink, FILE *errorStream, const MAREA_Character8 **outText, MAREA_IntegerSize *outLength)
 {
     const MAREA_IrNode *irModule;
+    const MAREA_TypeRegistry *registry;
     MAREA_CgenContext *cgenContext;
 
-    if (!MareaFrontendLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule)) {
+    if (!MareaFrontendLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule, &registry)) {
         return MAREA_BOOLEAN_FALSE;
     }
 
-    if (MAREA_CgenContextCreate(arena, sink, &cgenContext) != MAREA_CGEN_EXCEPT_SUCCESS) {
+    if (MAREA_CgenContextCreate(arena, sink, &cgenContext) != MAREA_CGEN_EXCEPT_SUCCESS || MAREA_CgenContextSetTypeRegistry(cgenContext, registry) != MAREA_CGEN_EXCEPT_SUCCESS) {
         fprintf(errorStream, "error: cannot create the cgen context\n");
         return MAREA_BOOLEAN_FALSE;
     }
@@ -277,6 +278,31 @@ MAREA_Boolean MareaCcDriverDetectCompiler(char **outPath)
     return MAREA_BOOLEAN_FALSE;
 }
 
+// INFO: a null command is a command that could not be built, and system gives -1 when it cannot start the shell.
+MAREA_Boolean MareaCcDriverRunCommand(const char *command, FILE *errorStream)
+{
+    int compilerResult;
+
+    if (command == NULL) {
+        fprintf(errorStream, "error: out of memory\n");
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    compilerResult = system(command);
+
+    if (compilerResult == -1) {
+        fprintf(errorStream, "error: cannot start the C compiler\n");
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    if (compilerResult != 0) {
+        fprintf(errorStream, "error: the C compiler failed (exit %d)\n", MareaCcDriverExitCode(compilerResult));
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    return MAREA_BOOLEAN_TRUE;
+}
+
 MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath, MareaCcEmitMode emit, const char *ccOverride, const char *cflags, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *errorStream)
 {
     MAREA_Arena *arena;
@@ -287,7 +313,7 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
     char *detectedCompiler;
     const char *compilerPath;
     char *command;
-    int compilerResult;
+    MAREA_Boolean succeeded;
 
     if (emit == MAREA_CC_EMIT_C) {
         return MareaCcDriverGenerateC(inputPath, outputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, errorStream);
@@ -342,26 +368,12 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
 
     command = MareaCcDriverBuildCommand(compilerPath, cflags, temporaryPath, outputPath, emit);
 
-    compilerResult = command != NULL ? system(command) : -1;
+    succeeded = MareaCcDriverRunCommand(command, errorStream);
 
     free(command);
     free(detectedCompiler);
     remove(temporaryPath);
     free(temporaryPath);
 
-    if (compilerResult != 0) {
-        fprintf(errorStream, "error: the C compiler failed (exit %d)\n", MareaCcDriverExitCode(compilerResult));
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    return MAREA_BOOLEAN_TRUE;
-}
-
-void MareaCcDriverListSettings(MAREA_SemaSettings settings, FILE *outStream)
-{
-    MAREA_IntegerSize index;
-
-    for (index = 0; index < settings.count; index = index + 1) {
-        fprintf(outStream, "%s=%s\n", settings.pairs[index].name, settings.pairs[index].value);
-    }
+    return succeeded;
 }
