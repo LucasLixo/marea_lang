@@ -20,3 +20,9 @@ add_library(marea-shared STATIC ${MAREA_APPS_SHARED_SOURCES})
 target_include_directories(marea-shared PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/internal")
 
 target_link_libraries(marea-shared PUBLIC marea::include marea::base marea::lex marea::parse marea::sema marea::ir marea::bytecode)
+
+# INFO: marea.math is optional (MAREA_OPTION_TARGET_MATH), so the tools register it only when its target exists.
+if(TARGET marea::math)
+    target_link_libraries(marea-shared PUBLIC marea::math)
+    target_compile_definitions(marea-shared PRIVATE MAREA_APPS_HAS_MATH_LIBRARY)
+endif()

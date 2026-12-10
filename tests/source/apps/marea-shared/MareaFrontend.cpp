@@ -3,9 +3,68 @@
 
 #include "tests/dependencies.hpp"
 
+#include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <string>
 
 #include "MareaFrontend.h"
+#include "MareaTargetDescription.h"
+
+namespace
+{
+    struct MareaFrontendRun
+    {
+        bool succeeded{ false };
+        std::string errors;
+    };
+
+    MareaFrontendRun MAREA_lowerSource(const std::string &stem, const std::string &body, MAREA_LibraryMask mask)
+    {
+        MareaFrontendRun run{};
+        MAREA_SemaTarget target{};
+        MAREA_Arena *arena{ nullptr };
+        MAREA_DiagnosticSink *sink{ nullptr };
+        const MAREA_IrNode *module{ nullptr };
+
+        MareaTargetDescriptionDetectHost(&target);
+
+        const std::filesystem::path previousDirectory{ std::filesystem::current_path() };
+
+        std::filesystem::current_path(::testing::TempDir());
+
+        const std::string path{ stem + ".marea" };
+        std::FILE *source{ std::fopen(path.c_str(), "wb") };
+
+        if (source != nullptr) {
+            std::fputs(("namespace " + stem + ";\n" + body).c_str(), source);
+            std::fclose(source);
+        }
+
+        std::FILE *errorStream{ std::tmpfile() };
+
+        if ((source != nullptr) && (errorStream != nullptr) && (MAREA_ArenaCreate(0, &arena) == MAREA_ARENA_EXCEPT_SUCCESS) && (MAREA_DiagnosticSinkCreate(arena, &sink) == MAREA_DIAGNOSTIC_EXCEPT_SUCCESS)) {
+            run.succeeded = (MareaFrontendLowerToIr(path.c_str(), mask, MAREA_SemaSettings{}, &target, nullptr, 0, arena, sink, errorStream, &module, nullptr) == MAREA_BOOLEAN_TRUE);
+        }
+
+        if (errorStream != nullptr) {
+            char buffer[256];
+
+            std::rewind(errorStream);
+
+            while (std::fgets(buffer, sizeof(buffer), errorStream) != nullptr) {
+                run.errors += buffer;
+            }
+
+            std::fclose(errorStream);
+        }
+
+        MAREA_ArenaDestroy(arena);
+        std::filesystem::current_path(previousDirectory);
+
+        return run;
+    }
+} // namespace
 
 TEST(MareaFrontend, DirectoryOfReturnsThePartBeforeTheLastSlash)
 {
@@ -34,3 +93,27 @@ TEST(MareaFrontend, DirectoryOfAFileAtTheRootIsTheRoot)
 
     std::free(root);
 }
+
+TEST(MareaFrontend, LowerToIrRegistersTheShippedArrayLibrary)
+{
+    GTEST_COUT << "Validating a require of marea.array checks with the default library mask." << std::endl;
+
+    const MareaFrontendRun RUN{ MAREA_lowerSource("marea_frontend_array", "require marea.array;\nfunction first(): sinteger32\n    local values: marea.array.Array<sinteger32, 4> = marea.array.Array<sinteger32, 4>{ 1, 2, 3, 4 };\n    return values[0];\nend\n", MAREA_LIBRARY_MASK_DEFAULT) };
+
+    EXPECT_TRUE(RUN.succeeded) << "The source must check. Diagnostics: " << RUN.errors;
+
+    EXPECT_EQ(RUN.errors, "") << "The check must print no diagnostic.";
+}
+
+#if defined(MAREA_TESTS_HAS_MATH_LIBRARY)
+TEST(MareaFrontend, LowerToIrRegistersTheShippedMathLibrary)
+{
+    GTEST_COUT << "Validating a require of marea.math checks with the default library mask." << std::endl;
+
+    const MareaFrontendRun RUN{ MAREA_lowerSource("marea_frontend_math", "require marea.math;\nfunction run()\nend\n", MAREA_LIBRARY_MASK_DEFAULT) };
+
+    EXPECT_TRUE(RUN.succeeded) << "The source must check. Diagnostics: " << RUN.errors;
+
+    EXPECT_EQ(RUN.errors, "") << "The check must print no diagnostic.";
+}
+#endif

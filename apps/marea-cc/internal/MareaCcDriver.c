@@ -34,13 +34,14 @@ static const char MAREA_CC_STUB_MAIN[] = "\nint main(void)\n{\n    return 0;\n}\
 static MAREA_Boolean MareaCcDriverGenerateText(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, MAREA_Arena *arena, MAREA_DiagnosticSink *sink, FILE *errorStream, const MAREA_Character8 **outText, MAREA_IntegerSize *outLength)
 {
     const MAREA_IrNode *irModule;
+    const MAREA_TypeRegistry *registry;
     MAREA_CgenContext *cgenContext;
 
-    if (!MareaFrontendLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule)) {
+    if (!MareaFrontendLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule, &registry)) {
         return MAREA_BOOLEAN_FALSE;
     }
 
-    if (MAREA_CgenContextCreate(arena, sink, &cgenContext) != MAREA_CGEN_EXCEPT_SUCCESS) {
+    if (MAREA_CgenContextCreate(arena, sink, &cgenContext) != MAREA_CGEN_EXCEPT_SUCCESS || MAREA_CgenContextSetTypeRegistry(cgenContext, registry) != MAREA_CGEN_EXCEPT_SUCCESS) {
         fprintf(errorStream, "error: cannot create the cgen context\n");
         return MAREA_BOOLEAN_FALSE;
     }

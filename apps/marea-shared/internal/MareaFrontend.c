@@ -13,6 +13,7 @@
 #include "MareaDiagnosticPrinter.h"
 #include "MareaFileIo.h"
 #include "MareaImportResolver.h"
+#include "MareaShippedLibraries.h"
 
 char *MareaFrontendDirectoryOf(const char *path)
 {
@@ -60,7 +61,7 @@ MAREA_LexExcept MareaFrontendLexFile(MAREA_Arena *arena, MAREA_DiagnosticSink *s
     return MAREA_LexTokenize(lexContext, source, sourceLength, outTokens);
 }
 
-MAREA_Boolean MareaFrontendLowerToIr(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, MAREA_Arena *arena, MAREA_DiagnosticSink *sink, FILE *errorStream, const MAREA_IrNode **outIrModule)
+MAREA_Boolean MareaFrontendLowerToIr(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, MAREA_Arena *arena, MAREA_DiagnosticSink *sink, FILE *errorStream, const MAREA_IrNode **outIrModule, const MAREA_TypeRegistry **outRegistry)
 {
     const MAREA_Character8 *source;
     MAREA_IntegerSize sourceLength;
@@ -70,6 +71,7 @@ MAREA_Boolean MareaFrontendLowerToIr(const char *inputPath, MAREA_LibraryMask li
     MAREA_TypeRegistry *registry;
     MareaImportResolverState resolverState;
     MAREA_SemaImportResolver *resolver;
+    MAREA_SemaImportResolver *requireResolver;
     MAREA_SemaContext *semaContext;
     const MAREA_SemaTypedNode *typedRoot;
     MAREA_IrContext *irContext;
@@ -95,6 +97,16 @@ MAREA_Boolean MareaFrontendLowerToIr(const char *inputPath, MAREA_LibraryMask li
         return MAREA_BOOLEAN_FALSE;
     }
 
+    if (!MareaShippedLibrariesRegister(registry, errorStream)) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    // INFO: a require asks the registry of the shipped libraries; an import asks the files of the project.
+    if (MAREA_SemaImportResolverCreate(arena, MareaShippedLibrariesResolve, registry, &requireResolver) != MAREA_SEMA_IMPORT_RESOLVER_EXCEPT_SUCCESS) {
+        fprintf(errorStream, "error: cannot create the require resolver\n");
+        return MAREA_BOOLEAN_FALSE;
+    }
+
     primaryDirectory = MareaFrontendDirectoryOf(inputPath);
     MareaImportResolverInit(&resolverState, arena, sink, includeDirectories, includeDirectoryCount, (const MAREA_Character8 *)primaryDirectory);
 
@@ -110,7 +122,7 @@ MAREA_Boolean MareaFrontendLowerToIr(const char *inputPath, MAREA_LibraryMask li
         return MAREA_BOOLEAN_FALSE;
     }
 
-    if (MAREA_SemaContextSetTypeRegistry(semaContext, registry) != MAREA_SEMA_EXCEPT_SUCCESS || MAREA_SemaContextSetTarget(semaContext, target) != MAREA_SEMA_EXCEPT_SUCCESS || MAREA_SemaContextSetSettings(semaContext, &settings) != MAREA_SEMA_EXCEPT_SUCCESS) {
+    if (MAREA_SemaContextSetTypeRegistry(semaContext, registry) != MAREA_SEMA_EXCEPT_SUCCESS || MAREA_SemaContextSetRequireResolver(semaContext, requireResolver) != MAREA_SEMA_EXCEPT_SUCCESS || MAREA_SemaContextSetTarget(semaContext, target) != MAREA_SEMA_EXCEPT_SUCCESS || MAREA_SemaContextSetSettings(semaContext, &settings) != MAREA_SEMA_EXCEPT_SUCCESS) {
         free(primaryDirectory);
         fprintf(errorStream, "error: cannot configure the sema context\n");
         return MAREA_BOOLEAN_FALSE;
@@ -133,6 +145,10 @@ MAREA_Boolean MareaFrontendLowerToIr(const char *inputPath, MAREA_LibraryMask li
     if (MAREA_IrContextCreate(arena, sink, &irContext) != MAREA_IR_EXCEPT_SUCCESS || MAREA_IrLowerCompilationUnit(irContext, typedRoot, outIrModule) != MAREA_IR_EXCEPT_SUCCESS || MAREA_DiagnosticSinkGetErrorCount(sink) != 0) {
         MareaDiagnosticPrinterPrint(sink, errorStream);
         return MAREA_BOOLEAN_FALSE;
+    }
+
+    if (outRegistry != NULL) {
+        *outRegistry = registry;
     }
 
     return MAREA_BOOLEAN_TRUE;

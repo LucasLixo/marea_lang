@@ -129,6 +129,29 @@ TEST(MareaCcDriver, ListSettingsPrintsEveryPair)
     ASSERT_NE(std::string(contents).find("LEVEL=3"), std::string::npos);
 }
 
+TEST(MareaCcDriver, GenerateCAcceptsARequireOfAShippedLibrary)
+{
+    GTEST_COUT << "Validating marea-cc checks a require of marea.array with the default library mask." << std::endl;
+
+    MAREA_SemaTarget target{};
+    MareaTargetDescriptionDetectHost(&target);
+
+    const std::filesystem::path previousDirectory = std::filesystem::current_path();
+
+    std::filesystem::current_path(::testing::TempDir());
+
+    std::FILE *source = std::fopen("marea_cc_array.marea", "wb");
+
+    ASSERT_NE(source, nullptr) << "The source of the test must open.";
+
+    std::fputs("namespace marea_cc_array;\nrequire marea.array;\nfunction first(): sinteger32\n    local values: marea.array.Array<sinteger32, 4> = marea.array.Array<sinteger32, 4>{ 1, 2, 3, 4 };\n    return values[0];\nend\n", source);
+    std::fclose(source);
+
+    EXPECT_TRUE(MareaCcDriverGenerateC("marea_cc_array.marea", "marea_cc_array.c", MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, stderr)) << "A require of an enabled shipped library must check.";
+
+    std::filesystem::current_path(previousDirectory);
+}
+
 #if defined(__linux__)
 TEST_F(MareaCcDriverExamplesTest, CompileFailsWhenTheTemporaryFileCannotBeWritten)
 {
