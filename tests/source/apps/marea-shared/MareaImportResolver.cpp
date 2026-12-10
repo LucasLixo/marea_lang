@@ -127,11 +127,12 @@ TEST_F(MareaImportResolverTest, AFileWithALexOrParseErrorIsFoundNotMissing)
 
         MAREA_SemaImportResult result{ MAREA_SEMA_IMPORT_RESULT_NOT_FOUND };
         const MAREA_AstNode *root{ nullptr };
+        const MAREA_IntegerSize ERRORS_BEFORE{ MAREA_DiagnosticSinkGetErrorCount(sink) };
 
         MareaImportResolverResolve(&state, reinterpret_cast<const MAREA_Character8 *>(file[0]), static_cast<MAREA_IntegerSize>(strlen(file[0])), &result, &root);
 
         EXPECT_EQ(result, MAREA_SEMA_IMPORT_RESULT_FOUND) << "A broken file that exists must be found: " << file[0];
 
-        EXPECT_NE(MAREA_DiagnosticSinkGetErrorCount(sink), static_cast<MAREA_IntegerSize>(0)) << "The broken file must give its own diagnostic: " << file[0];
+        EXPECT_GT(MAREA_DiagnosticSinkGetErrorCount(sink), ERRORS_BEFORE) << "The broken file must give its own diagnostic: " << file[0];
     }
 }
