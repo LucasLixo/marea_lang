@@ -121,6 +121,10 @@ The scalars are `int8_t` to `int64_t`, `uint8_t` to `uint64_t`, `float`, `double
   `size`, `max_size` and `empty` are constants, `front` and `back` copy an end, `fill`, `filled` and
   `swap` are loops or whole copies.
   A later entry of a literal for the same element destroys the value that the earlier one stored.
+- **String.** `marea_rt_string`, a structure of `const char *data` and `size_t length` that is passed and returned
+  by value and has no destroy. The bytes of a literal are decoded with the escapes of the lexer, as in the bytecode, into
+  a `static const unsigned char` array, which has no length limit, with one NUL that the length does not count.
+  `==` and `!=` compare the lengths and then the bytes. A string has no order.
 - **Raw pointer.** A type whose descriptor has the raw pointer role is a `uint64_t` address, with the rules of the vm
   (see [marea-bytecode.md](../bytecode/marea-bytecode.md), "Raw pointers"). An element `p[i]` is the one member of a
   packed struct that may alias, so an address with no alignment and a read as another type move the same bytes as the
@@ -174,6 +178,9 @@ wrapper that `MAREA_HOST_FUNCTION` makes for the registry), and a header of the 
 - A primitive passes by value and a composite value by address (`(void *)&x`). A structure result
   comes back through a zeroed value that is passed last. A primitive result is converted to the type
   that sema gave the call.
+- A `string` argument passes by value as a `MAREA_HostString`, so the C function that
+  `MAREA_HOST_VALUE(string)` declares takes it. The header of the context brings that type
+  (`marea/base/MAREAHostFunction.h`). A host call that gives a string is `UNSUPPORTED_TYPE`.
 - A name with no answer runs its arguments and then traps `HOST_FUNCTION_MISSING`.
 - A function that takes a `MAREA_HostContext *` (its `contextPosition`) gets a context that the
   generated code makes on its stack with `MAREA_HostContextInitialize`, with the allocator hooks of
@@ -199,22 +206,21 @@ parameters is called with the same sample values, eight rows (one call when it t
 test compares the trap of each call, the value when there is no trap (two NaN values are equal) and
 the log of the host functions.
 
-Of 317 accept items, 241 have a function with a result: 100 run on both backends (396 calls) and 136
+Of 326 accept items, 241 have a function with a result: 102 run on both backends (405 calls) and 132
 are excluded, each with a reason in the table of the test. The test checks every line both ways, so a
-line that no longer holds fails. The 71 excluded items that cgen writes are still compiled. Five items
-whose functions take only composites are compiled and not run.
+line that no longer holds fails. The 73 excluded items that cgen writes are still compiled. Seven items
+whose functions take only composites or give a string are compiled and not run.
 
 | Items | Reason | cgen writes it |
 |---|---|---|
-| 55 | the vm takes and returns no structure between functions | yes |
+| 57 | the vm takes and returns no structure between functions | yes |
 | 9 | the vm holds no enum value | yes |
 | 6 | the vm runs no construct and no destroy operator | yes |
 | 1 | the vm reads no constant of a structure type | yes |
-| 36 | a library type that no registry describes (an owner, a pointer, a view, a task, a C library) | no |
-| 11 | a string | no |
-| 4 | a call of a C function that no signature types and no host registers | no |
-| 2 | a character | no |
-| 2 | a function type value | no |
+| 37 | a library type that no registry describes (an owner, a pointer, a view, a task, a C library) | no |
+| 6 | a call of a C function that no signature types and no host registers | no |
+| 3 | a character | no |
+| 3 | a function type value | no |
 | 4 | a `with` block | no |
 | 1 | a generic structure, which the ir does not instantiate | no |
 | 1 | an operator or a method of a library array | no |
@@ -235,13 +241,15 @@ the backend computes the offsets.
 | Code | Name | Example |
 |---|---|---|
 | 7001 | UNSUPPORTED_CONSTRUCT | A `with` block, the handle of a spawn, a construct operator that cannot be told apart, a macro of a library, a built-in other than `convert`, a call of a function that is not written. |
-| 7002 | UNSUPPORTED_TYPE | A string or a character, a structure with no layout, a library type that is no registered array, vector, tuple or raw pointer, an operator on a raw pointer, a partition part used as a value. |
+| 7002 | UNSUPPORTED_TYPE | A character, an order of two strings, a host call that gives a string, a structure with no layout, a library type that is no registered array, vector, tuple or raw pointer, an operator on a raw pointer, a partition part used as a value. |
 | 7003 | UNRESOLVED_NAME | A call into another module, a name that is no local, parameter, constant or function. |
 | 7004 | UNTYPED_OPERAND | A host call that no signature types used as a value, or an argument of a host call with no type. |
 
 ## Gaps
 
-- Not written: strings, characters, function values, generic structures, library types other than a
+- A `string` has no order, a host call cannot give one, and a structure or an enum that holds one is not written,
+  since sema does not measure it.
+- Not written: characters, function values, generic structures, library types other than a
   registered array, vector, tuple or raw pointer (and a raw pointer reaches a number or a `boolean` only), operators and methods of a library, `with`, user operators (the ir calls no
   function for them), `size_of`, `align_of`, macros other than `build_value!`, the handle of a spawn,
   the value of a partition part and a call into another module.
