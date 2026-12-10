@@ -721,7 +721,8 @@ rule 3020 owns. A nested partition has its own scan, so a write in its body to a
 
 **Control flow.** A function with a return type ends every path with `return value;`, through `if`,
 `elseif`, `else`, scope blocks and `switch`. A loop is never an ending path. `unreachable!()` and
-`compile_error!()` end a path. A `switch` over an enum names every variant or has a `default`.
+`compile_error!()` end a path. A `switch` over an enum names every variant or has a `default`. A `switch` over a
+`boolean` with no `default` ends a path when its cases name both `true` and `false`.
 
 **Result use.** A function with no result type has no value to give. `return value;` in it is `INVALID_RESULT_USE`
 (3054), reported at the statement. A call of a plain function of the file with no result type, by a bare name that no

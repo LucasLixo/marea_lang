@@ -458,3 +458,27 @@ TEST(MAREASemaControlFlow, SwitchOverAnExternalEnumIsStillExempt)
 
     EXPECT_TRUE(fixture.MAREA_semaCodes().empty()) << "An external type has no tree, so it must raise nothing.";
 }
+
+TEST(MAREASemaControlFlow, RepeatedValueOfConstantsWithAnAttributeIsRejected)
+{
+    GTEST_COUT << "Validating two constants with an attribute and one value raise DUPLICATE_SWITCH_ARM." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("#[visibility = public] constant A: sinteger32 = 1; #[visibility = public] constant B: sinteger32 = 1; function f(n: sinteger32): sinteger32 switch n case A then return 1; case B then return 2; default then return 3; end end"), Codes{ DUPLICATE_ARM }) << "Two constants of one value must raise DUPLICATE_SWITCH_ARM.";
+
+    EXPECT_EQ(MAREA_codesOf("#[visibility = public] constant A: sinteger32 = 1; function f(n: sinteger32): sinteger32 switch n case A then return 1; case 1 then return 2; default then return 3; end end"), Codes{ DUPLICATE_ARM }) << "A constant and a literal of one value must raise DUPLICATE_SWITCH_ARM.";
+
+    EXPECT_TRUE(MAREA_codesOf("#[visibility = public] constant A: sinteger32 = 1; function f(n: sinteger32): sinteger32 switch n case A then return 1; case 2 then return 2; default then return 3; end end").empty()) << "Two values must raise nothing.";
+}
+
+TEST(MAREASemaControlFlow, SwitchOverABooleanThatNamesTrueAndFalseReturns)
+{
+    GTEST_COUT << "Validating a switch over a boolean that names true and false ends every path." << std::endl;
+
+    EXPECT_TRUE(MAREA_codesOf("function f(flag: boolean): sinteger32 switch flag case true then return 1; case false then return 0; end end").empty()) << "A case for true and a case for false must raise nothing.";
+
+    EXPECT_TRUE(MAREA_codesOf("function f(flag: boolean): sinteger32 switch flag case true, false then return 1; end end").empty()) << "One arm that names true and false must raise nothing.";
+
+    EXPECT_EQ(MAREA_codesOf("function f(flag: boolean): sinteger32 switch flag case true then return 1; end end"), Codes{ MISSING_RETURN }) << "A case for true alone must raise MISSING_RETURN.";
+
+    EXPECT_EQ(MAREA_codesOf("function f(flag: boolean): sinteger32 switch flag case true then return 1; case false then local x: sinteger32 = 0; end end"), Codes{ MISSING_RETURN }) << "An arm that does not return must raise MISSING_RETURN.";
+}

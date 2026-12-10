@@ -36,6 +36,27 @@ namespace
 
         return program;
     }
+
+    std::vector<std::string> MAREA_messagesOf(const std::string &program)
+    {
+        MAREA_SemaFixture fixture([](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; });
+
+        if (fixture.MAREA_sema(program) != MAREA_SEMA_EXCEPT_SUCCESS) {
+            return { "<sema failed>" };
+        }
+
+        std::vector<std::string> messages;
+
+        for (MAREA_IntegerSize index = 0; index < MAREA_DiagnosticSinkGetCount(fixture.parser.lexer.sink); ++index) {
+            const MAREA_Diagnostic *diagnostic{ nullptr };
+
+            if (MAREA_DiagnosticSinkGetAt(fixture.parser.lexer.sink, index, &diagnostic) == MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) {
+                messages.emplace_back(MAREA_DiagnosticGetMessage(diagnostic));
+            }
+        }
+
+        return messages;
+    }
 } // namespace
 
 TEST(MAREASemaConstantCycle, SelfReferenceIsReportedOnce)
@@ -169,4 +190,11 @@ TEST(MAREASemaConstantCycle, QualifiedNamesAreFollowedThroughTheResolver)
     EXPECT_EQ(MAREA_codesWithOther("namespace other; constant B: sinteger32 = 2;", "namespace main; import other; constant A: sinteger32 = other.B;"), Codes{}) << "A qualified name with no cycle.";
 
     EXPECT_EQ(MAREA_codesWithOther("namespace other; constant B: sinteger32 = B;", "namespace main; import other; constant A: sinteger32 = other.B;"), Codes{}) << "A cycle of another file is not reported here.";
+}
+
+TEST(MAREASemaConstantCycle, ACycleOfAConstantWithAnAttributeNamesTheConstant)
+{
+    GTEST_COUT << "Validating that a cycle of a constant with an attribute names the constant, not the attribute." << std::endl;
+
+    EXPECT_EQ(MAREA_messagesOf("namespace main; #[visibility = public] constant A: sinteger32 = A;"), std::vector<std::string>{ "constant depends on itself: 'A'" }) << "The message must name the constant.";
 }
