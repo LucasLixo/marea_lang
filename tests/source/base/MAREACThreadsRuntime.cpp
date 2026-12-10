@@ -65,6 +65,21 @@ TEST(MAREACThreadsRuntime, CreateAndJoinGivesTheEntryResult)
     EXPECT_EQ(MAREA_HostContextGetTrap(&context), MAREA_HOST_TRAP_NONE) << "A clean create and join raises no trap.";
 }
 
+TEST(MAREACThreadsRuntime, JoinOfAZeroHandleIsOutOfRange)
+{
+    GTEST_COUT << "Validating a join of a header of zeros, which names no thread, is an error and not a crash." << std::endl;
+
+    MAREA_HostContext context{};
+
+    const MAREA_CThreadsThread thread{};
+
+    MAREA_Sinteger32 result{ 7 };
+
+    EXPECT_EQ(MAREA_CThreadsJoin(&context, thread, &result), MAREA_HOST_CONTEXT_EXCEPT_ERROR_OUT_OF_RANGE) << "A zero handle cannot be joined.";
+
+    EXPECT_EQ(result, 7) << "A refused join leaves the result as it was.";
+}
+
 TEST(MAREACThreadsRuntime, CreateWithANullEntryIsRejected)
 {
     GTEST_COUT << "Validating a null entry function is rejected, never silently started." << std::endl;

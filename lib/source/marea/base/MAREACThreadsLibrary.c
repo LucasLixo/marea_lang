@@ -35,8 +35,7 @@ static MAREA_Sinteger32 MAREA_CALL MAREA_G_CThreadsHostThreadJoin(MAREA_HostCont
 {
     MAREA_Sinteger32 result = MAREA_SINTEGER_32(0);
 
-    // INFO: a header of zeros names no thread, and the platform join of such a handle can crash.
-    if ((thread->handle == MAREA_UINTEGER_64(0)) || (MAREA_CThreadsJoin(context, *thread, &result) != MAREA_HOST_CONTEXT_EXCEPT_SUCCESS)) {
+    if (MAREA_CThreadsJoin(context, *thread, &result) != MAREA_HOST_CONTEXT_EXCEPT_SUCCESS) {
         MAREA_HostContextRaiseTrap(context, MAREA_HOST_TRAP_OUT_OF_MEMORY);
 
         return MAREA_SINTEGER_32(0);
