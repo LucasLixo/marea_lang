@@ -398,7 +398,8 @@ The range 5000 to 5999 is reserved for this stage. The messages are fixed texts 
   or that an array's count and element give its size. The layout comes from sema later.
 - A register number, a frame area and a code offset in a function are not checked against each other at build
   time by the binary and text readers; the `vm` stage bounds every register and jump target of its own accord
-  at run time instead, so a malformed module still cannot read or write past a frame.
+  at run time instead, so a malformed module still cannot read or write past a frame. The string index of
+  `load_string` and the blob index of `load_data_block` are checked the same way, by the `vm` at run time.
 - The byte order is little endian on every host: the writer and the reader compose the bytes one by one, so no host
   byte order is assumed. The build and the tests ran on Linux only.
 - A module is limited by the format to 2^32 - 1 strings, types, functions, blobs and instructions, and the writer
