@@ -7,12 +7,15 @@ task.output = "prefix"
 task.run_auto_install = true
 
 [tools]
-# Complete LLVM/Clang toolchain: clang, clang++, clang-format, clang-tidy, lld (linker), lldb (debugger), llvm-ar, llvm-nm, compiler-rt (sanitizers), etc.
+# LLVM/Clang toolchain: clang, clang++, lld (linker), llvm-ar and the sanitizer runtimes, one conda package per part.
 # This project never builds with GCC or another GPL-licensed compiler - clang/LLVM only, on every platform.
 "conda:llvm" = "latest"
 # conda-forge's llvm is a metapackage with no binaries: the archiver (llvm-ar, llvm-ranlib) comes from llvm-tools.
 "conda:llvm-tools" = "latest"
 "conda:clang" = "latest"
+# Formatter for the C and C++ sources: no package above ships its binary. Used by format:cpp-sources and
+# format:check-sources; a new major version can change the output, so move it on purpose.
+"conda:clang-format" = "23.1.7"
 # conda-forge splits the compiler drivers: "clang" only exposes the C driver, so clang++
 # (CXX below) needs this separate package too, or CMake's C++ detection fails at configure time.
 "conda:clangxx" = "latest"
