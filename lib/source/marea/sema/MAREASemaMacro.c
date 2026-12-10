@@ -26,21 +26,21 @@ typedef struct MAREA_G_MacroRule
 
 // INFO: line gives a uinteger32. include_bytes takes its type from the macro that the registry holds for marea.array, so its value is unknown here.
 static const MAREA_G_MacroRule MAREA_G_MACROS[] = {
-    { "assert", MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "debug_assert", MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "unreachable", MAREA_G_MACRO_SHAPE_NONE, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "compile_error", MAREA_G_MACRO_SHAPE_TEXT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "static_assert", MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "include_bytes", MAREA_G_MACRO_SHAPE_TEXT, MAREA_SEMA_MACRO_VALUE_UNKNOWN },
-    { "include_text", MAREA_G_MACRO_SHAPE_TEXT, MAREA_SEMA_MACRO_VALUE_STRING },
-    { "format", MAREA_G_MACRO_SHAPE_FORMAT, MAREA_SEMA_MACRO_VALUE_STRING },
-    { "print", MAREA_G_MACRO_SHAPE_FORMAT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "log", MAREA_G_MACRO_SHAPE_LEVEL_AND_FORMAT, MAREA_SEMA_MACRO_VALUE_NONE },
-    { "line", MAREA_G_MACRO_SHAPE_NONE, MAREA_SEMA_MACRO_VALUE_UINTEGER_32 },
-    { "file", MAREA_G_MACRO_SHAPE_NONE, MAREA_SEMA_MACRO_VALUE_STRING },
-    { "namespace", MAREA_G_MACRO_SHAPE_NONE, MAREA_SEMA_MACRO_VALUE_STRING },
+    { .name = "assert", .shape = MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "debug_assert", .shape = MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "unreachable", .shape = MAREA_G_MACRO_SHAPE_NONE, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "compile_error", .shape = MAREA_G_MACRO_SHAPE_TEXT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "static_assert", .shape = MAREA_G_MACRO_SHAPE_CONDITION_AND_TEXT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "include_bytes", .shape = MAREA_G_MACRO_SHAPE_TEXT, .value = MAREA_SEMA_MACRO_VALUE_UNKNOWN },
+    { .name = "include_text", .shape = MAREA_G_MACRO_SHAPE_TEXT, .value = MAREA_SEMA_MACRO_VALUE_STRING },
+    { .name = "format", .shape = MAREA_G_MACRO_SHAPE_FORMAT, .value = MAREA_SEMA_MACRO_VALUE_STRING },
+    { .name = "print", .shape = MAREA_G_MACRO_SHAPE_FORMAT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "log", .shape = MAREA_G_MACRO_SHAPE_LEVEL_AND_FORMAT, .value = MAREA_SEMA_MACRO_VALUE_NONE },
+    { .name = "line", .shape = MAREA_G_MACRO_SHAPE_NONE, .value = MAREA_SEMA_MACRO_VALUE_UINTEGER_32 },
+    { .name = "file", .shape = MAREA_G_MACRO_SHAPE_NONE, .value = MAREA_SEMA_MACRO_VALUE_STRING },
+    { .name = "namespace", .shape = MAREA_G_MACRO_SHAPE_NONE, .value = MAREA_SEMA_MACRO_VALUE_STRING },
     // INFO: build_value takes its type from its second argument, so MAREA_SemaMacroTypeOf types it and the value here is unknown.
-    { "build_value", MAREA_G_MACRO_SHAPE_BUILD_VALUE, MAREA_SEMA_MACRO_VALUE_UNKNOWN },
+    { .name = "build_value", .shape = MAREA_G_MACRO_SHAPE_BUILD_VALUE, .value = MAREA_SEMA_MACRO_VALUE_UNKNOWN },
 };
 
 // INFO: the log levels. The language docs do not list them, so this list is an assumption that the user must confirm.
@@ -111,13 +111,13 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ReportArgument(MAREA_SemaContext *con
 
     const MAREA_IntegerSize REST_LENGTH = strlen(rest);
 
-    if (NAME_LENGTH > (MAREA_INTEGER_SIZE_MAXIMUM - PREFIX_LENGTH - REST_LENGTH - MAREA_INTEGER_SIZE(3))) {
+    if (NAME_LENGTH > (((MAREA_INTEGER_SIZE_MAXIMUM - PREFIX_LENGTH) - REST_LENGTH) - MAREA_INTEGER_SIZE(3))) {
         return MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(context->arena, (PREFIX_LENGTH + NAME_LENGTH + REST_LENGTH + MAREA_INTEGER_SIZE(3)), MAREA_ALIGNOF(MAREA_Character8), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(context->arena, (((PREFIX_LENGTH + NAME_LENGTH) + REST_LENGTH) + MAREA_INTEGER_SIZE(3)), MAREA_ALIGNOF(MAREA_Character8), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
@@ -126,8 +126,8 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_ReportArgument(MAREA_SemaContext *con
     memcpy(message, PREFIX, PREFIX_LENGTH);
     memcpy((message + PREFIX_LENGTH), MAREA_AstNodeGetText(name), NAME_LENGTH);
     message[(PREFIX_LENGTH + NAME_LENGTH)] = '\'';
-    message[(PREFIX_LENGTH + NAME_LENGTH + MAREA_INTEGER_SIZE(1))] = ' ';
-    memcpy((message + PREFIX_LENGTH + NAME_LENGTH + MAREA_INTEGER_SIZE(2)), rest, (REST_LENGTH + MAREA_INTEGER_SIZE(1)));
+    message[((PREFIX_LENGTH + NAME_LENGTH) + MAREA_INTEGER_SIZE(1))] = ' ';
+    memcpy((((message + PREFIX_LENGTH) + NAME_LENGTH) + MAREA_INTEGER_SIZE(2)), rest, (REST_LENGTH + MAREA_INTEGER_SIZE(1)));
 
     MAREA_SemaReport(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_MACRO_ARGUMENT, position, message);
 
@@ -212,7 +212,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckFormat(MAREA_SemaContext *contex
         return MAREA_G_ReportArgument(context, MAREA_AstNodeGetPosition(text), name, "needs a string literal as the format text");
     }
 
-    if (MAREA_G_CountPlaceholders(text) != (COUNT - first - 1)) {
+    if (MAREA_G_CountPlaceholders(text) != ((COUNT - first) - 1)) {
         return MAREA_G_ReportArgument(context, MAREA_AstNodeGetPosition(text), name, "has a count of {} that differs from the count of values");
     }
 
@@ -267,8 +267,6 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckShape(MAREA_SemaContext *context
     }
 }
 
-// =========================================== build_value! ===========================================
-
 #define MAREA_G_BUILD_ARGUMENT_COUNT MAREA_INTEGER_SIZE(3)
 
 typedef enum MAREA_G_BuildKind
@@ -308,19 +306,19 @@ typedef struct MAREA_G_BuildPrimitive
 } MAREA_G_BuildPrimitive;
 
 static const MAREA_G_BuildPrimitive MAREA_G_BUILD_PRIMITIVES[] = {
-    { "boolean", MAREA_G_BUILD_KIND_BOOLEAN, 0 },
-    { "sinteger8", MAREA_G_BUILD_KIND_SIGNED, 8 },
-    { "sinteger16", MAREA_G_BUILD_KIND_SIGNED, 16 },
-    { "sinteger32", MAREA_G_BUILD_KIND_SIGNED, 32 },
-    { "sinteger64", MAREA_G_BUILD_KIND_SIGNED, 64 },
-    { "uinteger8", MAREA_G_BUILD_KIND_UNSIGNED, 8 },
-    { "uinteger16", MAREA_G_BUILD_KIND_UNSIGNED, 16 },
-    { "uinteger32", MAREA_G_BUILD_KIND_UNSIGNED, 32 },
-    { "uinteger64", MAREA_G_BUILD_KIND_UNSIGNED, 64 },
-    { "float32", MAREA_G_BUILD_KIND_FLOAT, 32 },
-    { "float64", MAREA_G_BUILD_KIND_FLOAT, 64 },
-    { "string", MAREA_G_BUILD_KIND_STRING, 0 },
-    { "character", MAREA_G_BUILD_KIND_CHARACTER, 0 },
+    { .name = "boolean", .kind = MAREA_G_BUILD_KIND_BOOLEAN, .bits = 0 },
+    { .name = "sinteger8", .kind = MAREA_G_BUILD_KIND_SIGNED, .bits = 8 },
+    { .name = "sinteger16", .kind = MAREA_G_BUILD_KIND_SIGNED, .bits = 16 },
+    { .name = "sinteger32", .kind = MAREA_G_BUILD_KIND_SIGNED, .bits = 32 },
+    { .name = "sinteger64", .kind = MAREA_G_BUILD_KIND_SIGNED, .bits = 64 },
+    { .name = "uinteger8", .kind = MAREA_G_BUILD_KIND_UNSIGNED, .bits = 8 },
+    { .name = "uinteger16", .kind = MAREA_G_BUILD_KIND_UNSIGNED, .bits = 16 },
+    { .name = "uinteger32", .kind = MAREA_G_BUILD_KIND_UNSIGNED, .bits = 32 },
+    { .name = "uinteger64", .kind = MAREA_G_BUILD_KIND_UNSIGNED, .bits = 64 },
+    { .name = "float32", .kind = MAREA_G_BUILD_KIND_FLOAT, .bits = 32 },
+    { .name = "float64", .kind = MAREA_G_BUILD_KIND_FLOAT, .bits = 64 },
+    { .name = "string", .kind = MAREA_G_BUILD_KIND_STRING, .bits = 0 },
+    { .name = "character", .kind = MAREA_G_BUILD_KIND_CHARACTER, .bits = 0 },
 };
 
 // INFO: every variant field of the enum needs a default, because no text from the build can give a value for a field (decision 53). A field has the name, the type and an optional default.
@@ -458,7 +456,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ReadIntegerText(const MAREA_Character8 *
 
 static MAREA_G_BuildValue MAREA_CALL MAREA_G_ConvertInteger(const MAREA_G_BuildType *type, const MAREA_Character8 *text, MAREA_IntegerSize length)
 {
-    MAREA_G_BuildValue value = { 0, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE };
+    MAREA_G_BuildValue value = { .integer = 0, .valid = MAREA_BOOLEAN_FALSE, .known = MAREA_BOOLEAN_FALSE, .boolean = MAREA_BOOLEAN_FALSE };
 
     MAREA_Boolean negative = MAREA_BOOLEAN_FALSE;
 
@@ -558,14 +556,14 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsOneCharacter(const MAREA_Character8 *t
 
     const MAREA_Uinteger8 LEAD = (MAREA_Uinteger8)text[0];
 
-    const MAREA_IntegerSize EXPECTED = ((LEAD & 0xE0U) == 0xC0U) ? 2 : (((LEAD & 0xF0U) == 0xE0U) ? 3 : (((LEAD & 0xF8U) == 0xF0U) ? 4 : 0));
+    const MAREA_IntegerSize EXPECTED = ((LEAD & MAREA_HEXADECIMAL(E0)) == MAREA_HEXADECIMAL(C0)) ? 2 : (((LEAD & MAREA_HEXADECIMAL(F0)) == MAREA_HEXADECIMAL(E0)) ? 3 : (((LEAD & MAREA_HEXADECIMAL(F8)) == MAREA_HEXADECIMAL(F0)) ? 4 : 0));
 
     if (EXPECTED != length) {
         return MAREA_BOOLEAN_FALSE;
     }
 
     for (MAREA_IntegerSize index = 1; index < length; ++index) {
-        if ((((MAREA_Uinteger8)text[index]) & 0xC0U) != 0x80U) {
+        if ((((MAREA_Uinteger8)text[index]) & MAREA_HEXADECIMAL(C0)) != MAREA_HEXADECIMAL(80)) {
             return MAREA_BOOLEAN_FALSE;
         }
     }
@@ -587,7 +585,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsCharacterText(const MAREA_Character8 *
 
 static MAREA_G_BuildValue MAREA_CALL MAREA_G_ConvertText(const MAREA_G_BuildType *type, const MAREA_Character8 *text, MAREA_IntegerSize length)
 {
-    MAREA_G_BuildValue value = { 0, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE, MAREA_BOOLEAN_FALSE };
+    MAREA_G_BuildValue value = { .integer = 0, .valid = MAREA_BOOLEAN_FALSE, .known = MAREA_BOOLEAN_FALSE, .boolean = MAREA_BOOLEAN_FALSE };
 
     switch (type->kind) {
     case MAREA_G_BUILD_KIND_BOOLEAN:
@@ -816,8 +814,6 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckBuildValue(MAREA_SemaContext *co
     return MAREA_G_ReportBuildValue(context, MAREA_AstNodeGetPosition(call), setting, &type, pair->value);
 }
 
-// ====================================== macros of a shipped library ======================================
-
 // INFO: what the name of a qualified call is: a registered macro, or not.
 typedef enum MAREA_G_ResolveStatus
 {
@@ -920,8 +916,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ExpandRegistered(const MAREA_SemaContext
     return descriptor->expand(&REQUEST, outCount);
 }
 
-// INFO: a macro whose result is an inline run of uinteger8 gives the bytes of the file that its argument names. Sema
-// knows no macro by name.
+// INFO: a macro whose result is an inline run of uinteger8 gives the bytes of the file that its argument names. Sema knows no macro by name.
 static MAREA_Boolean MAREA_CALL MAREA_G_GivesBytes(const MAREA_MacroDescriptor *descriptor)
 {
     const MAREA_TypeDescriptor *result = descriptor->resultType;
@@ -1038,14 +1033,12 @@ MAREA_SemaMacroType MAREA_CALL MAREA_SemaMacroTypeOf(const MAREA_SemaContext *co
     return type;
 }
 
-// INFO: the integer of an INTEGER_LITERAL type argument, decimal or 0x hexadecimal. It gives false for any other text.
+// INFO: the integer of an INTEGER_LITERAL type argument, in any base of the language. It gives false for any other node.
 static MAREA_Boolean MAREA_CALL MAREA_G_ReadCount(const MAREA_AstNode *literal, MAREA_IntegerSize *outCount)
 {
-    MAREA_Boolean negative = MAREA_BOOLEAN_FALSE;
-
     MAREA_Uinteger64 magnitude = 0;
 
-    if ((MAREA_AstNodeGetKind(literal) != MAREA_AST_KIND_INTEGER_LITERAL) || (MAREA_G_ReadIntegerText(MAREA_AstNodeGetText(literal), MAREA_AstNodeGetTextLength(literal), &negative, &magnitude) == MAREA_BOOLEAN_FALSE) || (negative == MAREA_BOOLEAN_TRUE) || (magnitude > MAREA_INTEGER_SIZE_MAXIMUM)) {
+    if ((MAREA_SemaReadIntegerLiteral(literal, &magnitude) == MAREA_BOOLEAN_FALSE) || (magnitude > MAREA_INTEGER_SIZE_MAXIMUM)) {
         return MAREA_BOOLEAN_FALSE;
     }
 
@@ -1087,6 +1080,11 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaMacroIncludedFile(const MAREA_SemaContext 
 
     if ((context->includeResolver == MAREA_NULLPTR) || (context->includeResolver->load == MAREA_NULLPTR) || (MAREA_SemaMacroResultOf(context, call, &descriptor, &count) == MAREA_BOOLEAN_FALSE) || (MAREA_G_GivesBytes(descriptor) == MAREA_BOOLEAN_FALSE) || (MAREA_G_LoadFile(context, MAREA_SemaChildAt(call, 1), count, &file) == MAREA_BOOLEAN_FALSE)) {
         return MAREA_SEMA_EXCEPT_SUCCESS;
+    }
+
+    // ERROR: a total that does not fit in MAREA_IntegerSize would allocate a small block and then copy past it.
+    if ((file.size > (MAREA_INTEGER_SIZE_MAXIMUM - sizeof(MAREA_SemaIncludedFile))) || (file.pathLength > ((MAREA_INTEGER_SIZE_MAXIMUM - sizeof(MAREA_SemaIncludedFile)) - file.size))) {
+        return MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
     MAREA_Null memory = MAREA_NULLPTR;

@@ -110,19 +110,13 @@ MAREA_BEGIN_EXTERN_C
         MAREA_SEMA_DIAGNOSTIC_CODE_UNRESOLVED_REQUIRE = MAREA_UINTEGER_32(3079),
         MAREA_SEMA_DIAGNOSTIC_CODE_AMBIGUOUS_NAMESPACE = MAREA_UINTEGER_32(3080),
         MAREA_SEMA_DIAGNOSTIC_CODE_RESERVED_NAMESPACE_ROOT = MAREA_UINTEGER_32(3081),
-        // INFO: an element type with no measured layout held by value (decision 28 of the 2026-11-24 plan,
-        // file 14_UB_C_BORDER.md): a registered type whose descriptor holds its type argument by value
-        // (hasIndexProtocol true, an array-shaped library type) needs that argument to have a measured
-        // layout.
+        // INFO: an element type with no measured layout held by value (decision 28 of the 2026-11-24 plan, file 14_UB_C_BORDER.md): a registered type whose descriptor holds its type argument by value (hasIndexProtocol true, an array-shaped library type) needs that argument to have a measured layout.
         MAREA_SEMA_DIAGNOSTIC_CODE_ELEMENT_WITHOUT_MEASURED_LAYOUT = MAREA_UINTEGER_32(3082),
-        // INFO: an explicit backend of marea.math that the target description or the compiler cannot give
-        // (decision 18 of the 2026-11-24 plan, file 17_BACKEND_ATTRIBUTE_WHEN.md). The plan proposed 3078 for it,
-        // but 3078 to 3082 were taken by the require work, so the next free number is used.
+        // INFO: an explicit backend of marea.math that the target description or the compiler cannot give (decision 18 of the 2026-11-24 plan, file 17_BACKEND_ATTRIBUTE_WHEN.md). The plan proposed 3078 for it, but 3078 to 3082 were taken by the require work, so the next free number is used.
         MAREA_SEMA_DIAGNOSTIC_CODE_BACKEND_UNAVAILABLE = MAREA_UINTEGER_32(3083),
         // INFO: the backend key written in a file whose namespace is not marea.math or below it.
         MAREA_SEMA_DIAGNOSTIC_CODE_ATTRIBUTE_NOT_ALLOWED_HERE = MAREA_UINTEGER_32(3084),
-        // INFO: a known key written at a place that the placement matrix of the plan (11_ATTRIBUTES_MAP.md,
-        // section 6) does not give it, and an export on a generic function.
+        // INFO: a known key written at a place that the placement matrix of the plan (11_ATTRIBUTES_MAP.md, section 6) does not give it, and an export on a generic function.
         MAREA_SEMA_DIAGNOSTIC_CODE_MISPLACED_ATTRIBUTE = MAREA_UINTEGER_32(3085),
         // INFO: a value that the build gives to build_value! and that does not fit the type of the call.
         MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_BUILD_VALUE = MAREA_UINTEGER_32(3086),
@@ -211,8 +205,7 @@ MAREA_BEGIN_EXTERN_C
     {
         MAREA_MacroIncludeSizeFunction size;
         MAREA_Null userData;
-        // INFO: gives the bytes of a file, whose number must be the one that size gives. May be null: include_bytes!
-        // is then checked by its size alone, and no backend can write its value.
+        // INFO: gives the bytes of a file, whose number must be the one that size gives. May be null: include_bytes! is then checked by its size alone, and no backend can write its value.
         MAREA_SemaIncludeLoadFunction load;
     } MAREA_SemaIncludeResolver;
 

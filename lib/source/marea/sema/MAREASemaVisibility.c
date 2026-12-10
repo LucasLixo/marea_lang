@@ -34,7 +34,7 @@ MAREA_SemaTypedAstExcept MAREA_CALL MAREA_SemaNamespaceOf(MAREA_SemaContext *con
 
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(context->arena, (entry->qualifierLength + NAME_LENGTH + MAREA_INTEGER_SIZE(1)), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(context->arena, ((entry->qualifierLength + NAME_LENGTH) + MAREA_INTEGER_SIZE(1)), MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_SEMA_TYPED_AST_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
@@ -44,10 +44,10 @@ MAREA_SemaTypedAstExcept MAREA_CALL MAREA_SemaNamespaceOf(MAREA_SemaContext *con
 
     joined[entry->qualifierLength] = '.';
 
-    memcpy((joined + entry->qualifierLength + MAREA_INTEGER_SIZE(1)), name, NAME_LENGTH);
+    memcpy(((joined + entry->qualifierLength) + MAREA_INTEGER_SIZE(1)), name, NAME_LENGTH);
 
     *outText = joined;
-    *outLength = (entry->qualifierLength + NAME_LENGTH + MAREA_INTEGER_SIZE(1));
+    *outLength = ((entry->qualifierLength + NAME_LENGTH) + MAREA_INTEGER_SIZE(1));
 
     return MAREA_SEMA_TYPED_AST_EXCEPT_SUCCESS;
 }
@@ -189,8 +189,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_ImportedDeclaration(const MAREA_S
     return ((*outRoot == MAREA_NULLPTR) || (entry->original == MAREA_NULLPTR)) ? MAREA_NULLPTR : MAREA_G_FindDeclaration(*outRoot, entry->original, entry->originalLength);
 }
 
-// INFO: the tree of the namespace that all the segments of a qualified type name but the last one stand for.
-// The file of the run reads its own aliases; another tree is read by a full path only.
+// INFO: the tree of the namespace that all the segments of a qualified type name but the last one stand for. The file of the run reads its own aliases; another tree is read by a full path only.
 static const MAREA_AstNode *MAREA_CALL MAREA_G_PrefixRoot(const MAREA_SemaContext *context, const MAREA_AstNode *name, const MAREA_AstNode *root)
 {
     const MAREA_IntegerSize COUNT = MAREA_AstNodeGetChildCount(name);
@@ -226,7 +225,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_PrefixRoot(const MAREA_SemaContex
         return MAREA_NULLPTR;
     }
 
-    return MAREA_SemaFoundRoot(context, joined, (joinedLength - MAREA_AstNodeGetTextLength(last) - MAREA_INTEGER_SIZE(1)));
+    return MAREA_SemaFoundRoot(context, joined, ((joinedLength - MAREA_AstNodeGetTextLength(last)) - MAREA_INTEGER_SIZE(1)));
 }
 
 // INFO: the declaration that one written type names, with no alias followed.

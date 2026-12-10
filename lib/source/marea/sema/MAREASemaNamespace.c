@@ -363,7 +363,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckNamespacePath(MAREA_SemaContext 
 
     MAREA_IntegerSize fileLength = strlen(file);
 
-    if ((fileLength >= MAREA_INTEGER_SIZE(6)) && (memcmp((file + fileLength - MAREA_INTEGER_SIZE(6)), ".marea", MAREA_INTEGER_SIZE(6)) == 0)) {
+    if ((fileLength >= MAREA_INTEGER_SIZE(6)) && (memcmp(((file + fileLength) - MAREA_INTEGER_SIZE(6)), ".marea", MAREA_INTEGER_SIZE(6)) == 0)) {
         fileLength -= MAREA_INTEGER_SIZE(6);
     }
 
@@ -420,7 +420,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_JoinDotted(MAREA_SemaContext *context
 {
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(context->arena, (headLength + tailLength + MAREA_INTEGER_SIZE(2)), MAREA_ALIGNOF(MAREA_Character8), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(context->arena, ((headLength + tailLength) + MAREA_INTEGER_SIZE(2)), MAREA_ALIGNOF(MAREA_Character8), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
@@ -430,12 +430,12 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_JoinDotted(MAREA_SemaContext *context
 
     joined[headLength] = '.';
 
-    memcpy((joined + headLength + MAREA_INTEGER_SIZE(1)), tail, tailLength);
+    memcpy(((joined + headLength) + MAREA_INTEGER_SIZE(1)), tail, tailLength);
 
-    joined[(headLength + tailLength + MAREA_INTEGER_SIZE(1))] = '\0';
+    joined[((headLength + tailLength) + MAREA_INTEGER_SIZE(1))] = '\0';
 
     *outText = joined;
-    *outLength = (headLength + tailLength + MAREA_INTEGER_SIZE(1));
+    *outLength = ((headLength + tailLength) + MAREA_INTEGER_SIZE(1));
 
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }
@@ -502,37 +502,23 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckImportMember(MAREA_SemaContext *
         return result;
     }
 
-    if (MAREA_G_MemberResolves(path, namespaceResult, namespaceRoot) == MAREA_BOOLEAN_FALSE) {
-        const MAREA_Character8 *full = MAREA_NULLPTR;
+    const MAREA_Character8 *full = MAREA_NULLPTR;
 
-        MAREA_IntegerSize fullLength = 0;
+    MAREA_IntegerSize fullLength = 0;
 
-        result = MAREA_G_JoinDotted(context, namespaceText, namespaceLength, original, originalLength, &full, &fullLength);
+    result = MAREA_G_JoinDotted(context, namespaceText, namespaceLength, original, originalLength, &full, &fullLength);
 
-        if (result == MAREA_SEMA_EXCEPT_SUCCESS) {
-            result = MAREA_G_ReportUnresolved(context, kind, MAREA_AstNodeGetPosition(member), full, fullLength);
-        }
-
-        if (result != MAREA_SEMA_EXCEPT_SUCCESS) {
-            return result;
-        }
+    if ((result == MAREA_SEMA_EXCEPT_SUCCESS) && (MAREA_G_MemberResolves(path, namespaceResult, namespaceRoot) == MAREA_BOOLEAN_FALSE)) {
+        result = MAREA_G_ReportUnresolved(context, kind, MAREA_AstNodeGetPosition(member), full, fullLength);
     }
 
     // INFO: a member makes its full path legal; only a member with an alias binds a name.
-    {
-        const MAREA_Character8 *covered = MAREA_NULLPTR;
+    if (result == MAREA_SEMA_EXCEPT_SUCCESS) {
+        result = MAREA_SemaCoverAdd(context, kind, MAREA_AstNodeGetPosition(member), full, fullLength);
+    }
 
-        MAREA_IntegerSize coveredLength = 0;
-
-        result = MAREA_G_JoinDotted(context, namespaceText, namespaceLength, original, originalLength, &covered, &coveredLength);
-
-        if (result == MAREA_SEMA_EXCEPT_SUCCESS) {
-            result = MAREA_SemaCoverAdd(context, kind, MAREA_AstNodeGetPosition(member), covered, coveredLength);
-        }
-
-        if ((result != MAREA_SEMA_EXCEPT_SUCCESS) || (alias == MAREA_NULLPTR)) {
-            return result;
-        }
+    if ((result != MAREA_SEMA_EXCEPT_SUCCESS) || (alias == MAREA_NULLPTR)) {
+        return result;
     }
 
     if (localName == alias) {
@@ -646,7 +632,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckImport(MAREA_SemaContext *contex
 
         // INFO: the last segment may name a public symbol of the namespace one level up, never for a wildcard.
         if ((SEGMENT_COUNT > 1) && (WILDCARD == MAREA_BOOLEAN_FALSE)) {
-            const MAREA_IntegerSize PARENT_LENGTH = (joinedLength - MAREA_AstNodeGetTextLength(last) - MAREA_INTEGER_SIZE(1));
+            const MAREA_IntegerSize PARENT_LENGTH = ((joinedLength - MAREA_AstNodeGetTextLength(last)) - MAREA_INTEGER_SIZE(1));
 
             const MAREA_SemaImportResult PARENT_RESULT = MAREA_G_Resolve(context, coverKind, joined, PARENT_LENGTH, &foundRoot);
 
@@ -677,7 +663,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckImport(MAREA_SemaContext *contex
     }
 
     // INFO: the namespace of the last segment, empty for a one-segment path.
-    const MAREA_IntegerSize QUALIFIER_LENGTH = (SEGMENT_COUNT > 1) ? (joinedLength - MAREA_AstNodeGetTextLength(last) - MAREA_INTEGER_SIZE(1)) : MAREA_INTEGER_SIZE(0);
+    const MAREA_IntegerSize QUALIFIER_LENGTH = (SEGMENT_COUNT > 1) ? ((joinedLength - MAREA_AstNodeGetTextLength(last)) - MAREA_INTEGER_SIZE(1)) : MAREA_INTEGER_SIZE(0);
 
     const MAREA_Character8 *qualifier = (QUALIFIER_LENGTH > 0) ? joined : MAREA_NULLPTR;
 
@@ -693,10 +679,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckImport(MAREA_SemaContext *contex
     return MAREA_G_BindQualified(context, MAREA_AstNodeGetPosition(alias), MAREA_AstNodeGetText(alias), MAREA_AstNodeGetTextLength(alias), kind, enumeration, MAREA_AstNodeGetText(last), MAREA_AstNodeGetTextLength(last), qualifier, QUALIFIER_LENGTH);
 }
 
-// INFO: c and marea are the reserved first segments of a namespace. A file of the project can never
-// declare a namespace under either one: the registry has no say here (the 2026-11-25 decision update,
-// sema-no-library-descriptors-roles). Only a file that the caller marks as a shipped library source may,
-// and the C code of a shipped library registers under these roots through the internal registry entry.
+// INFO: c and marea are the reserved first segments of a namespace. A file of the project can never declare a namespace under either one: the registry has no say here (the 2026-11-25 decision update, sema-no-library-descriptors-roles). Only a file that the caller marks as a shipped library source may, and the C code of a shipped library registers under these roots through the internal registry entry.
 static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckReservedRoot(MAREA_SemaContext *context, const MAREA_AstNode *qualifiedName)
 {
     if (context->shippedLibrarySource == MAREA_BOOLEAN_TRUE) {
