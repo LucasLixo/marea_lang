@@ -6,6 +6,7 @@
 #include "tests/MAREASemaHelpers.hpp"
 
 #include <algorithm>
+#include <clocale>
 
 namespace
 {
@@ -221,4 +222,21 @@ TEST(MAREASemaStaticAssert, ANarrowConstantWrapsInItsOwnWidth)
 
     EXPECT_EQ(MAREA_codesOfProgram(HEAD + "static_assert!(BIG + 10 == 260, \"x\");"), Codes{ FAILED });
     EXPECT_EQ(MAREA_codesOfProgram(HEAD + "static_assert!(BIG + 10 == 4, \"x\"); static_assert!(LOW + 1 == -128, \"x\"); static_assert!(BIG * BIG == 36, \"x\");"), Codes{});
+}
+
+TEST(MAREASemaStaticAssert, AFloatConditionDoesNotDependOnTheLocaleOfTheHost)
+{
+    GTEST_COUT << "Validating a float condition is decided the same when the host uses a comma as the decimal point." << std::endl;
+
+    const std::string BEFORE{ std::setlocale(LC_NUMERIC, nullptr) };
+
+    if (std::setlocale(LC_NUMERIC, "pt_BR.UTF-8") == nullptr) {
+        GTEST_SKIP() << "This host has no pt_BR.UTF-8 locale.";
+    }
+
+    const Codes CODES{ MAREA_codesOfProgram(MAREA_assertOf("1.5 < 1.25")) };
+
+    MAREA_IGNORE(std::setlocale(LC_NUMERIC, BEFORE.c_str()));
+
+    EXPECT_EQ(CODES, Codes{ FAILED }) << "A false float condition must fail in every locale of the host.";
 }
