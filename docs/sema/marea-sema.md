@@ -1753,3 +1753,9 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
   side, issues #204 and #210). A name declared in any block of the body is the body's own for the rest of the scan (no block-end
   tracking), so a write after the block that declared it, to an outer name of the same spelling, is accepted. A loop variable or a
   `with` name that hides the source of a `partition mutable` makes later uses of that spelling accepted.
+- The recursive default check (3093) follows only a callee that is a bare name of a function of the file. A default that
+  fills itself again through a method (`Type.make()`, `value.make()`) or a function value is not seen, and the ir still
+  expands it with no end. A default whose walk needs more than 256 pending nodes is accepted.
+- 3092 checks a read-only borrow parameter and a file constant only. A `move` out of a write-borrow parameter
+  (`reference_mutable`) is accepted, and a constant of an `implementation` block (`Self.NAME`, `Type.NAME`) is not
+  checked.

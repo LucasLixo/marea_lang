@@ -305,16 +305,16 @@ arm of `switch`, loop.
 What sema enforces today is small: 3016 (an existing structure, field or element assigned with no word), 3017
 (`value_read_only` on a non-primitive), 3018 (a borrow or a field of a borrow returned, stored in a field, appended to a vector, or a partition part stored outside its body), 3019 (a bare name passed twice
 with a write borrow among them, or two places of one call that overlap, a field and its owner, one field or element twice, a loop element and its own vector, a value and a move of it, when one is a write borrow), 3032 (a file constant, or a field or element of one, as a write borrow), 3069 (a write through a read-only
-borrow, and a write borrow of anything that is not a place: a call result, a literal, an operator, `copy` or `move`), 3073 (the source of a `for each` or a `with` block written, moved or appended to inside its body). Everything else in the known_gap tables below is accepted
-today. The holes are grouped by kind: memory, permission and aliasing. A gap that shares an
-issue shows one hole through more than one program.
+borrow, and a write borrow of anything that is not a place: a call result, a literal, an operator, `copy` or `move`), 3073 (the source of a `for each` or a `with` block written, moved or appended to inside its body), 3092 (a `move` out of a read-only borrow parameter or a file constant). No
+known_gap item of the ownership area is left.
 
 Settled rule 2 (the default borrow is read-only) holds in sema, the grammar and the examples: a parameter with no
 attribute is a read-only borrow, unless its type is by value (a primitive, an enum, a registered type of the copy class) or
 moves in (a registered type of the move class). A write needs the explicit `#[semantics = reference_mutable]`. Sema rejects a
 write through a read-only borrow with 3069: an assignment, a `for each ... in mutable` or `partition mutable` over a
-read-only source, a read-only borrow given to a write-borrow parameter, and a call result or a literal given to a
-write-borrow parameter.
+read-only source, a read-only borrow given to a write-borrow parameter, and an argument of a write-borrow parameter that
+is not a place (a name, a field path or an index path, also inside parentheses). A `move` of a read-only borrow
+parameter, or of a part of one, gives 3092.
 
 ### Ownership and borrows: accept
 
@@ -538,7 +538,7 @@ lifecycle operator (3027) and structured `fork_join` with `partition` and `spawn
 
 ## Functions and calls
 
-Function declaration and call, parameters and defaults, the result and `return value;` on every path, recursion, function types as values, the passing mode of a parameter, and the diagnostics 3010, 3011, 3017 to 3019, 3022, 3030, 3032, 3053 and 3054 as these show them. The items sit in `tests/language/<class>/functions/`.
+Function declaration and call, parameters and defaults, the result and `return value;` on every path, recursion, function types as values, the passing mode of a parameter, and the diagnostics 3010, 3011, 3017 to 3019, 3022, 3030, 3032, 3053, 3054 and 3093 (a default that fills itself again through a call) as these show them. The items sit in `tests/language/<class>/functions/`.
 
 ### Functions and calls: accept
 
