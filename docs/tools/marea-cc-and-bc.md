@@ -25,10 +25,10 @@ system C compiler as a subprocess to produce an object file or a linked executab
 | `--emit c\|object\|executable` | What to write (default: `executable`). |
 | `--cc <path>` | C compiler to invoke. Default: detect `clang` then `gcc` on `PATH`. |
 | `--cflags <flags>` | Extra flags appended to the compiler invocation. |
-| `--libraries <name,...>` | Enabled shipped libraries (`MAREA_LibraryMask`). Default: every one. |
+| `--libraries <name,...>` | Enabled shipped libraries (`MAREA_LibraryMask`). Default: every one. See "Shipped libraries" below. |
 | `--settings <NAME=value>` | A build setting (`MAREA_SemaSetting`); repeatable. |
-| `--include <dir>` | An import search directory; repeatable. |
-| `--target-architecture`, `--target-os`, `--target-compiler`, `--target-endianness`, `--target-pointer-width`, `--target-feature` | Override one field of the target description. Default: the host marea-cc itself runs on. `--target-feature` is repeatable. |
+| `--include <dir>` | An import search directory; repeatable, at most 64. See "Import directories" below. |
+| `--target-architecture`, `--target-os`, `--target-compiler`, `--target-endianness`, `--target-pointer-width`, `--target-feature` | Override one field of the target description. Default: the host marea-cc itself runs on. See "Target description" below. `--target-feature` is repeatable, at most 64. |
 | `--list-settings` | Lists every `--settings` pair given on this command line, then exits. See the caveat below. |
 | `--help`, `--version` | Usage and version text. |
 
@@ -59,7 +59,57 @@ marea-bc <mode> [options]
 | `dump-ir <input.marea>` | Lexes, parses, checks and lowers, then prints `MAREA_IrModuleDump`'s own text form to stdout. |
 
 The options are the same `--libraries`, `--settings`, `--include`, `--target-*`, `--list-settings`,
-`--help` and `--version` flags `marea-cc` takes, with the same meaning.
+`--help` and `--version` flags `marea-cc` takes, with the same meaning. `dump-ir` gives the
+`--settings` pairs to sema, as `compile` does, so a `build_value!` reads them in both modes.
+
+## Shipped libraries
+
+Before sema, both tools register every shipped library whose bit is on in the `--libraries` mask:
+`marea.array`, `marea.vector`, `marea.tuple`, `c.memory`, `c.threads`, `marea.memory`, `marea.tasks`
+and `marea.math` (the last one only when the build has `marea::math`, `MAREA_OPTION_TARGET_MATH`).
+The default mask has every one on. The same registry goes to sema, and to cgen (`marea-cc`) or
+bytecode (`marea-bc`).
+
+The tools also set the require resolver of sema (see "Two resolvers" in
+[marea-sema.md](../sema/marea-sema.md)). A `require` of an enabled library, or of a path below it, is
+external, so `require marea.array;` and `marea.array.Array<sinteger32, 4>` check with no diagnostic.
+A `require` of a library that the mask turns off, or of a library that a host registers (`demo.*`),
+is `UNRESOLVED_REQUIRE` (3079). An `import` still asks only the files of the project.
+
+A library whose dependency is off in the mask cannot register: `--libraries marea.memory` without
+`c.memory` stops with `error: cannot register the library 'marea.memory' ...`.
+
+`marea.math` declares its types (`Vector3Float32`, ...) in the Marea source file that the language ships
+(`lib/source/marea/math.marea`). The tools do not read that file yet, so `require marea.math;` checks,
+but a use of one of its types stops in the ir stage (4006).
+
+## Import directories
+
+An `import a.b` looks for the file `a/b.marea` in the directory of the input file first, then in each
+`--include` directory, in order. The directory of the input file is the text before its last `/`, or
+`.` when the path has no `/`. Sema also requires the namespace of a file to match its path, so run
+the tools from the root of the project and give the input path relative to it.
+
+For example, `sub/main.marea` (namespace `sub.main`) that imports `sub.lib` (the file
+`sub/lib.marea`) is not found with no option: the tool looks for `sub/sub/lib.marea`. Give the root of
+the project as an include directory:
+
+```
+marea-bc dump-ir sub/main.marea --include .
+```
+
+A file that is found but has a lex or parse error is still found: its own diagnostics print, not an
+unresolved import.
+
+## Target description
+
+With no `--target-*` flag, the target is the host that the tool was compiled for, with its features:
+`sse2` or `neon` when the compiler of the tool has it. A `--target-feature` list replaces the detected
+features. With no `--target-feature`, the detected features stay, unless `--target-architecture`
+names another architecture, which drops them.
+
+`--target-pointer-width` takes decimal digits only, from 1 to the largest `uinteger32`. Any other
+text stops with `error: malformed --target-pointer-width '<text>' (expected a positive number)`.
 
 ## The --list-settings caveat
 
@@ -74,4 +124,12 @@ unit makes. Closing that gap needs a typed-AST accessor this apply does not add.
 
 Both tools exit `0` on success. Any failure - a missing or malformed argument, a diagnostic of a
 driven stage, a failing C compiler subprocess (`marea-cc` only) - exits `1`, with the explanation on
-stderr.
+stderr. Some of the messages:
+
+| Message | Cause |
+|---|---|
+| `error: unexpected argument '<text>'` | An unknown flag (an argument that starts with `-`), or a second input path. Neither tool takes an unknown flag as the input path. |
+| `error: too many --include entries (at most 64)` | More than 64 `--include` flags; the same for `--target-feature`. |
+| `error: out of memory` | `marea-cc` could not build the command of the C compiler. |
+| `error: cannot start the C compiler` | `marea-cc` could not start the shell that runs the C compiler. |
+| `error: the C compiler failed (exit <n>)` | The C compiler ran and exited with `<n>`. |
