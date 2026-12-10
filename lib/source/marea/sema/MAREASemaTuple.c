@@ -241,7 +241,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckTupleCall(MAREA_SemaContext *context,
 
     *outHandled = MAREA_BOOLEAN_FALSE;
 
-    const MAREA_AstNode *callee = MAREA_SemaChildAt(node, 0);
+    const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(node, 0));
 
     const MAREA_AstNode *receiver = MAREA_SemaChildAt(callee, 0);
 

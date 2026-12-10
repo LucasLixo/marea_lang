@@ -809,6 +809,14 @@ TEST(MAREASemaExpressions, ParenthesizedCalleeIsCheckedAsTheBareOne)
     const std::string POINT{ "structure Point x: float32; end implementation Point #[operator = \"construct\"] function make(x: float32 = 0.0) end end function g() " };
 
     EXPECT_EQ(MAREA_codesOf(POINT + "(Point)(1.0, 2.0); end"), Codes{ COUNT_MISMATCH }) << "A parenthesized type name with too many arguments must raise ARGUMENT_COUNT_MISMATCH.";
+
+    const std::string PAIR{ "require marea.tuple; function g() local pair: marea.tuple.Tuple<sinteger32, sinteger32> = marea.tuple.Tuple<sinteger32, sinteger32>{ 1, 2 }; " };
+
+    ASSERT_EQ(MAREA_codesOf(PAIR + "pair.swap(pair); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_EXCLUSIVE_BORROW_CONFLICT }) << "A swap of a tuple with itself must raise EXCLUSIVE_BORROW_CONFLICT.";
+
+    EXPECT_EQ(MAREA_codesOf(PAIR + "(pair.swap)(pair); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_EXCLUSIVE_BORROW_CONFLICT }) << "A parenthesized swap of a tuple with itself must raise EXCLUSIVE_BORROW_CONFLICT.";
+
+    EXPECT_EQ(MAREA_codesOf(PAIR + "(pair.size)(); end"), Codes{ MAREA_SEMA_DIAGNOSTIC_CODE_UNKNOWN_TYPE_FUNCTION }) << "A parenthesized call of a function a tuple does not have must raise UNKNOWN_TYPE_FUNCTION.";
 }
 
 TEST(MAREASemaExpressions, DefaultValueMustFitItsParameterType)
