@@ -16,7 +16,8 @@
 namespace
 {
     // INFO: an accept item that has a result and does not run on both backends is listed with the reason. Each reason
-    // says the diagnostic of the vm and whether cgen lowers the item; both are checked, so a stale line fails.
+    // says the diagnostic of the vm (0 when the vm gives a module) and whether cgen lowers the item; both are checked,
+    // so a stale line fails.
     struct MAREA_Exclusion
     {
         std::string name;
@@ -36,12 +37,13 @@ namespace
             { "size_of, which neither backend lowers yet", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_CONSTRUCT, false, { "L-ARRAY-010", "L-VECTOR-013", "L-TUPLE-008" } },
             { "a user operator that the ir lowers to no call, and a C function that no signature types", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, false, { "L-EXAMPLES-019" } },
             { "a with block, which neither backend writes yet", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, false, { "L-OWNERSHIP-022", "L-OWNERSHIP-087", "L-OWNERSHIP-099", "L-OWNERSHIP-147" } },
-            { "a library type that no registry describes as an array, with no library yet", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, false, { "L-EXAMPLES-017", "L-EXAMPLES-018", "L-EXAMPLES-020", "L-INTEROP-005", "L-NAMESPACES-006", "L-OWNERSHIP-030", "L-OWNERSHIP-034", "L-OWNERSHIP-047", "L-OWNERSHIP-080", "L-OWNERSHIP-081", "L-OWNERSHIP-083", "L-OWNERSHIP-139", "L-OWNERSHIP-140", "L-OWNERSHIP-141", "L-OWNERSHIP-143", "L-OWNERSHIP-145", "L-PARALLEL-001", "L-PARALLEL-002", "L-PARALLEL-003", "L-PARALLEL-004", "L-PARALLEL-005", "L-PARALLEL-006", "L-PARALLEL-008", "L-PARALLEL-009", "L-PARALLEL-010", "L-PARALLEL-011", "L-PARALLEL-013", "L-PARALLEL-014", "L-PARALLEL-015", "L-PARALLEL-016", "L-PARALLEL-017", "L-PARALLEL-018", "L-PARALLEL-019", "L-PARALLEL-020", "L-PARALLEL-079", "L-TYPES-129" } },
-            { "a string, which neither backend holds yet", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, false, { "L-BINDINGS-023", "L-BINDINGS-076", "L-EXAMPLES-006", "L-EXAMPLES-007", "L-EXAMPLES-009", "L-EXAMPLES-011", "L-EXAMPLES-012", "L-EXAMPLES-014", "L-EXAMPLES-015", "L-INTEROP-016", "L-NAMESPACES-013" } },
-            { "a character, which neither backend holds yet", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, false, { "L-BINDINGS-024", "L-TYPES-064" } },
-            { "a function type value, which neither backend holds yet", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, false, { "L-FUNCTIONS-004", "L-FUNCTIONS-016" } },
+            { "a library type that no registry describes as an array, with no library yet", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, false, { "L-EXAMPLES-006", "L-EXAMPLES-017", "L-EXAMPLES-018", "L-EXAMPLES-020", "L-INTEROP-005", "L-NAMESPACES-006", "L-OWNERSHIP-030", "L-OWNERSHIP-034", "L-OWNERSHIP-047", "L-OWNERSHIP-080", "L-OWNERSHIP-081", "L-OWNERSHIP-083", "L-OWNERSHIP-139", "L-OWNERSHIP-140", "L-OWNERSHIP-141", "L-OWNERSHIP-143", "L-OWNERSHIP-145", "L-PARALLEL-001", "L-PARALLEL-002", "L-PARALLEL-003", "L-PARALLEL-004", "L-PARALLEL-005", "L-PARALLEL-006", "L-PARALLEL-008", "L-PARALLEL-009", "L-PARALLEL-010", "L-PARALLEL-011", "L-PARALLEL-013", "L-PARALLEL-014", "L-PARALLEL-015", "L-PARALLEL-016", "L-PARALLEL-017", "L-PARALLEL-018", "L-PARALLEL-019", "L-PARALLEL-020", "L-PARALLEL-079", "L-TYPES-129" } },
+            { "a structure between functions of the unit, which the vm does not take, and a string, which cgen does not hold yet", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, false, { "L-EXAMPLES-014", "L-EXAMPLES-015" } },
+            { "a string, which the vm holds and cgen does not yet", 0, false, { "L-BINDINGS-023", "L-EXAMPLES-009", "L-EXAMPLES-012", "L-INTEROP-016" } },
+            { "a character, which neither backend holds yet", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, false, { "L-BINDINGS-024", "L-BINDINGS-076", "L-TYPES-064" } },
+            { "a function type value, which neither backend holds yet", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, false, { "L-EXAMPLES-007", "L-FUNCTIONS-004", "L-FUNCTIONS-016" } },
             { "a generic structure, which the ir does not instantiate", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, false, { "L-TYPES-011" } },
-            { "a call of a C function that no signature types and no host registers", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNTYPED_OPERAND, false, { "L-INTEROP-001", "L-INTEROP-008", "L-NAMESPACES-009", "L-NAMESPACES-010" } },
+            { "a call of a C function that no signature types and no host registers", MAREA_BYTECODE_DIAGNOSTIC_CODE_UNTYPED_OPERAND, false, { "L-EXAMPLES-011", "L-INTEROP-001", "L-INTEROP-008", "L-NAMESPACES-009", "L-NAMESPACES-010", "L-NAMESPACES-013" } },
         };
 
         return EXCLUSIONS;
@@ -179,7 +181,7 @@ TEST(MAREALanguageParity, EveryAcceptItemWithAResultRunsOnBothBackendsOrIsExclud
 
             ++excludedByReason[EXCLUSION->name];
 
-            if (MODULES.vmOk || (MODULES.vmCodes.count(EXCLUSION->vmCode) == 0)) {
+            if ((EXCLUSION->vmCode == 0) ? !MODULES.vmOk : (MODULES.vmOk || (MODULES.vmCodes.count(EXCLUSION->vmCode) == 0))) {
                 failures += ITEM + ": excluded as '" + EXCLUSION->name + "', but the vm gave " + (MODULES.vmOk ? std::string("a module") : MAREA_parityCodes(MODULES.vmCodes)) + "\n";
             }
 

@@ -60,6 +60,12 @@ MAREA_BEGIN_EXTERN_C
      *   OUT_OF_MEMORY.
      * - free: a is a register that holds the address of a block that alloc gave. The null address does nothing.
      *   A block that is freed twice, or an address that alloc did not give, is undefined.
+     * - load_string: a is a register that holds the address of the 16 bytes of a string value, b is the index of a
+     *   string of the pool. The address of the first byte of that string is written at offset 0 and its byte
+     *   length at offset 8, both as 64 bits. The text is static: it lives as long as the module.
+     * - eq_string: a is the destination, b and c are registers that hold the addresses of two string values. The
+     *   result is the boolean true when the two lengths are the same and the bytes are the same. A length of 0 reads
+     *   no byte, so a zeroed string (null data, length 0) equals the empty literal.
      *
      * A call of a function that has MAREA_BYTECODE_FUNCTION_FLAG_HOST goes to a C function (see
      * MAREA_HostFunction). The window is the same. A structure result is written at the address that register a
@@ -117,7 +123,9 @@ MAREA_BEGIN_EXTERN_C
         MAREA_BYTECODE_OPCODE_LOAD_DATA_BLOCK = MAREA_UINTEGER_16(45),
         MAREA_BYTECODE_OPCODE_ALLOCATE = MAREA_UINTEGER_16(46),
         MAREA_BYTECODE_OPCODE_FREE = MAREA_UINTEGER_16(47),
-        MAREA_BYTECODE_OPCODE_COUNT = MAREA_UINTEGER_16(48),
+        MAREA_BYTECODE_OPCODE_LOAD_STRING = MAREA_UINTEGER_16(48),
+        MAREA_BYTECODE_OPCODE_EQUAL_STRING = MAREA_UINTEGER_16(49),
+        MAREA_BYTECODE_OPCODE_COUNT = MAREA_UINTEGER_16(50),
     } MAREA_BytecodeOpcode;
 
     /**

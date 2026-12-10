@@ -51,6 +51,8 @@ inline const MAREA_SemaSignature *MAREA_hostSignature(const std::string &member)
         add("record", { "sinteger32" }, nullptr);
         add("missing", {}, "sinteger32");
         add("text", { "string" }, "sinteger32");
+        add("letter", { "character" }, "sinteger32");
+        add("label", {}, "string");
         add("twice", { "sinteger32" }, "sinteger32");
         add("swap", { "Wide" }, "Wide");
         add("reverse", { "Block" }, "Block");

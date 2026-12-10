@@ -318,6 +318,22 @@ static MAREA_BytecodeExcept MAREA_CALL MAREA_G_Equality(MAREA_BytecodeGenerator 
 
     const MAREA_Uinteger32 MARK = generator->nextRegister;
 
+    // INFO: two strings are equal by their text, not by the address and the length of their slices.
+    if (TUPLE.isString) {
+        MAREA_Uinteger32 test = MAREA_UINTEGER_32(0);
+        MAREA_Uinteger32 same = MAREA_UINTEGER_32(0);
+
+        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorAllocate(generator, node, MAREA_UINTEGER_32(1), &test));
+        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_EQUAL_STRING, test, left, right, MAREA_NULLPTR));
+        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorEmit(generator, MAREA_BYTECODE_OPCODE_JUMP_IF, test, MAREA_UINTEGER_32(0), MAREA_UINTEGER_32(0), &same));
+        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorEmitConstant(generator, node, destination, MAREA_UINTEGER_64(0)));
+        MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorPatchJump(generator, node, same, (MAREA_Uinteger32)generator->codeCount));
+
+        generator->nextRegister = MARK;
+
+        return MAREA_BYTECODE_EXCEPT_SUCCESS;
+    }
+
     for (MAREA_Uinteger64 element = MAREA_UINTEGER_64(0); (element < TUPLE.count) && !generator->functionFailed; element += MAREA_UINTEGER_64(1)) {
         const MAREA_BytecodeGeneratorElement ELEMENT = TUPLE.elements[element];
 
@@ -365,7 +381,7 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorTupleComparison(MAREA_Byt
     const MAREA_TokenKind OPERATOR = MAREA_IrNodeGetOperator(node);
 
     if ((OPERATOR != MAREA_TOKEN_KIND_EQUAL_EQUAL) && (OPERATOR != MAREA_TOKEN_KIND_BANG_EQUAL)) {
-        return MAREA_BytecodeGeneratorFail(generator, node, MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A tuple has no order.");
+        return MAREA_BytecodeGeneratorFail(generator, node, MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, (generator->aggregates[tuple].isString ? "A string has no order that is lowered yet." : "A tuple has no order."));
     }
 
     const MAREA_Uinteger32 MARK = generator->nextRegister;

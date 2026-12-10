@@ -55,7 +55,8 @@ null argument or an index past the count the same way. Every count accessor on a
 
 - **Strings.** A byte string, any byte allowed, with a NUL after the last byte that the length does not count.
   `MAREA_BytecodeModuleAddString` deduplicates: the same bytes give the same index. The readers do not, so a pool
-  with an equal string twice is read and written as it is.
+  with an equal string twice is read and written as it is. The pool holds the names of the module and the text of
+  each string literal (see "Strings" under Lowering from the IR).
 - **Types.** One entry per type: kind (`primitive`, `structure`, `enum`, `array`, `vector`, `pointer`, `owned`,
   `slice`, `task`, `function`), a name (a string index or `MAREA_BYTECODE_NONE`), the size and the alignment in bytes,
   an element type (an index or `MAREA_BYTECODE_NONE`), a count (the length of an array) and a member list. A member
@@ -68,7 +69,7 @@ null argument or an index past the count the same way. Every count accessor on a
   register and no instruction. A parameter with `MAREA_BYTECODE_PARAMETER_FLAG_BORROW` (bit 0) is a borrow: its
   register holds the address of the value. The binary and text forms carry both flags in the flag words they already
   have, so the format version does not change.
-- **Code.** One instruction is 64 bits: `opcode`, `a`, `b`, `c`, each 16 bits. The table of opcodes (48 values,
+- **Code.** One instruction is 64 bits: `opcode`, `a`, `b`, `c`, each 16 bits. The table of opcodes (50 values,
   `MAREA_BytecodeOpcode`) covers the scalar slices (move and constant loading, integer and float arithmetic with a
   `MAREA_BytecodeNumberKind` operand, the saturating family, bitwise and shift, convert, every comparison, jump and
   the two conditional jumps, call and return) and the composite family this slice adds (`zero`, `addr_of`, `field`,
@@ -77,7 +78,9 @@ null argument or an index past the count the same way. Every count accessor on a
   `free a`: gives back the block at the address in `a`, nothing for the null address) and one `trap` opcode whose
   operand is a `MAREA_BytecodeTrapCode` (division by zero, a shift out of range, a negative exponent, a convert
   out of range, `unreachable!()`, a missing return, a stack overflow, an index out of bounds, out of memory, a
-  missing host function, a bad part count). A host call has no opcode of its own: it is `call` with the index of an
+  missing host function, a bad part count), and the two string opcodes (`load_string a b`: the address of string `b` of
+  the pool and its length go to the two words at the address in `a`; `eq_string a b c`: whether the strings at the
+  addresses in `b` and `c` have the same bytes). A host call has no opcode of its own: it is `call` with the index of an
   import. A later slice adds an opcode as one more value and one more row of the name table of
   `MAREABytecodeOpcode.c`. `MAREABytecodeOpcode.h` documents the operand meaning of every opcode in full.
 - **Data.** A list of read-only blobs, such as the bytes of an embedded file. A blob may be empty, and two equal blobs
@@ -177,7 +180,7 @@ Covers the scalar slices (integer and float expressions, locals, `return`, `if`,
 calls with scalar parameters, a borrow of a primitive, which the language already passes by value), a `structure`
 local with no `construct` or `destroy` operator (see "Composite values" below), calls of registered C functions (see
 "Host calls"), arrays (see "Arrays") and `fork_join` with `spawn` and `partition` (see "fork_join, spawn and
-partition"). `enum` with data, `string`, a lifecycle call to a user `construct` or `destroy`, and a `structure` as a parameter or a
+partition") and `string` (see "Strings"). `enum` with data, a lifecycle call to a user `construct` or `destroy`, and a `structure` as a parameter or a
 result of a function of the unit are still `UNSUPPORTED_TYPE` or `UNSUPPORTED_CONSTRUCT`, left to a later slice.
 No source construct lowers to `alloc` or `free` yet: the library that owns the pointer and owner types adds it.
 
@@ -236,6 +239,18 @@ counted loop; the name of a mutable loop over scalars reads and writes the eleme
 where it is read. The bytes of `include_bytes!` are a blob of the data section, which `load_data_block` copies into the
 frame.
 
+**Strings.** A `string` is an immutable slice of static text: a value of 16 bytes, the address of the first byte at
+offset 0 and the byte length at offset 8, both 64 bits, the layout `MAREA_IrGetStringLayout` gives for 8-byte pointers.
+It is a `structure` row of the type table named `string` with the members `data` and `length` (`uinteger64` each), made
+on the first use. A value lives in the frame area and is held, copied (`=`, a parameter, a result, `copy`) and passed to
+a function of the unit by its bytes, as a tuple is; it has no destroy. A literal decodes its escapes (`\n`, `\t`, `\r`,
+`\0`, `\\`, `\"` and `\xHH`, the ones of the lexer) into a string of the pool, and `load_string` writes the address and
+the length of that string into the value, so the text is module data that lives as long as the module and is never
+copied. A module constant of type `string` is built where it is read. `==` and `!=` compare the text with
+`eq_string` (the lengths, then the bytes), so two equal texts at two addresses are equal; a tuple that holds a string
+compares it the same way. A string argument of a host call is a borrow: the register holds the address of the 16
+bytes (see `MAREA_HostString` in [marea-vm.md](../vm/marea-vm.md)). Dynamic text is `c.string`, not this type.
+
 **Tuples.** Each distinct spelling of a tuple is a `structure` row of the type table whose members are named `0`, `1`
 and so on, at the offsets of the layout of C. A value of it lives in the frame area and is passed to and returned from
 a function of the unit by its bytes, as an array is. An element is `field` at its offset, a literal zero-fills and then
@@ -275,7 +290,7 @@ registered with sema but that the host registers nowhere at run time is still th
   declared parameter type. The module takes the parameter and result types of an import from these nodes. The
   registry holds no signature, so the host must give sema the signature of the function that it registers.
 - **Arguments.** A scalar (an integer, a float or a `boolean`) is a value in the call window. A structure of the
-  unit is a borrow: the register holds the address of the local, the field or the element itself, and a structure literal, a
+  unit and a `string` are a borrow: the register holds the address of the local, the field or the element itself, and a structure literal, a
   `copy`, a `move` or the result of another host call is first built in frame bytes of its own.
 - **Result.** A scalar comes back in the first register of the window. For a structure result the generator reserves
   frame bytes, puts their address in that register (`addr_of`) and clears them (`zero`) before the call. A local
@@ -319,7 +334,7 @@ line, column and offset of the IR node it was raised at.
 | 5030 | `UNSUPPORTED_CONSTRUCT` | a `with`, a `CONSTRUCT_CALL` or a `DESTROY_CALL` (a user `construct` or `destroy`), a structure literal that holds something that is not a named field, a call with the wrong argument count, a method call |
 | 5031 | `UNRESOLVED_NAME` | a name that is not a local, a parameter, a module constant or a function of the unit; a call that names no function of the unit and no registered name (another unit, `Self`, a local type alias); a structure field name a `MEMBER_ACCESS` or a `FIELD_ENTRY` does not declare |
 | 5032 | `OPERAND_OVERFLOW` | a function needs more than 65535 registers, a jump farther than 32767 instructions, a module needs more than 65535 constants, functions or imports, the frame area needs more bytes than this slice allows, or an offset, a size or an index of an instruction is larger than 65535 (the position is the function) |
-| 5033 | `UNSUPPORTED_TYPE` | a parameter or a result of a `structure` in a function of the unit; a `string`, an `enum` with data, a `tuple` that holds one of these or an `enum`, or an `array` with no registry; a structure field of such a type; a `MEMBER_ACCESS` of a nested structure (reads only a scalar field); the handle of a `spawn` or the part of a `partition` used as a value |
+| 5033 | `UNSUPPORTED_TYPE` | a parameter or a result of a `structure` in a function of the unit; a `character`, an `enum` with data, a `tuple` that holds one of these or an `enum`, or an `array` with no registry; a structure field of such a type or of `string`; an order comparison (`<`, `<=`, `>`, `>=`) of two strings; a host call that gives a `string`; a `MEMBER_ACCESS` of a nested structure (reads only a scalar field); the handle of a `spawn` or the part of a `partition` used as a value |
 | 5034 | `UNWALKABLE_COLLECTION` | a `for each` over a collection that is no array |
 | 5035 | `UNTYPED_OPERAND` | a host call that sema gave no type, used as a value or as an argument of a host call |
 
@@ -339,7 +354,12 @@ The range 5000 to 5999 is reserved for this stage. The messages are fixed texts 
 - A `structure` as a parameter or a result of a function of the unit is `UNSUPPORTED_TYPE`: passing or returning
   one needs the same hidden-address convention as a lifecycle call. A structure is a local, or an argument or the
   result of a host call. A field of a host call result (`f().x`) is not read directly; keep the result in a local.
-- An `enum` value cannot be an argument or a result of a host call, and neither can a `string` or a library type.
+- An `enum` value cannot be an argument or a result of a host call, and neither can a library type. A `string` is an
+  argument only: a host call that gives a string is `UNSUPPORTED_TYPE`, because no rule says yet who owns its text and
+  how long it lives.
+- A `string` has no order: `<`, `<=`, `>` and `>=` of two strings are `UNSUPPORTED_TYPE`, though sema accepts them.
+  A `string` field of a structure is not lowered, because sema does not measure a string and leaves the structure
+  undecided (see the Layout table of [marea-ir.md](../ir/marea-ir.md)).
 - Sema does not check that a structure that crosses to C has `#[layout = c]` and measured members; the generator
   sends the layout sema measured. A signature cannot mark a parameter `mutable`, so a write of a C function through
   a read-only borrow is not seen by sema, and a scalar argument is always by value.
@@ -348,8 +368,8 @@ The range 5000 to 5999 is reserved for this stage. The messages are fixed texts 
 - A `partition` runs its body the right number of times but gives no part: the value it cuts is not read and the
   rule that gives the first `length % n` parts one more element is not applied yet. The handle of a `spawn` has no
   form, so a result of a worker cannot be kept and read after the join.
-- An `enum` with data (a tagged union payload) and `string` are not lowered from the
-  IR, and neither is a tuple that holds an `enum` or a `string`: no accepted program constructs a data-carrying enum
+- An `enum` with data (a tagged union payload) is not lowered from the
+  IR, and neither is a tuple that holds an `enum`: no accepted program constructs a data-carrying enum
   variant (`Shape.Circle(2.0)`), so the
   generator gives `UNSUPPORTED_TYPE` for them. The vm's own mechanics for a tagged union (the tag at offset
   0, a payload at a fixed offset, a dispatch on the tag) and for a bounds-checked, compiler-known array are

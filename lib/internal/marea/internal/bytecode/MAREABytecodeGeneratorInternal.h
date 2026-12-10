@@ -124,6 +124,8 @@ MAREA_BEGIN_EXTERN_C
         MAREA_Boolean isVector;
         // INFO: a tuple: a structure with no declaration, whose members are count elements named by their places.
         MAREA_Boolean isTuple;
+        // INFO: a string: a tuple of two 64-bit words, the address of static text and its length. Its == compares the text.
+        MAREA_Boolean isString;
         const MAREA_BytecodeGeneratorElement *elements;
     } MAREA_BytecodeGeneratorAggregate;
 
@@ -732,6 +734,18 @@ MAREA_BEGIN_EXTERN_C
      * @brief Lowers == or != of two tuples of one type, element by element.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorTupleComparison(MAREA_BytecodeGenerator * generator, const MAREA_IrNode *node, MAREA_Uinteger32 tuple, MAREA_Uinteger32 destination);
+
+    /**
+     * @brief The aggregate of the type string, made on the first use: a structure row of two 64-bit words, the address
+     * of the text and its length, with the layout of MAREA_IrGetStringLayout for 8-byte pointers.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorStringKind(MAREA_BytecodeGenerator * generator, MAREA_Uinteger32 * outAggregateIndex);
+
+    /**
+     * @brief Builds the value of a string literal at an address: its decoded bytes go to the string pool, and
+     * load_string writes their address and their length.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorConstructString(MAREA_BytecodeGenerator * generator, const MAREA_IrNode *node, MAREA_Uinteger32 destinationAddress);
 
     /**
      * @brief Stores one value of a literal at the address of an element.

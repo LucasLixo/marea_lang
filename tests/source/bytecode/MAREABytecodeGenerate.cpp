@@ -385,7 +385,7 @@ TEST(MAREABytecodeGenerate, UnsupportedTypeGivesADiagnosticAndNoModule)
 
     MAREA_GenerateFixture fixture;
 
-    EXPECT_FALSE(fixture.MAREA_generate("namespace main; function f(text: string) end")) << "A string parameter cannot be lowered yet.";
+    EXPECT_FALSE(fixture.MAREA_generate("namespace main; function f(letter: character) end")) << "A character parameter cannot be lowered yet.";
 
     EXPECT_EQ(fixture.module, nullptr) << "No module is given when a function fails.";
 
@@ -434,7 +434,7 @@ TEST(MAREABytecodeGenerate, EveryCaseOfAFunctionIsReportedOnceAndTheOthersStillR
 
     MAREA_GenerateFixture fixture;
 
-    EXPECT_FALSE(fixture.MAREA_generate("namespace main; function a(text: string) end function b(): sinteger32 return 1; end function c(text: string) end")) << "Two functions are bad.";
+    EXPECT_FALSE(fixture.MAREA_generate("namespace main; function a(letter: character) end function b(): sinteger32 return 1; end function c(letter: character) end")) << "Two functions are bad.";
 
     EXPECT_EQ(fixture.MAREA_codes().size(), 2U) << "One diagnostic for each bad function, none for the good one.";
 }
@@ -696,4 +696,172 @@ TEST(MAREABytecodeGenerate, ALocalDoesNotHideTheConstantThatAConstantArrayReads)
     ASSERT_GT(LINES.size(), 5U) << "The array is built.";
 
     EXPECT_EQ(LINES[4], "load_imm 5 4 0") << "The element reads the constant BASE, not the local.";
+}
+
+TEST(MAREABytecodeGenerate, StringLiteralIsDecodedPoolTextAndASliceInTheFrame)
+{
+    GTEST_COUT << "Validating a string literal puts its decoded bytes in the string pool and builds the slice with load_string." << std::endl;
+
+    MAREA_GenerateFixture fixture;
+
+    ASSERT_TRUE(fixture.MAREA_generate("namespace main; function f() local text: string = \"tab:\\t q:\\\" nul:\\0 x:\\x41\\\\ end\\r\\n\"; end")) << "A string local must generate.";
+
+    const std::string DECODED{ std::string("tab:\t q:\" nul:") + std::string(1, '\0') + " x:A\\ end\r\n" };
+
+    std::uint32_t pool{ MAREA_BYTECODE_NONE };
+
+    for (std::uint32_t index{ 0 }; index < MAREA_BytecodeModuleGetStringCount(fixture.module); ++index) {
+        const MAREA_Character8 *text{ nullptr };
+
+        MAREA_IntegerSize length{ 0 };
+
+        ASSERT_EQ(MAREA_BytecodeModuleGetString(fixture.module, index, &text, &length), MAREA_BYTECODE_EXCEPT_SUCCESS) << "Every string of the pool must be read.";
+
+        if (std::string(text, length) == DECODED) {
+            pool = index;
+        }
+    }
+
+    ASSERT_NE(pool, MAREA_BYTECODE_NONE) << "The decoded bytes of the literal must be a string of the pool.";
+
+    bool loaded{ false };
+
+    for (const std::string &line : fixture.MAREA_instructions(0)) {
+        const std::string SUFFIX{ " " + std::to_string(pool) + " 0" };
+
+        loaded = loaded || ((line.rfind("load_string ", 0) == 0) && (line.size() > SUFFIX.size()) && (line.compare(line.size() - SUFFIX.size(), SUFFIX.size(), SUFFIX) == 0));
+    }
+
+    EXPECT_TRUE(loaded) << "The slice must be built from the string of the pool with load_string.";
+}
+
+TEST(MAREABytecodeGenerate, StringIsAStructureRowOfADataAddressAndALength)
+{
+    GTEST_COUT << "Validating the type table describes a string as two 64-bit words, data then length." << std::endl;
+
+    MAREA_GenerateFixture fixture;
+
+    ASSERT_TRUE(fixture.MAREA_generate("namespace main; function f(text: string): string return text; end")) << "A string parameter and result must generate.";
+
+    std::uint32_t found{ MAREA_BYTECODE_NONE };
+
+    MAREA_BytecodeTypeInfo info{};
+
+    for (std::uint32_t index{ 0 }; index < MAREA_BytecodeModuleGetTypeCount(fixture.module); ++index) {
+        MAREA_BytecodeTypeInfo candidate{};
+
+        ASSERT_EQ(MAREA_BytecodeModuleGetType(fixture.module, index, &candidate), MAREA_BYTECODE_EXCEPT_SUCCESS) << "Every type must be read.";
+
+        const MAREA_Character8 *text{ nullptr };
+
+        MAREA_IntegerSize length{ 0 };
+
+        if ((candidate.name != MAREA_BYTECODE_NONE) && (MAREA_BytecodeModuleGetString(fixture.module, candidate.name, &text, &length) == MAREA_BYTECODE_EXCEPT_SUCCESS) && (std::string(text, length) == "string")) {
+            found = index;
+            info = candidate;
+        }
+    }
+
+    ASSERT_NE(found, MAREA_BYTECODE_NONE) << "The type table must have a row named string.";
+
+    EXPECT_EQ(info.kind, MAREA_BYTECODE_TYPE_KIND_STRUCTURE) << "A string is held by its bytes, as a structure.";
+
+    EXPECT_EQ(info.size, 16U) << "A string is two words of 8 bytes in the vm.";
+
+    EXPECT_EQ(info.alignment, 8U) << "A string has the alignment of a pointer.";
+
+    ASSERT_EQ(info.memberCount, 2U) << "A string has a data address and a length.";
+
+    const std::vector<std::pair<std::string, std::uint64_t>> EXPECTED{ { "data", 0 }, { "length", 8 } };
+
+    for (std::uint32_t member{ 0 }; member < 2; ++member) {
+        MAREA_BytecodeMemberInfo memberInfo{};
+
+        ASSERT_EQ(MAREA_BytecodeModuleGetMember(fixture.module, found, member, &memberInfo), MAREA_BYTECODE_EXCEPT_SUCCESS) << "Every member must be read.";
+
+        const MAREA_Character8 *text{ nullptr };
+
+        MAREA_IntegerSize length{ 0 };
+
+        ASSERT_EQ(MAREA_BytecodeModuleGetString(fixture.module, memberInfo.name, &text, &length), MAREA_BYTECODE_EXCEPT_SUCCESS) << "A member must have a name.";
+
+        EXPECT_EQ(std::string(text, length), EXPECTED[member].first) << "The member " << member << " has the wrong name.";
+
+        EXPECT_EQ(memberInfo.value, EXPECTED[member].second) << "The member " << member << " has the wrong offset.";
+    }
+
+    const std::int64_t INDEX{ fixture.MAREA_findFunction("main.f") };
+
+    ASSERT_GE(INDEX, 0) << "The function must be in the table.";
+
+    MAREA_BytecodeFunctionInfo function{};
+
+    ASSERT_EQ(MAREA_BytecodeModuleGetFunction(fixture.module, static_cast<std::uint32_t>(INDEX), &function), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The function must be read.";
+
+    EXPECT_EQ(function.result, found) << "The result of the function is the string row.";
+}
+
+TEST(MAREABytecodeGenerate, StringValuesKeepTheRoundTripLaws)
+{
+    GTEST_COUT << "Validating a module with string literals, copies and comparisons survives the binary and the text round trip." << std::endl;
+
+    MAREA_GenerateFixture fixture;
+
+    ASSERT_TRUE(fixture.MAREA_generate("namespace main; constant GREETING: string = \"hi\\n\"; function f(a: string): boolean local b: string = a; b = GREETING; local c: string = \"\"; return (b == \"hi\\n\") and (c != a); end")) << "The unit must generate.";
+
+    const MAREA_Byte *bytes{ nullptr };
+
+    MAREA_IntegerSize size{ 0 };
+
+    ASSERT_EQ(MAREA_BytecodeSerialize(fixture.module, &bytes, &size), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The module must serialize.";
+
+    MAREA_BytecodeModule *back{ nullptr };
+
+    ASSERT_EQ(MAREA_BytecodeDeserialize(fixture.context, bytes, size, &back), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The bytes must deserialize.";
+
+    EXPECT_TRUE(MAREA_BytecodeModuleEquals(fixture.module, back)) << "The binary round trip must keep the module.";
+
+    const MAREA_Character8 *text{ nullptr };
+
+    MAREA_IntegerSize length{ 0 };
+
+    ASSERT_EQ(MAREA_BytecodeDisassemble(fixture.module, &text, &length), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The module must disassemble.";
+
+    EXPECT_NE(std::string(text, length).find("ins eq_string "), std::string::npos) << "The comparison must use eq_string: " << text;
+
+    MAREA_BytecodeModule *assembled{ nullptr };
+
+    ASSERT_EQ(MAREA_BytecodeAssemble(fixture.context, text, length, &assembled), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The text must assemble.";
+
+    EXPECT_TRUE(MAREA_BytecodeModuleEquals(fixture.module, assembled)) << "The text round trip must keep the module.";
+}
+
+TEST(MAREABytecodeGenerate, StringHasNoOrderYet)
+{
+    GTEST_COUT << "Validating an order comparison of two strings is refused with 5033." << std::endl;
+
+    MAREA_GenerateFixture fixture;
+
+    EXPECT_FALSE(fixture.MAREA_generate("namespace main; function f(a: string, b: string): boolean return a < b; end")) << "An order of strings is not lowered.";
+
+    EXPECT_EQ(fixture.MAREA_codes(), std::vector<MAREA_Uinteger32>{ MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE }) << "The code must be 5033.";
+}
+
+TEST(MAREABytecodeGenerate, TupleThatHoldsAStringComparesItsText)
+{
+    GTEST_COUT << "Validating == of two tuples that hold a string compares the string with eq_string." << std::endl;
+
+    MAREA_GenerateFixture fixture([](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; });
+
+    ASSERT_EQ(MAREA_BytecodeContextSetTypeRegistry(fixture.context, MAREA_buildLibraryRegistry(fixture.ir.sema.parser.lexer.arena)), MAREA_BYTECODE_EXCEPT_SUCCESS) << "The registry must be set.";
+
+    ASSERT_TRUE(fixture.MAREA_generate("namespace main; require marea.tuple; function f(): boolean local t: marea.tuple.Tuple<string, sinteger32> = marea.tuple.Tuple<string, sinteger32>{ \"a\", 1 }; local u: marea.tuple.Tuple<string, sinteger32> = marea.tuple.Tuple<string, sinteger32>{ \"a\", 1 }; return t == u; end")) << "A tuple that holds a string must generate.";
+
+    std::size_t compares{ 0 };
+
+    for (const std::string &line : fixture.MAREA_instructions(0)) {
+        compares += (line.rfind("eq_string ", 0) == 0) ? 1U : 0U;
+    }
+
+    EXPECT_EQ(compares, 1U) << "The string element is compared by its text, once.";
 }

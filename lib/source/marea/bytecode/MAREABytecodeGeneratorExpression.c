@@ -765,6 +765,10 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorConstructAggregate(MAREA_
     // INFO: a copy of the entry, since the table may move while a value inside it is lowered.
     const MAREA_BytecodeGeneratorAggregate AGGREGATE = generator->aggregates[aggregateIndex];
 
+    if ((MAREA_IrNodeGetKind(node) == MAREA_IR_KIND_STRING_LITERAL) && AGGREGATE.isString) {
+        return MAREA_BytecodeGeneratorConstructString(generator, node, destinationAddress);
+    }
+
     if ((MAREA_IrNodeGetKind(node) == MAREA_IR_KIND_INCLUDED_BYTES) && AGGREGATE.isRun) {
         return MAREA_BytecodeGeneratorConstructIncluded(generator, node, destinationAddress, aggregateIndex);
     }
@@ -987,6 +991,7 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorLowerInto(MAREA_BytecodeG
     case MAREA_IR_KIND_INDEX_ACCESS:
         return MAREA_G_LowerRead(generator, node, destination, outKind);
     case MAREA_IR_KIND_INCLUDED_BYTES:
+    case MAREA_IR_KIND_STRING_LITERAL:
     {
         MAREA_Uinteger32 address = MAREA_UINTEGER_32(0);
         MAREA_Uinteger32 aggregate = MAREA_BYTECODE_NONE;
@@ -999,9 +1004,8 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorLowerInto(MAREA_BytecodeG
     }
     case MAREA_IR_KIND_MACRO_CALL:
         return MAREA_G_LowerMacro(generator, node, destination, hint, outKind);
-    case MAREA_IR_KIND_STRING_LITERAL:
     case MAREA_IR_KIND_CHARACTER_LITERAL:
-        return MAREA_BytecodeGeneratorFail(generator, node, MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A string and a character are not lowered yet.");
+        return MAREA_BytecodeGeneratorFail(generator, node, MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A character is not lowered yet.");
     default:
         return MAREA_BytecodeGeneratorFail(generator, node, MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_CONSTRUCT, "An expression is not lowered yet.");
     }

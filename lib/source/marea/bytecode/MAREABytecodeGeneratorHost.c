@@ -192,7 +192,8 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorLowerHostCall(MAREA_Bytec
     if (!NO_RESULT) {
         MAREA_BYTECODE_TRY(MAREA_BytecodeGeneratorAggregateKind(generator, node, &resultKind, &aggregateIndex));
 
-        if (resultKind == MAREA_BYTECODE_GENERATOR_KIND_NONE) {
+        // INFO: a string that a host gives has no rule yet for the life of its text, so it is refused.
+        if ((resultKind == MAREA_BYTECODE_GENERATOR_KIND_NONE) || ((resultKind == MAREA_BYTECODE_GENERATOR_KIND_AGGREGATE) && generator->aggregates[aggregateIndex].isString)) {
             return MAREA_BytecodeGeneratorFail(generator, node, MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A host call has a result type that is not a value here.");
         }
     }
