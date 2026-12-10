@@ -11,7 +11,6 @@
 namespace
 {
 
-    // Lowers source once for each malloc call that lowering makes, with that one call failing.
     void MAREA_sweep(const std::string &source)
     {
         MAREA_IrFixture fixture{ [](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; } };

@@ -26,7 +26,6 @@ namespace
         return false;
     }
 
-    // The function named run, which is the last one of the module, after members are added to Point and the rest follows its implementation.
     std::string MAREA_callerOf(const std::string &members, const std::string &rest)
     {
         MAREA_IrFixture fixture;

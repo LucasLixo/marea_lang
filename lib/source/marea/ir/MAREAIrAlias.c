@@ -9,7 +9,9 @@
 static const MAREA_Character8 MAREA_G_ShadowPrefix[] = "$shadow";
 
 // INFO: the room for the locals in scope before the stack first grows.
-#define MAREA_G_LOCALS_FIRST_CAPACITY MAREA_INTEGER_SIZE(16)
+#if !defined(MAREA_G_LOCALS_FIRST_CAPACITY)
+    #define MAREA_G_LOCALS_FIRST_CAPACITY MAREA_INTEGER_SIZE(16)
+#endif
 
 // INFO: a chain of type aliases is followed this many steps; a longer chain, or a cycle, stops at the last name.
 #if !defined(MAREA_IR_ALIAS_DEPTH_LIMIT)

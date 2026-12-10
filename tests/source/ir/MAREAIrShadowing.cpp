@@ -20,7 +20,6 @@ namespace
         }
     }
 
-    // The last function of the module, which is run, after the source is lowered.
     const MAREA_IrNode *MAREA_lowerRun(const std::string &source, MAREA_IrFixture &fixture)
     {
         if (fixture.MAREA_lower("namespace main; " + source) != MAREA_IR_EXCEPT_SUCCESS) {
