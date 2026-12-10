@@ -32,6 +32,17 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteArgument(MAREA_CgenGenerator *ge
 
     const MAREA_Uinteger8 CATEGORY = MAREA_CgenCategoryOf(generator, value.type);
 
+    // INFO: a string passes by value, held here so that a later argument cannot change what this one read.
+    if (CATEGORY == MAREA_CGEN_CATEGORY_STRING) {
+        if (value.stable == MAREA_BOOLEAN_FALSE) {
+            MAREA_CgenSnapshot(generator, &value);
+        }
+
+        outArgument->text = value.text;
+
+        return MAREA_CGEN_EXCEPT_SUCCESS;
+    }
+
     if ((CATEGORY == MAREA_CGEN_CATEGORY_STRUCTURE) || (CATEGORY == MAREA_CGEN_CATEGORY_ARRAY) || (MAREA_CgenIsAggregate(generator, value.type) == MAREA_BOOLEAN_TRUE)) {
         if (value.unaligned == MAREA_BOOLEAN_TRUE) {
             outArgument->place = value.text;
@@ -135,7 +146,8 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteHostCall(MAREA_CgenGenerator *generat
     if (RESULT == MAREA_BOOLEAN_TRUE) {
         MAREA_CGEN_TRY(MAREA_CgenTypeOfNode(generator, node, &type));
 
-        if (MAREA_CgenIsValueType(generator, type) == MAREA_BOOLEAN_FALSE) {
+        // INFO: a string result is refused as in the vm, since no rule says who owns its text.
+        if ((MAREA_CgenIsValueType(generator, type) == MAREA_BOOLEAN_FALSE) || (MAREA_CgenCategoryOf(generator, type) == MAREA_CGEN_CATEGORY_STRING)) {
             return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A host call has a result type that cgen does not write.");
         }
     }
@@ -172,6 +184,13 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteHostCall(MAREA_CgenGenerator *generat
 
     if ((host.contextPosition != MAREA_CGEN_HOST_NO_CONTEXT) && (host.contextPosition > COUNT)) {
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_CONSTRUCT, "The context of a C function is past its parameters.");
+    }
+
+    // INFO: the C function takes the string of the host ABI, which the header that declares the function brings.
+    for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < COUNT; index = (index + MAREA_INTEGER_SIZE(1))) {
+        if (MAREA_CgenCategoryOf(generator, arguments[index].type) == MAREA_CGEN_CATEGORY_STRING) {
+            arguments[index].text = MAREA_CGEN_JOIN(generator, "(MAREA_HostString){ (", arguments[index].text, ").data, (", arguments[index].text, ").length }");
+        }
     }
 
     const MAREA_Character8 *symbol = MAREA_CgenCopyText(generator, host.symbol, host.symbolLength);
