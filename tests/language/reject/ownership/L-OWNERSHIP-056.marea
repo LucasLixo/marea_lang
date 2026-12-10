@@ -1,9 +1,8 @@
--- gap: #200 NEW
--- rule: reject
+-- expect: 3092 @20
 -- Copyright (c) 2026 Paulo Lucas Alves Franca
 -- Licensed under the MIT License. See LICENSE.txt for full terms.
 
--- A file constant is moved out.
+-- A read-only borrow is moved out.
 
 namespace main;
 
@@ -17,9 +16,7 @@ structure Box
     count: sinteger32;
 end
 
-constant ORIGIN: Point = Point{ x = 0, y = 0 };
-
-function check(): sinteger32
-    local point: Point = move ORIGIN;
+function check(#[semantics = reference_read_only] borrowed: Point): sinteger32
+    local point: Point = move borrowed;
     return 1;
 end

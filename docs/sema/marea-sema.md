@@ -595,6 +595,11 @@ attribute exempts any other user type - the retired `#[value]` key does not exis
 move_only or plain, is never by value by itself). A registered type of the move class is a move type, so `=` of one needs `copy x` or `move x`; a type that sema cannot see
 (not registered, not declared) stays by value and is never guessed. `=` of a name, field or element of any other type needs
 `copy x` or `move x`, in an assignment and in a local initializer. A call or a literal needs no word.
+A `move` whose operand is rooted in a read-only borrow parameter (`reference_read_only`, explicit or by default) or in a
+file constant (`move p`, `move (p)`, `move p.inner`, `move ORIGIN`, `move ORIGIN.inner`) has no value to give away:
+`MOVE_OUT_OF_BORROW_OR_CONSTANT` (3092), at the `move`. A type that is by value (a primitive, an enum, a copy-class library
+type) or that sema cannot see is copied, so its `move` is accepted. A `for each` name, a `partition` part and a `with`
+name are not checked here: their own rules (3072, 3073) apply.
 A borrow parameter (`reference_read_only`, explicit or by default, or an explicit `reference_mutable`), a
 `for each` variable, a `partition` part and a `with` name cannot be returned, nor be the value of
 a field, and a field or an element of one that is not by value cannot be returned, be the value of a field or be appended. A new local of the same name ends the reference. A file constant, or a field or element chain
@@ -1460,6 +1465,7 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 | 3089 | `TUPLE_INDEX_NOT_CONSTANT` | `pair[index]` when `pair` is a tuple |
 | 3090 | `NOT_ITERABLE` | `for each value in pair do` when `pair` is a tuple |
 | 3091 | `UNDECLARED_OPERATOR` | `a - 1` on a structure `Point` whose implementations declare no `#[operator = "-"]` function, `a[0]` on one that declares no `#[operator = "[]"]` function |
+| 3092 | `MOVE_OUT_OF_BORROW_OR_CONSTANT` | `function f(p: Point) local q: Point = move p; end`, `return move p;`, `move p.inner` with a read-only `p`, `local q: Point = move ORIGIN;` or `move ORIGIN.inner` for a file constant, at the `move` |
 
 ## Gaps
 

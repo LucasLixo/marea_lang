@@ -411,7 +411,7 @@ TEST(MAREASemaGenericsAndContracts, GenericThatOnlyMovesDataRaisesNothing)
     GTEST_COUT << "Validating a generic that copies, moves or uses primitives raises nothing." << std::endl;
 
     EXPECT_TRUE(MAREA_codesOf("function first<Item>(a: Item): Item where Item: Copyable return copy a; end").empty()) << "A copy must raise nothing.";
-    EXPECT_TRUE(MAREA_codesOf("function pass<Item>(a: Item): Item where Item: Movable return move a; end").empty()) << "A move must raise nothing.";
+    EXPECT_TRUE(MAREA_codesOf("function pass<Item>(#[semantics = reference_mutable] a: Item): Item where Item: Movable return move a; end").empty()) << "A move out of a write borrow must raise nothing.";
     EXPECT_TRUE(MAREA_codesOf("function count<Item>(a: Item): sinteger32 local x: sinteger32 = 1; local y: sinteger32 = 2; return x + y; end").empty()) << "An operator on primitives inside a generic function must raise nothing.";
 }
 

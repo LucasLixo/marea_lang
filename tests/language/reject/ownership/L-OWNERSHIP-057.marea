@@ -1,10 +1,8 @@
--- gap: #200 NEW
--- rule: reject
+-- expect: 3092 @22
 -- Copyright (c) 2026 Paulo Lucas Alves Franca
 -- Licensed under the MIT License. See LICENSE.txt for full terms.
 
--- from: L-OWNERSHIP-024
--- Mutant of L-OWNERSHIP-024: copy is swapped for move on a file constant.
+-- A file constant is moved out.
 
 namespace main;
 
@@ -24,4 +22,3 @@ function check(): sinteger32
     local point: Point = move ORIGIN;
     return 1;
 end
-

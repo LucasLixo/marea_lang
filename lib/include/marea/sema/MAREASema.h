@@ -129,6 +129,8 @@ MAREA_BEGIN_EXTERN_C
         // INFO: a for each over a tuple, whose elements have different types.
         MAREA_SEMA_DIAGNOSTIC_CODE_NOT_ITERABLE = MAREA_UINTEGER_32(3090),
         MAREA_SEMA_DIAGNOSTIC_CODE_UNDECLARED_OPERATOR = MAREA_UINTEGER_32(3091),
+        // INFO: a move out of a read-only borrow parameter or out of a file constant, which has no value to give away (issue #200).
+        MAREA_SEMA_DIAGNOSTIC_CODE_MOVE_OUT_OF_BORROW_OR_CONSTANT = MAREA_UINTEGER_32(3092),
     } MAREA_SemaDiagnosticCode;
 
     /**

@@ -557,6 +557,52 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckMutableSource(MAREA_SemaContext 
     return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_WRITE_THROUGH_READ_ONLY_BORROW, MAREA_AstNodeGetPosition(source), "a mutable view of a read-only borrow:", MAREA_AstNodeGetText(root), MAREA_AstNodeGetTextLength(root));
 }
 
+static MAREA_Boolean MAREA_CALL MAREA_G_IsFileConstantIdentifier(const MAREA_SemaContext *context, const MAREA_AstNode *name);
+
+// INFO: only a read-only parameter counts. A for each name, a partition part and a with name have their own move rules (3072, 3073).
+static MAREA_Boolean MAREA_CALL MAREA_G_IsReadOnlyParameter(const MAREA_SemaContext *context, const MAREA_AstNode *root)
+{
+    for (MAREA_IntegerSize index = context->readOnly.count; index > 0; --index) {
+        const MAREA_SemaName *entry = &context->readOnly.entries[(index - 1)];
+
+        if (MAREA_SemaTextEquals(entry->text, entry->length, MAREA_AstNodeGetText(root), MAREA_AstNodeGetTextLength(root)) == MAREA_BOOLEAN_TRUE) {
+            return ((entry->declaration != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(entry->declaration) == MAREA_AST_KIND_PARAMETER)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+        }
+    }
+
+    return MAREA_BOOLEAN_FALSE;
+}
+
+// INFO: a move of a value that is by value is a copy, so only a type that is not by value is checked. A type that sema cannot see is accepted.
+static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckMoveSource(MAREA_SemaContext *context, const MAREA_AstNode *node)
+{
+    if (MAREA_AstNodeGetOperator(node) != MAREA_TOKEN_KIND_KEYWORD_MOVE) {
+        return MAREA_SEMA_EXCEPT_SUCCESS;
+    }
+
+    const MAREA_AstNode *operand = MAREA_SemaChildAt(node, 0);
+
+    const MAREA_AstNode *root = MAREA_G_RootOf(operand);
+
+    if (root == MAREA_NULLPTR) {
+        return MAREA_SEMA_EXCEPT_SUCCESS;
+    }
+
+    const MAREA_Boolean CONSTANT = MAREA_G_IsFileConstantIdentifier(context, root);
+
+    if ((CONSTANT == MAREA_BOOLEAN_FALSE) && (MAREA_G_IsReadOnlyParameter(context, root) == MAREA_BOOLEAN_FALSE)) {
+        return MAREA_SEMA_EXCEPT_SUCCESS;
+    }
+
+    MAREA_SemaWrittenType written;
+
+    if ((MAREA_SemaWrittenTypeOf(context, operand, &written) == MAREA_BOOLEAN_FALSE) || (written.type == MAREA_NULLPTR) || (MAREA_SemaTypeIsByValue(context, written.type, MAREA_BOOLEAN_TRUE) == MAREA_BOOLEAN_TRUE)) {
+        return MAREA_SEMA_EXCEPT_SUCCESS;
+    }
+
+    return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_MOVE_OUT_OF_BORROW_OR_CONSTANT, MAREA_AstNodeGetPosition(node), (CONSTANT == MAREA_BOOLEAN_TRUE) ? "a value cannot be moved out of a constant:" : "a value cannot be moved out of a read-only borrow:", MAREA_AstNodeGetText(root), MAREA_AstNodeGetTextLength(root));
+}
+
 MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckOwnership(MAREA_SemaContext *context, const MAREA_AstNode *node)
 {
     if ((context == MAREA_NULLPTR) || (node == MAREA_NULLPTR)) {
@@ -565,7 +611,11 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckOwnership(MAREA_SemaContext *context,
 
     switch (MAREA_AstNodeGetKind(node)) {
     case MAREA_AST_KIND_UNARY_EXPRESSION:
-        return MAREA_SemaCheckGrowableRunCopy(context, node);
+    {
+        const MAREA_SemaExcept MOVE_RESULT = MAREA_G_CheckMoveSource(context, node);
+
+        return (MOVE_RESULT != MAREA_SEMA_EXCEPT_SUCCESS) ? MOVE_RESULT : MAREA_SemaCheckGrowableRunCopy(context, node);
+    }
     case MAREA_AST_KIND_PARAMETER:
         return MAREA_G_CheckParameter(context, node);
     case MAREA_AST_KIND_RETURN_STATEMENT:
