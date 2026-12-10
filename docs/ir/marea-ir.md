@@ -126,6 +126,16 @@ An `ENUM_DECLARATION` also carries a type name, its tag type: the written tag wh
 (`enum Name : uinteger8 ... end` gives `uinteger8`), or the literal `sinteger32` when it wrote none, the
 default the language spec sets for a tag with no written type.
 
+## Local names
+
+The IR names a local by text and holds no scope table, so no two locals that are in scope together share a name. A
+declaration that hides a local of the same name, which sema allows in a nested block, gets the name
+`$shadowN_name`: `N` counts the renamed declarations of the function from zero, in source order, and the dollar sign
+cannot start a source identifier. This holds for a `LOCAL_DECLARATION`, for the loop variable of a for-range loop,
+for the names of a `for each`, `with` or `partition` statement, and for every read of them, also in a `DESTROY_CALL`.
+So a destroy or a `move` always names the local it means. A declaration that hides nothing keeps its source name,
+also when a sibling block declares the same one.
+
 ## Kinds and what is erased
 
 The kind set keeps the name and the child layout of the AST kind it comes from, except `MODULE` (the
@@ -181,8 +191,10 @@ Other shapes:
   parameter the call omitted: the `ARGUMENT_LIST` holds the lowered written arguments first, then, for
   each trailing parameter the call did not supply, the lowered default read fresh from that parameter in
   the callee's own typed parameter list. The default is lowered in the scope of the callee: a name of the caller
-  hides nothing in it, and `Self` there finds the implementation of the callee. The ir materializes every default, so a
-  backend never looks at
+  hides nothing in it, and `Self` there finds the implementation of the callee. The lowered default writes that type
+  by its name wherever the source wrote `Self` (the receiver of a static call, a construct call, a literal and a
+  resolved type), so a caller never holds a `Self`. The `PARAMETER` of the declaration keeps `Self`, as the code of
+  its implementation does. The ir materializes every default, so a backend never looks at
   the callee's declaration to find one (see Gaps for what callee shape this does not cover). A parameter
   or a local of the enclosing function that hides the module name (`MAREA_IrFunctionDeclares`, the same
   check an import alias uses) is never matched to the module function, so a call of the local fills
@@ -507,6 +519,8 @@ WHILE_STATEMENT
 ```
 
 The body runs first, in its own `BLOCK`, so a name of the body ends before the test and the condition cannot read it. A
+local of the body that has a name the condition reads, an outer local or a module-level constant, is renamed (see
+Local names), so the copy of the condition that a `continue` puts inside the body reads the same value too. A
 `continue` that targets this loop goes to the test, as in C: it becomes `BLOCK(IF_STATEMENT(NOT cond, BREAK), CONTINUE)`.
 The walk that finds these `continue` statements stops at a nested `while` or `for each` (and at a nested do-while,
 which is a `while` by then), because a `continue` inside it targets that loop. A `break` stays a `break`, and a
@@ -870,9 +884,3 @@ Each diagnostic carries the position of the construct that raised it. The messag
 - A parameter default that calls its own function (`function f(a: sinteger32 = f())`) is not refused by sema, and the
   IR fills it with no end: the lowering overflows the stack and the process stops. The IR has no diagnostic code for
   this case.
-- The IR names a local by its source text and holds no scope, and sema lets a nested block declare a name again. A
-  `DESTROY_CALL` that an early exit places inside such a block then reads the inner local. A `continue` of a
-  `do ... while` places the test inside the body, so a body local with a name that the condition reads takes its place.
-  By reading the code only: a `move` of the inner local also stops the destroy of the outer one.
-- A default that writes `Self` keeps that name when it is filled at a call outside the implementation, so a backend
-  reads `Self` in the scope of the caller. The IR does not replace it with the name of the type.

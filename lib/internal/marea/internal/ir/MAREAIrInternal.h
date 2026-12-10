@@ -37,12 +37,27 @@ MAREA_BEGIN_EXTERN_C
     } MAREA_IrAlias;
 
     /**
+     * @brief One local that is in scope: the name as written and the name that the IR gives it. The two differ only
+     * for a declaration that hides another one of the same name. An entry with a null name is no local: it only
+     * keeps a declaration from taking the name as written, and a read passes it by.
+     */
+    typedef struct MAREA_IrLocalName
+    {
+        const MAREA_Character8 *source;
+        const MAREA_Character8 *name;
+        MAREA_IntegerSize sourceLength;
+        MAREA_IntegerSize nameLength;
+    } MAREA_IrLocalName;
+
+    /**
      * @brief Body of the opaque ir context: the arena and the sink it was created with, and the typed root
      * of the unit that is being lowered, which tells whether the unit binds a name of its own. The root is null
      * when no unit is being lowered. The alias table is built once per unit; function is the typed function that
      * is being lowered, or null at module level. loopCount is the number of for-range loops that the function
      * being lowered has started so far; it names their hidden bounds apart and restarts at zero for each function. switchCount and
-     * returnCount do the same for the hidden locals of a switch and of a hoisted return value.
+     * returnCount do the same for the hidden locals of a switch and of a hoisted return value. locals is the stack of
+     * the locals that are in scope, innermost last, and shadowCount numbers the renamed ones of the function. selfName is
+     * the type that Self stands for while a default is filled at a call, and null at any other time.
      */
     struct MAREA_IrContext
     {
@@ -55,6 +70,12 @@ MAREA_BEGIN_EXTERN_C
         MAREA_IntegerSize loopCount;
         MAREA_IntegerSize switchCount;
         MAREA_IntegerSize returnCount;
+        MAREA_IrLocalName *locals;
+        MAREA_IntegerSize localCount;
+        MAREA_IntegerSize localCapacity;
+        MAREA_IntegerSize shadowCount;
+        const MAREA_Character8 *selfName;
+        MAREA_IntegerSize selfLength;
     };
 
     /**
@@ -423,6 +444,60 @@ MAREA_BEGIN_EXTERN_C
      * @return MAREA_BOOLEAN_TRUE when a parameter or a local declares the name at or before offset.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_IrFunctionDeclares(const MAREA_SemaTypedNode *typed, const MAREA_Character8 *text, MAREA_IntegerSize length, MAREA_Uinteger32 offset);
+
+    /**
+     * @brief Puts a local of the source in scope and gives the name that the IR uses for it: the name as written, or
+     * "$shadowN_name" when a local of the same name is already in scope, so that no two live locals share a name. The
+     * caller ends a scope by restoring the localCount that it read before the scope.
+     * @param context Context of the run. Must not be null.
+     * @param text Name as written.
+     * @param length Byte length of text.
+     * @param outName Receives the IR name. Must not be null.
+     * @param outLength Receives the byte length of outName. Must not be null.
+     * @return MAREA_IR_EXCEPT_SUCCESS or ERROR_OUT_OF_MEMORY.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_IrExcept MAREA_CALL MAREA_IrLocalDeclare(MAREA_IrContext * context, const MAREA_Character8 *text, MAREA_IntegerSize length, const MAREA_Character8 **outName, MAREA_IntegerSize *outLength);
+
+    /**
+     * @brief Looks up the innermost local in scope that was written as a name.
+     * @param context Context of the run. Must not be null.
+     * @param text Name as written.
+     * @param length Byte length of text.
+     * @return The entry, which may be a reservation, or null when no entry of that name is in scope.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL const MAREA_IrLocalName *MAREA_CALL MAREA_IrLocalFind(const MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length);
+
+    /**
+     * @brief Reserves a name that is read and that no local in scope has, so that the next declaration of it in the
+     * scope is renamed. A name that is already in scope is left as it is.
+     * @param context Context of the run. Must not be null.
+     * @param text Name as written.
+     * @param length Byte length of text.
+     * @return MAREA_IR_EXCEPT_SUCCESS or ERROR_OUT_OF_MEMORY.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_IrExcept MAREA_CALL MAREA_IrLocalReserve(MAREA_IrContext * context, const MAREA_Character8 *text, MAREA_IntegerSize length);
+
+    /**
+     * @brief Builds a hidden name in the arena: the prefix, the number of the counter, which then goes up by one,
+     * and, when a suffix is given, an underscore and the suffix. A terminator follows the name.
+     * @param context Context that owns the arena. Must not be null.
+     * @param prefix Start of the name, which begins with a dollar sign.
+     * @param counter Counter of the function. Must not be null.
+     * @param suffix Text that ends the name. May be null when suffixLength is 0.
+     * @param suffixLength Byte length of suffix.
+     * @param outName Receives the name. Must not be null.
+     * @return MAREA_IR_EXCEPT_SUCCESS or ERROR_OUT_OF_MEMORY.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_IrExcept MAREA_CALL MAREA_IrCreateNumberedName(MAREA_IrContext * context, const MAREA_Character8 *prefix, MAREA_IntegerSize * counter, const MAREA_Character8 *suffix, MAREA_IntegerSize suffixLength, const MAREA_Character8 **outName);
+
+    /**
+     * @brief Replaces Self by the type it stands for while a default is filled at a call. Any other name, and any name
+     * at another time, is left as it is.
+     * @param context Context of the run. Must not be null.
+     * @param ioText Name to replace. Must not be null.
+     * @param ioLength Byte length of the name. Must not be null.
+     */
+    MAREA_EXTERN_DECL void MAREA_CALL MAREA_IrReplaceSelf(const MAREA_IrContext *context, const MAREA_Character8 **ioText, MAREA_IntegerSize *ioLength);
 
     /**
      * @brief Looks up an identifier used as a value (a function, a constant, a variant or the head of a member

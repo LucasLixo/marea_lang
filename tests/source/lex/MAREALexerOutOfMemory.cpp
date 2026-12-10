@@ -3,37 +3,13 @@
 
 #include "tests/dependencies.hpp"
 
-#include <atomic>
+#include "tests/MAREAMallocFault.hpp"
+
 #include <cstddef>
-#include <cstdlib>
 #include <string>
 #include <vector>
 
-#if defined(__GLIBC__) && defined(__linux__)
-    #define MAREA_TESTS_CAN_FAIL_MALLOC 1
-#else
-    #define MAREA_TESTS_CAN_FAIL_MALLOC 0
-#endif
-
 #if MAREA_TESTS_CAN_FAIL_MALLOC
-
-namespace
-{
-
-    std::atomic<bool> MAREA_G_FAIL_MALLOC{ false };
-
-} // namespace
-
-extern "C" void *__libc_malloc(std::size_t size);
-
-extern "C" void *malloc(std::size_t size) noexcept
-{
-    if (MAREA_G_FAIL_MALLOC.load()) {
-        return nullptr;
-    }
-
-    return __libc_malloc(size);
-}
 
 namespace
 {
@@ -87,11 +63,11 @@ namespace
         {
             MAREA_TokenList *list{ nullptr };
 
-            MAREA_G_FAIL_MALLOC.store(failMalloc);
+            MAREA_failEveryMalloc(failMalloc);
 
             const MAREA_LexExcept RESULT{ MAREA_LexTokenize(context, source.c_str(), static_cast<MAREA_IntegerSize>(source.size()), &list) };
 
-            MAREA_G_FAIL_MALLOC.store(false);
+            MAREA_failEveryMalloc(false);
 
             return RESULT;
         }

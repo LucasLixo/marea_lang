@@ -317,6 +317,46 @@ MAREA_IrExcept MAREA_CALL MAREA_IrNodeSetTypeNameFromTyped(MAREA_IrContext *cont
     return MAREA_IrAliasType(context, text, length, &node->typeName, &node->typeNameLength);
 }
 
+// INFO: true for a byte that can be part of a type name.
+static MAREA_Boolean MAREA_CALL MAREA_G_IsNameByte(MAREA_Character8 byte)
+{
+    return (((byte >= 'a') && (byte <= 'z')) || ((byte >= 'A') && (byte <= 'Z')) || ((byte >= '0') && (byte <= '9')) || (byte == '_')) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+}
+
+// INFO: writes a type spelling with every whole name Self replaced, as MAREA_IrReplaceSelf does for a single name, and returns its length. With a null target it only measures.
+static MAREA_IntegerSize MAREA_CALL MAREA_G_WriteType(const MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length, MAREA_Character8 *target)
+{
+    MAREA_IntegerSize written = MAREA_INTEGER_SIZE(0);
+    MAREA_IntegerSize start = MAREA_INTEGER_SIZE(0);
+
+    while (start < length) {
+        MAREA_IntegerSize end = start;
+
+        while ((end < length) && (MAREA_G_IsNameByte(text[end]) == MAREA_BOOLEAN_TRUE)) {
+            end = (end + MAREA_INTEGER_SIZE(1));
+        }
+
+        // INFO: a byte that no name holds is a part of its own.
+        if (end == start) {
+            end = (start + MAREA_INTEGER_SIZE(1));
+        }
+
+        const MAREA_Character8 *part = (text + start);
+        MAREA_IntegerSize partLength = (end - start);
+
+        MAREA_IrReplaceSelf(context, &part, &partLength);
+
+        if (target != MAREA_NULLPTR) {
+            memcpy((target + written), part, partLength);
+        }
+
+        written = (written + partLength);
+        start = end;
+    }
+
+    return written;
+}
+
 MAREA_IrExcept MAREA_CALL MAREA_IrNodeSetResolvedTypeFromTyped(MAREA_IrContext *context, MAREA_IrNode *node, const MAREA_SemaTypedNode *typedNode, MAREA_Boolean *outTyped)
 {
     if (outTyped != MAREA_NULLPTR) {
@@ -338,17 +378,19 @@ MAREA_IrExcept MAREA_CALL MAREA_IrNodeSetResolvedTypeFromTyped(MAREA_IrContext *
         return MAREA_IR_EXCEPT_SUCCESS;
     }
 
+    const MAREA_IntegerSize COPY_LENGTH = MAREA_G_WriteType(context, text, length, MAREA_NULLPTR);
+
     // INFO: the text is copied, so the node never points into an arena that the context does not own.
     MAREA_Null memory = MAREA_NULLPTR;
 
-    if (MAREA_ArenaAllocate(context->arena, length, MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+    if (MAREA_ArenaAllocate(context->arena, COPY_LENGTH, MAREA_INTEGER_SIZE(1), &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
         return MAREA_IR_EXCEPT_ERROR_OUT_OF_MEMORY;
     }
 
-    memcpy(memory, text, length);
+    MAREA_IGNORE(MAREA_G_WriteType(context, text, length, memory));
 
     node->resolvedType = memory;
-    node->resolvedTypeLength = length;
+    node->resolvedTypeLength = COPY_LENGTH;
 
     if (outTyped != MAREA_NULLPTR) {
         *outTyped = MAREA_BOOLEAN_TRUE;

@@ -522,6 +522,17 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerFunctionBody(MAREA_IrContext *cont
             if (complete == MAREA_BOOLEAN_FALSE) {
                 return MAREA_IR_EXCEPT_SUCCESS;
             }
+
+            const MAREA_IrNode *lowered = listNode->children[(listNode->childCount - MAREA_INTEGER_SIZE(1))];
+
+            const MAREA_Character8 *name = MAREA_NULLPTR;
+            MAREA_IntegerSize nameLength = MAREA_INTEGER_SIZE(0);
+
+            result = MAREA_IrLocalDeclare(context, lowered->text, lowered->textLength, &name, &nameLength);
+
+            if (result != MAREA_IR_EXCEPT_SUCCESS) {
+                return result;
+            }
         }
 
         result = MAREA_IrNodeAppendChild(context, node, listNode);
@@ -570,10 +581,13 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerFunction(MAREA_IrContext *context,
     context->loopCount = MAREA_INTEGER_SIZE(0);
     context->switchCount = MAREA_INTEGER_SIZE(0);
     context->returnCount = MAREA_INTEGER_SIZE(0);
+    context->localCount = MAREA_INTEGER_SIZE(0);
+    context->shadowCount = MAREA_INTEGER_SIZE(0);
 
     const MAREA_IrExcept result = MAREA_G_LowerFunctionBody(context, typed, qualifier, qualifierLength, parent);
 
     context->function = MAREA_NULLPTR;
+    context->localCount = MAREA_INTEGER_SIZE(0);
 
     return result;
 }
