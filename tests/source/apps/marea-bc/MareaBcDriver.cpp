@@ -205,7 +205,7 @@ TEST(MareaBcDriver, CompileAcceptsARequireOfAShippedLibrary)
     MAREA_SemaTarget target{};
     MareaTargetDescriptionDetectHost(&target);
 
-    const std::filesystem::path previousDirectory = std::filesystem::current_path();
+    const std::filesystem::path PREVIOUS_DIRECTORY = std::filesystem::current_path();
 
     std::filesystem::current_path(::testing::TempDir());
 
@@ -218,7 +218,7 @@ TEST(MareaBcDriver, CompileAcceptsARequireOfAShippedLibrary)
 
     EXPECT_TRUE(MareaBcDriverCompile("marea_bc_array.marea", "marea_bc_array.mbc", MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, stderr)) << "A require of an enabled shipped library must check.";
 
-    std::filesystem::current_path(previousDirectory);
+    std::filesystem::current_path(PREVIOUS_DIRECTORY);
 }
 
 #if defined(__linux__)

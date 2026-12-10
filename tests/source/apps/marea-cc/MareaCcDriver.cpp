@@ -108,7 +108,7 @@ TEST(MareaCcDriver, GenerateCAcceptsARequireOfAShippedLibrary)
     MAREA_SemaTarget target{};
     MareaTargetDescriptionDetectHost(&target);
 
-    const std::filesystem::path previousDirectory = std::filesystem::current_path();
+    const std::filesystem::path PREVIOUS_DIRECTORY = std::filesystem::current_path();
 
     std::filesystem::current_path(::testing::TempDir());
 
@@ -121,7 +121,7 @@ TEST(MareaCcDriver, GenerateCAcceptsARequireOfAShippedLibrary)
 
     EXPECT_TRUE(MareaCcDriverGenerateC("marea_cc_array.marea", "marea_cc_array.c", MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, stderr)) << "A require of an enabled shipped library must check.";
 
-    std::filesystem::current_path(previousDirectory);
+    std::filesystem::current_path(PREVIOUS_DIRECTORY);
 }
 
 TEST(MareaCcDriver, RunCommandReportsOutOfMemoryForAMissingCommand)

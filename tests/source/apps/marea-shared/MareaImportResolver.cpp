@@ -110,11 +110,11 @@ TEST_F(MareaImportResolverTest, AFileWithALexOrParseErrorIsFoundNotMissing)
 {
     GTEST_COUT << "Validating a broken file that exists is found, so its own diagnostics are not hidden by an unresolved import." << std::endl;
 
-    const std::string directory{ ::testing::TempDir() };
+    const std::string DIRECTORY{ ::testing::TempDir() };
     const char *const FILES[2][2] = { { "marea_lex_broken", "namespace marea_lex_broken;\n$\n" }, { "marea_parse_broken", "namespace marea_parse_broken;\nfunction\n" } };
 
     for (const auto &file : FILES) {
-        std::FILE *source = std::fopen((directory + "/" + file[0] + ".marea").c_str(), "wb");
+        std::FILE *source = std::fopen((DIRECTORY + "/" + file[0] + ".marea").c_str(), "wb");
 
         ASSERT_NE(source, nullptr) << "The imported file of the test must open.";
 
@@ -123,7 +123,7 @@ TEST_F(MareaImportResolverTest, AFileWithALexOrParseErrorIsFoundNotMissing)
 
         MareaImportResolverState state{};
 
-        MareaImportResolverInit(&state, arena, sink, nullptr, 0, reinterpret_cast<const MAREA_Character8 *>(directory.c_str()));
+        MareaImportResolverInit(&state, arena, sink, nullptr, 0, reinterpret_cast<const MAREA_Character8 *>(DIRECTORY.c_str()));
 
         MAREA_SemaImportResult result{ MAREA_SEMA_IMPORT_RESULT_NOT_FOUND };
         const MAREA_AstNode *root{ nullptr };
