@@ -89,8 +89,9 @@ ForEachMacros:
   - SHORT_LIFE_BLOCK
 
 # Macros that expand to opening/closing blocks
-# Note: must be valid regex - prefix with .* to match any leading characters
-MacroBlockBegin: ".*BEGIN.*"
-MacroBlockEnd:   ".*END.*"
+# Note: must be valid regex, anchored with ^ and $ and naming each macro - a looser pattern also
+# matches ordinary identifiers (END_WEIGHT, FIELD_END, ..._PENDING). Add a new block macro pair here.
+MacroBlockBegin: "^MAREA_BEGIN_(EXTERN_C|IGNORE_PRAGMA_PACK|IGNORE_UNUSED_AND_INIT_WARNINGS)$"
+MacroBlockEnd:   "^MAREA_END_(EXTERN_C|IGNORE_PRAGMA)$"
 
 ---
