@@ -172,6 +172,31 @@ MAREA_IrLayoutExcept MAREA_CALL MAREA_IrLayoutGetVariantFieldOffset(const MAREA_
     return MAREA_IR_LAYOUT_EXCEPT_SUCCESS;
 }
 
+MAREA_IrLayoutExcept MAREA_CALL MAREA_IrGetStringLayout(MAREA_Uinteger64 pointerSize, MAREA_Uinteger64 *outSize, MAREA_Uinteger64 *outAlignment, MAREA_Uinteger64 *outLengthOffset)
+{
+    if (outSize == MAREA_NULLPTR) {
+        return MAREA_IR_LAYOUT_EXCEPT_ERROR_NULL_POINTER;
+    }
+
+    if (outAlignment == MAREA_NULLPTR) {
+        return MAREA_IR_LAYOUT_EXCEPT_ERROR_NULL_POINTER;
+    }
+
+    if (outLengthOffset == MAREA_NULLPTR) {
+        return MAREA_IR_LAYOUT_EXCEPT_ERROR_NULL_POINTER;
+    }
+
+    if ((pointerSize == MAREA_UINTEGER_64(0)) || (pointerSize > MAREA_UINTEGER_64(16)) || ((pointerSize & (pointerSize - MAREA_UINTEGER_64(1))) != MAREA_UINTEGER_64(0))) {
+        return MAREA_IR_LAYOUT_EXCEPT_ERROR_OUT_OF_RANGE;
+    }
+
+    *outSize = (pointerSize * MAREA_UINTEGER_64(2));
+    *outAlignment = pointerSize;
+    *outLengthOffset = pointerSize;
+
+    return MAREA_IR_LAYOUT_EXCEPT_SUCCESS;
+}
+
 // INFO: makes an entry undecided and drops every number it holds, so that it keeps no half of a measure.
 static void MAREA_CALL MAREA_G_MakeUndecided(MAREA_IrLayout *entry, MAREA_SemaMeasureReason reason)
 {

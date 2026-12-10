@@ -353,3 +353,29 @@ TEST(MAREAIrDump, TheDestroyOperatorOfATypeIsMarkedAndWritten)
 
     EXPECT_EQ(DUMP.find(" destroy\n"), DUMP.rfind(" destroy\n")) << "Only one function is marked: " << DUMP;
 }
+
+TEST(MAREAIrDump, StringValuesKeepTheirTypeAndTheLiteralItsText)
+{
+    GTEST_COUT << "Validating a string parameter, result, local, copy, assignment and literal lower with the type string." << std::endl;
+
+    MAREA_IrFixture fixture;
+
+    ASSERT_EQ(fixture.MAREA_lower("namespace main; function pick(a: string): string local b: string = a; b = \"x\\ty\"; return b; end"), MAREA_IR_EXCEPT_SUCCESS) << "The unit must lower.";
+
+    const std::string DUMP{ MAREA_dumpOf(fixture) };
+
+    const std::string EXPECTED{ "MODULE \"main\"\n"
+                                "  FUNCTION_DECLARATION \"pick\" type=string resolved=string\n"
+                                "    PARAMETER_LIST\n"
+                                "      PARAMETER \"a\" type=string resolved=string\n"
+                                "    BLOCK\n"
+                                "      LOCAL_DECLARATION \"b\" type=string resolved=string\n"
+                                "        IDENTIFIER \"a\" resolved=string\n"
+                                "      ASSIGNMENT op=EQUAL\n"
+                                "        IDENTIFIER \"b\" resolved=string\n"
+                                "        STRING_LITERAL \"\\\"x\\\\ty\\\"\" resolved=string\n"
+                                "      RETURN_STATEMENT\n"
+                                "        IDENTIFIER \"b\" resolved=string\n" };
+
+    EXPECT_EQ(DUMP, EXPECTED) << "A string is a typed value of the tree, and a literal keeps its text as written for the backend to decode.";
+}

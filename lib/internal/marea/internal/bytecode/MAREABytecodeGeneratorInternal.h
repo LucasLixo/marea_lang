@@ -124,6 +124,8 @@ MAREA_BEGIN_EXTERN_C
         MAREA_Boolean isVector;
         // INFO: a tuple: a structure with no declaration, whose members are count elements named by their places.
         MAREA_Boolean isTuple;
+        // INFO: a string: a tuple of two 64-bit words, the address of static text and its length. Its == compares the text.
+        MAREA_Boolean isString;
         const MAREA_BytecodeGeneratorElement *elements;
     } MAREA_BytecodeGeneratorAggregate;
 
@@ -732,6 +734,27 @@ MAREA_BEGIN_EXTERN_C
      * @brief Lowers == or != of two tuples of one type, element by element.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorTupleComparison(MAREA_BytecodeGenerator * generator, const MAREA_IrNode *node, MAREA_Uinteger32 tuple, MAREA_Uinteger32 destination);
+
+    /**
+     * @brief The aggregate of the type string, made on the first use: a structure row of two 64-bit words, the address
+     * of the text and its length, with the layout of MAREA_IrGetStringLayout for 8-byte pointers.
+     * @param generator The generator that owns the aggregate table and the module. Must not be null.
+     * @param outAggregateIndex Receives the index of the string aggregate. Must not be null.
+     * @return MAREA_BYTECODE_EXCEPT_SUCCESS, ERROR_OUT_OF_RANGE when MAREA_IrGetStringLayout refuses the pointer size,
+     * ERROR_OUT_OF_MEMORY when the arena or a table cannot grow, or the error of the module when it refuses a row.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorStringKind(MAREA_BytecodeGenerator * generator, MAREA_Uinteger32 * outAggregateIndex);
+
+    /**
+     * @brief Builds the value of a string literal at an address: its decoded bytes go to the string pool, and
+     * load_string writes their address and their length.
+     * @param generator The generator that receives the code. Must not be null.
+     * @param node The STRING_LITERAL node, whose text keeps its quotes and escapes. Must not be null.
+     * @param destinationAddress The register that holds the address of the 16 bytes of the value.
+     * @return MAREA_BYTECODE_EXCEPT_SUCCESS (also when a diagnostic fails the function), ERROR_OUT_OF_MEMORY when the
+     * arena cannot hold the decoded bytes, or the error of the module or of the emit.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorConstructString(MAREA_BytecodeGenerator * generator, const MAREA_IrNode *node, MAREA_Uinteger32 destinationAddress);
 
     /**
      * @brief Stores one value of a literal at the address of an element.

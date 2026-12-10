@@ -109,7 +109,12 @@ order, read the same way `MAREA_BytecodeModuleGetParameter` and `MAREA_BytecodeM
   one scalar there, normalized the same way a typed arithmetic opcode is; `zero` clears a byte range at an
   address, or the register itself when the byte count is 0; `copy_bytes` duplicates a byte range between two
   addresses (`memmove`, so the ranges may overlap); `load_data_block` copies one blob of the read-only data
-  section to an address, as many bytes as the blob holds. The area starts at a 16-byte address
+  section to an address, as many bytes as the blob holds; `load_string` writes the address of one string of the
+  pool and its length (two 64-bit words) to an address, so a `string` value points at the text of the module, which
+  lives as long as the module and is never copied; `eq_string` compares the texts of the two strings at two
+  addresses, the lengths first and then the bytes, and reads no byte for a length of 0, so a zero value with no
+  address equals `""`. A pool index past the pool and a string of nonzero length with no address are
+  `MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE`. The area starts at a 16-byte address
   (`MAREA_VM_FRAME_MEMORY_ALIGNMENT`). None of these opcodes reads the module's type table:
   the byte offsets and the counts are baked into the instructions by `MAREA_BytecodeGenerate`, so the vm only
   ever moves bytes it is told to, never a type it looks up itself. A composite address stays valid for as long
@@ -138,13 +143,18 @@ function must have exactly that signature, with `MAREA_CALL`:
 
 | In the binding | The C function |
 |---|---|
-| `MAREA_HOST_VALUE(scalar)` | a parameter by value; `scalar` is `boolean`, `sinteger8` to `sinteger64`, `uinteger8` to `uinteger64`, `float32` or `float64`, and the C type is `MAREA_Boolean`, `MAREA_Sinteger8`, ... `MAREA_Float64` |
+| `MAREA_HOST_VALUE(scalar)` | a parameter by value; `scalar` is `boolean`, `sinteger8` to `sinteger64`, `uinteger8` to `uinteger64`, `float32`, `float64` or `string`, and the C type is `MAREA_Boolean`, `MAREA_Sinteger8`, ... `MAREA_Float64`, `MAREA_HostString` |
 | `MAREA_HOST_BORROW(Type)` | `const Type *` |
 | `MAREA_HOST_BORROW_MUTABLE(Type)` | `Type *` |
 | `MAREA_HOST_CONTEXT` | `MAREA_HostContext *`, not a parameter of the program; only a function that lists it gets it |
 | `MAREA_HOST_RETURNS_NOTHING` | `void` |
 | `MAREA_HOST_RETURNS(scalar)` | the C type of `scalar`, returned by value |
 | `MAREA_HOST_RETURNS_STRUCTURE(Type)` | `void`, with a last parameter `Type *` for the result |
+
+A `MAREA_HostString` is `{ const MAREA_Character8 *data; MAREA_IntegerSize length; }`, read from the 16 bytes of the
+string that the vm passes as a borrow: the text of the module, not NUL-terminated for the function and valid only for
+the call; `data` is null only when `length` is 0. A string is a parameter only: there is no `MAREA_HostWrite_string`,
+so `MAREA_HOST_RETURNS(string)` does not compile.
 
 A signature that differs (a type, a missing or extra parameter, a context that the function does not take) and a
 function with more than `MAREA_HOST_FUNCTION_PARAMETER_LIMIT` (32) parameters are compile errors in C and in C++,
@@ -227,8 +237,9 @@ of `docs/bytecode/marea-bytecode.md`), and every other fault is a `MAREA_VmExcep
 - Every opcode the format header defines today is interpreted; a later opcode needs a matching case added here.
 - The vm does not check the binding of a host function against the import of the module: a binding and a sema
   signature that differ are undefined.
-- A binding has no form for a `character`, a `string`, an `enum` or a library type, as the bytecode stage cannot pass
-  them yet, and a scalar write borrow does not exist.
+- A binding has no form for a `character`, an `enum` or a library type, as the bytecode stage cannot pass them yet,
+  and a scalar write borrow does not exist. A `string` is a parameter only: a host function cannot give one, because
+  no rule says yet who owns its text and how long it lives.
 - The traps that a host function can raise are `MAREA_HostTrap`, which holds `DIVISION_BY_ZERO`, `OUT_OF_MEMORY` and
   `TASK_NOT_COMPLETED` only.
 - A typed function reads a borrowed structure in the frame memory of the vm through a pointer of its own type, which
@@ -245,7 +256,7 @@ of `docs/bytecode/marea-bytecode.md`), and every other fault is a `MAREA_VmExcep
   still trusts the module rather than checking it; `MAREA_BytecodeGenerate` itself never emits such an offset.
   A tighter check (the address plus the count against the owning frame's own range) is future work.
 - `MAREA_BytecodeGenerate` does not yet lower a structure as a parameter or a result of a function of the unit, a
-  user `construct` or `destroy`, an `enum` with data or a `string`, or a tuple that holds an `enum` (see the Gaps of
+  user `construct` or `destroy`, an `enum` with data, or a tuple that holds an `enum` (see the Gaps of
   `docs/bytecode/marea-bytecode.md`), so this interpreter has not run any of them through a generated program
   yet; its own mechanics for a tagged union are proven directly against hand-built
   modules instead (`tests/source/vm/MAREAVm.cpp`).

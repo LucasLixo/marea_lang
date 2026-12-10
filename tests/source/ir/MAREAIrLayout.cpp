@@ -671,3 +671,59 @@ TEST(MAREAIrLayout, EveryStructureAndEnumOfTheExamplesHasAnEntry)
 
     EXPECT_GT(undecided, 0U) << "At least one example declaration must be undecided.";
 }
+
+TEST(MAREAIrLayout, GetStringLayout)
+{
+    GTEST_COUT << "Validating the slice layout of a string: a data pointer, then a length of the same width." << std::endl;
+
+    MAREA_Uinteger64 size{ 0 };
+
+    MAREA_Uinteger64 alignment{ 0 };
+
+    MAREA_Uinteger64 lengthOffset{ 0 };
+
+    ASSERT_EQ(MAREA_IrGetStringLayout(8, &size, &alignment, &lengthOffset), MAREA_IR_LAYOUT_EXCEPT_SUCCESS) << "A pointer of 8 bytes must give a layout.";
+
+    EXPECT_EQ(size, 16U) << "A string of a 64-bit target must be two words of 8 bytes.";
+
+    EXPECT_EQ(alignment, 8U) << "A string must have the alignment of a pointer.";
+
+    EXPECT_EQ(lengthOffset, 8U) << "The length must follow the data pointer.";
+
+    ASSERT_EQ(MAREA_IrGetStringLayout(4, &size, &alignment, &lengthOffset), MAREA_IR_LAYOUT_EXCEPT_SUCCESS) << "A pointer of 4 bytes must give a layout.";
+
+    EXPECT_EQ(size, 8U) << "A string of a 32-bit target must be two words of 4 bytes.";
+
+    EXPECT_EQ(alignment, 4U) << "A string must have the alignment of a pointer.";
+
+    EXPECT_EQ(lengthOffset, 4U) << "The length must follow the data pointer.";
+}
+
+TEST(MAREAIrLayout, GetStringLayoutRefusesWhatItCannotAnswer)
+{
+    GTEST_COUT << "Validating the null and range errors of the string layout." << std::endl;
+
+    MAREA_Uinteger64 size{ 7 };
+
+    MAREA_Uinteger64 alignment{ 7 };
+
+    MAREA_Uinteger64 lengthOffset{ 7 };
+
+    EXPECT_EQ(MAREA_IrGetStringLayout(8, nullptr, &alignment, &lengthOffset), MAREA_IR_LAYOUT_EXCEPT_ERROR_NULL_POINTER) << "A null size output must be refused.";
+
+    EXPECT_EQ(MAREA_IrGetStringLayout(8, &size, nullptr, &lengthOffset), MAREA_IR_LAYOUT_EXCEPT_ERROR_NULL_POINTER) << "A null alignment output must be refused.";
+
+    EXPECT_EQ(MAREA_IrGetStringLayout(8, &size, &alignment, nullptr), MAREA_IR_LAYOUT_EXCEPT_ERROR_NULL_POINTER) << "A null length offset output must be refused.";
+
+    EXPECT_EQ(MAREA_IrGetStringLayout(0, &size, &alignment, &lengthOffset), MAREA_IR_LAYOUT_EXCEPT_ERROR_OUT_OF_RANGE) << "A pointer of 0 bytes must be refused.";
+
+    EXPECT_EQ(MAREA_IrGetStringLayout(3, &size, &alignment, &lengthOffset), MAREA_IR_LAYOUT_EXCEPT_ERROR_OUT_OF_RANGE) << "A pointer width that is not a power of two must be refused.";
+
+    EXPECT_EQ(MAREA_IrGetStringLayout(32, &size, &alignment, &lengthOffset), MAREA_IR_LAYOUT_EXCEPT_ERROR_OUT_OF_RANGE) << "A pointer wider than 16 bytes must be refused.";
+
+    EXPECT_EQ(size, 7U) << "A refused call must not write the size.";
+
+    EXPECT_EQ(alignment, 7U) << "A refused call must not write the alignment.";
+
+    EXPECT_EQ(lengthOffset, 7U) << "A refused call must not write the length offset.";
+}

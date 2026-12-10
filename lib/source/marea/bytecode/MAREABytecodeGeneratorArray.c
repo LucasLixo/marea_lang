@@ -185,6 +185,11 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorRunKind(MAREA_BytecodeGen
     MAREA_Uinteger64 count = MAREA_UINTEGER_64(0);
     MAREA_Boolean isVector = MAREA_BOOLEAN_FALSE;
 
+    // INFO: a string is passed and held by its bytes, as a tuple is.
+    if ((length == MAREA_INTEGER_SIZE(6)) && (memcmp(text, "string", length) == 0)) {
+        return MAREA_BytecodeGeneratorStringKind(generator, outAggregateIndex);
+    }
+
     const MAREA_TypeDescriptor *descriptor = MAREA_BytecodeGeneratorDescribe(generator, text, length);
 
     // INFO: a tuple is passed and held by its bytes, as a run is.

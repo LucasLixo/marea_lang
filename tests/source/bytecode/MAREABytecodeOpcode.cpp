@@ -56,7 +56,7 @@ TEST(MAREABytecodeOpcode, TableOfTheScalarSlicesHasTheExactNames)
 {
     GTEST_COUT << "Validating the opcodes of the scalar slices keep their value and their spelling." << std::endl;
 
-    const std::vector<std::string> NAMES{ "nop", "return_void", "move", "load_imm", "load_data", "add", "sub", "mul", "div", "rem", "pow", "sat_add", "sat_sub", "sat_mul", "shl", "shr", "neg", "bit_not", "convert", "bit_and", "bit_or", "bit_xor", "not", "eq", "ne", "lt_s", "le_s", "lt_u", "le_u", "eq_f", "ne_f", "lt_f", "le_f", "jump", "jump_if", "jump_if_not", "call", "return", "trap", "zero", "addr_of", "field", "load", "store", "copy_bytes", "load_data_block", "alloc", "free" };
+    const std::vector<std::string> NAMES{ "nop", "return_void", "move", "load_imm", "load_data", "add", "sub", "mul", "div", "rem", "pow", "sat_add", "sat_sub", "sat_mul", "shl", "shr", "neg", "bit_not", "convert", "bit_and", "bit_or", "bit_xor", "not", "eq", "ne", "lt_s", "le_s", "lt_u", "le_u", "eq_f", "ne_f", "lt_f", "le_f", "jump", "jump_if", "jump_if_not", "call", "return", "trap", "zero", "addr_of", "field", "load", "store", "copy_bytes", "load_data_block", "alloc", "free", "load_string", "eq_string" };
 
     ASSERT_EQ(static_cast<std::size_t>(MAREA_BYTECODE_OPCODE_COUNT), NAMES.size()) << "The count must be the number of names.";
 

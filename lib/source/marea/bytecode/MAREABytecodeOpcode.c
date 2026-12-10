@@ -61,6 +61,8 @@ static const MAREA_G_OpcodeRow MAREA_G_OPCODE_TABLE[] = {
     { .name = "load_data_block", .opcode = MAREA_BYTECODE_OPCODE_LOAD_DATA_BLOCK },
     { .name = "alloc", .opcode = MAREA_BYTECODE_OPCODE_ALLOCATE },
     { .name = "free", .opcode = MAREA_BYTECODE_OPCODE_FREE },
+    { .name = "load_string", .opcode = MAREA_BYTECODE_OPCODE_LOAD_STRING },
+    { .name = "eq_string", .opcode = MAREA_BYTECODE_OPCODE_EQUAL_STRING },
 };
 
 const MAREA_Character8 *MAREA_CALL MAREA_BytecodeOpcodeGetName(MAREA_Uinteger16 opcode)

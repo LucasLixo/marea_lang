@@ -205,11 +205,35 @@ TEST(MAREABytecodeHostCalls, AnUntypedStatementCallIsAnImportWithNoResult)
 
 TEST(MAREABytecodeHostCalls, AnArgumentWithNoValueFormIsRefused)
 {
-    GTEST_COUT << "Validating a string argument is refused, because a string is not a bytecode value yet." << std::endl;
+    GTEST_COUT << "Validating a character argument is refused, because a character is not a bytecode value yet." << std::endl;
 
     MAREA_HostGenerateFixture fixture;
 
-    EXPECT_FALSE(fixture.MAREA_build("function f(): sinteger32 return host.text(\"a\"); end")) << "A string cannot cross.";
+    EXPECT_FALSE(fixture.MAREA_build("function f(): sinteger32 return host.letter('a'); end")) << "A character cannot cross.";
+
+    EXPECT_EQ(fixture.MAREA_codes(), std::vector<MAREA_Uinteger32>{ 5033 }) << "The type is not supported.";
+}
+
+TEST(MAREABytecodeHostCalls, AStringArgumentIsABorrowOfItsSlice)
+{
+    GTEST_COUT << "Validating a string argument crosses as the address of its two words, typed by the string row." << std::endl;
+
+    MAREA_HostGenerateFixture fixture;
+
+    ASSERT_TRUE(fixture.MAREA_build("function f(): sinteger32 local s: string = \"ab\"; return host.text(s) + host.text(\"c\"); end")) << "A string must cross.";
+
+    ASSERT_EQ(MAREA_BytecodeModuleGetFunctionCount(fixture.module), 2U) << "Two calls of one signature share one import.";
+
+    EXPECT_EQ(MAREA_parameters(fixture.module, 1), std::vector<std::string>{ "string borrow" }) << "The parameter is a borrow of the string row.";
+}
+
+TEST(MAREABytecodeHostCalls, AStringResultIsRefused)
+{
+    GTEST_COUT << "Validating a host call that gives a string is refused, because the life of its text has no rule yet." << std::endl;
+
+    MAREA_HostGenerateFixture fixture;
+
+    EXPECT_FALSE(fixture.MAREA_build("function f() local s: string = host.label(); end")) << "A string result cannot cross.";
 
     EXPECT_EQ(fixture.MAREA_codes(), std::vector<MAREA_Uinteger32>{ 5033 }) << "The type is not supported.";
 }

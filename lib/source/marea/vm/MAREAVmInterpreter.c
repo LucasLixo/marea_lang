@@ -977,6 +977,66 @@ MAREA_VmExcept MAREA_CALL MAREA_VmRun(MAREA_VmContext *context, const MAREA_Byte
 
             break;
         }
+        case MAREA_BYTECODE_OPCODE_LOAD_STRING:
+        {
+            const MAREA_Character8 *text = MAREA_NULLPTR;
+            MAREA_IntegerSize length = MAREA_INTEGER_SIZE(0);
+
+            if (MAREA_BytecodeModuleGetString(module, B, &text, &length) != MAREA_BYTECODE_EXCEPT_SUCCESS) {
+                return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
+            }
+
+            MAREA_Byte *pointer = MAREA_NULLPTR;
+
+            if (!MAREA_G_VmAddressDecode(frame.registers[A], &pointer)) {
+                return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
+            }
+
+            // INFO: the slice points at the text of the pool, which lives as long as the module; nothing is copied.
+            MAREA_Uinteger64 slice[2] = { MAREA_UINTEGER_64(0), (MAREA_Uinteger64)length };
+
+            memcpy(&slice[0], &text, sizeof(text));
+            memcpy(pointer, slice, sizeof(slice));
+
+            break;
+        }
+        case MAREA_BYTECODE_OPCODE_EQUAL_STRING:
+        {
+            if ((B >= MAREA_VM_FRAME_REGISTER_LIMIT) || (C >= MAREA_VM_FRAME_REGISTER_LIMIT)) {
+                return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
+            }
+
+            MAREA_Byte *left = MAREA_NULLPTR;
+            MAREA_Byte *right = MAREA_NULLPTR;
+
+            if (!MAREA_G_VmAddressDecode(frame.registers[B], &left) || !MAREA_G_VmAddressDecode(frame.registers[C], &right)) {
+                return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
+            }
+
+            MAREA_Uinteger64 leftSlice[2] = { MAREA_UINTEGER_64(0), MAREA_UINTEGER_64(0) };
+            MAREA_Uinteger64 rightSlice[2] = { MAREA_UINTEGER_64(0), MAREA_UINTEGER_64(0) };
+
+            memcpy(leftSlice, left, sizeof(leftSlice));
+            memcpy(rightSlice, right, sizeof(rightSlice));
+
+            MAREA_Boolean same = (leftSlice[1] == rightSlice[1]);
+
+            // INFO: a string of length 0 reads no byte, so the zero value (no address) equals "".
+            if (same && (leftSlice[1] > MAREA_UINTEGER_64(0))) {
+                const MAREA_Byte *leftText = MAREA_VmPointerOf(leftSlice[0]);
+                const MAREA_Byte *rightText = MAREA_VmPointerOf(rightSlice[0]);
+
+                if ((leftText == MAREA_NULLPTR) || (rightText == MAREA_NULLPTR)) {
+                    return MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE;
+                }
+
+                same = (memcmp(leftText, rightText, (MAREA_IntegerSize)leftSlice[1]) == 0);
+            }
+
+            frame.registers[A] = (same ? MAREA_UINTEGER_64(1) : MAREA_UINTEGER_64(0));
+
+            break;
+        }
         case MAREA_BYTECODE_OPCODE_ALLOCATE:
         {
             if (B >= MAREA_VM_FRAME_REGISTER_LIMIT) {

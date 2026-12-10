@@ -172,6 +172,21 @@ MAREA_BEGIN_EXTERN_C
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_IrLayoutExcept MAREA_CALL MAREA_IrLayoutGetVariantFieldOffset(const MAREA_IrLayout *layout, MAREA_IntegerSize variantIndex, MAREA_IntegerSize fieldIndex, MAREA_Uinteger64 *out);
 
+    /**
+     * @brief Gives the layout of a value of the type string for a target with pointers of pointerSize bytes. A string
+     * is an immutable slice of static text: the address of the first byte at offset 0, then the byte length, an
+     * unsigned integer as wide as a pointer. It has the alignment of a pointer and no padding. The value is copied by
+     * its bytes and has no destroy. Sema does not measure a string (it is a library type), so this layout is the one
+     * that every backend uses for a string local, parameter, result and literal.
+     * @param pointerSize Width of a pointer of the target in bytes: a power of two from 1 to 16.
+     * @param outSize Receives the size of the value, two pointers. Must not be null.
+     * @param outAlignment Receives the alignment of the value, the one of a pointer. Must not be null.
+     * @param outLengthOffset Receives the offset of the length, the size of a pointer. Must not be null.
+     * @return MAREA_IR_LAYOUT_EXCEPT_SUCCESS, ERROR_NULL_POINTER when an output is null, or ERROR_OUT_OF_RANGE when
+     * pointerSize is not a power of two from 1 to 16. A call that fails writes no output.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_IrLayoutExcept MAREA_CALL MAREA_IrGetStringLayout(MAREA_Uinteger64 pointerSize, MAREA_Uinteger64 *outSize, MAREA_Uinteger64 *outAlignment, MAREA_Uinteger64 *outLengthOffset);
+
 MAREA_END_EXTERN_C
 
 #endif /* MAREA_INCLUDE_IR_MAREAIRLAYOUT_H */

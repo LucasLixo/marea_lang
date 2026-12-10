@@ -77,6 +77,23 @@ TEST(MAREAVmHostCalls, CallsARegisteredFunctionWithScalars)
     EXPECT_EQ(static_cast<std::int32_t>(RESULT.value), 42) << "20 + 22 + 0 is 42.";
 }
 
+TEST(MAREAVmHostCalls, PassesAStringAsTheAddressAndTheLengthOfItsText)
+{
+    GTEST_COUT << "Validating a host function bound with MAREA_HOST_VALUE(string) reads every byte of a string, a NUL included." << std::endl;
+
+    MAREA_VmHostFixture fixture;
+
+    ASSERT_TRUE(fixture.MAREA_build("function f(): sinteger32 local s: string = \"a\\0\\tz\"; return (host.text(s) * 10) + host.text(\"\"); end")) << "The unit must generate.";
+
+    const MAREA_VmResult RESULT{ fixture.MAREA_call("f") };
+
+    EXPECT_FALSE(RESULT.trapped) << "No trap.";
+
+    EXPECT_EQ(static_cast<std::int32_t>(RESULT.value), 40) << "The first string has 4 bytes and the empty string has none.";
+
+    EXPECT_EQ(MAREA_hostLog(), (std::vector<std::int64_t>{ 0, 'a', 0, '\t', 'z', 0 })) << "The host reads the decoded bytes; each string has an address.";
+}
+
 TEST(MAREAVmHostCalls, PassesALiteralInTheWholeRegister)
 {
     GTEST_COUT << "Validating a literal argument wider than 32 bits and a negative literal reach the function unchanged." << std::endl;

@@ -840,3 +840,67 @@ TEST(MAREAVm, NestedStructureFieldsConstructAndReadThroughAChain)
 
     EXPECT_EQ(static_cast<std::int32_t>(RESULT.value), 20) << "inner.x (5) plus inner.y (6) plus count (9) must be 20.";
 }
+
+TEST(MAREAVm, AStringIsPassedReturnedAndComparedByItsText)
+{
+    GTEST_COUT << "Validating a string goes into and out of a function of the unit, and == and != compare its text." << std::endl;
+
+    MAREA_VmFixture fixture;
+
+    ASSERT_TRUE(fixture.MAREA_build("function pick(a: string, b: string, first: boolean): string local chosen: string = b; if first then chosen = a; end return chosen; end "
+                                    "function f(): sinteger32 local s: string = pick(\"ab\", \"cd\", false); local t: string = copy s; local r: sinteger32 = 0; "
+                                    "if s == \"cd\" then r = r + 1; end if t != \"ab\" then r = r + 10; end if \"ab\" != \"ac\" then r = r + 100; end "
+                                    "if \"\" == \"\" then r = r + 1000; end if s == \"c\" then r = r + 10000; end if s != t then r = r + 100000; end return r; end"))
+        << "The unit must generate.";
+
+    const MAREA_VmResult RESULT{ fixture.MAREA_call("f") };
+
+    EXPECT_FALSE(RESULT.trapped) << "No trap.";
+
+    EXPECT_EQ(static_cast<std::int32_t>(RESULT.value), 1111) << "pick gives cd; the copy keeps it; ab and ac differ; two empty strings are equal; a shorter text is not equal.";
+}
+
+TEST(MAREAVm, LoadStringOfAStringPastThePoolIsRefused)
+{
+    GTEST_COUT << "Validating load_string with a string index past the pool fails the run and reads no memory." << std::endl;
+
+    MAREA_RawVmFixture fixture;
+    MAREA_BytecodeModule *module{ fixture.MAREA_newModule() };
+    const std::uint32_t FUNCTION{ fixture.MAREA_addFunction(module, MAREA_BYTECODE_NONE, MAREA_BYTECODE_NONE, 1, 16, 0) };
+
+    fixture.MAREA_addInstruction(module, FUNCTION, MAREA_BYTECODE_OPCODE_ADDRESS_OF, 0, 0, 0);
+    fixture.MAREA_addInstruction(module, FUNCTION, MAREA_BYTECODE_OPCODE_LOAD_STRING, 0, 99, 0);
+    fixture.MAREA_addInstruction(module, FUNCTION, MAREA_BYTECODE_OPCODE_RETURN, 0, 0, 0);
+
+    MAREA_VmResult result{};
+
+    EXPECT_EQ(MAREA_VmCall(fixture.context, module, FUNCTION, nullptr, 0, &result), MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE) << "A missing pool string is a malformed module.";
+}
+
+TEST(MAREAVm, EqualStringOfASliceWithNoTextOrARegisterPastTheLimitIsRefused)
+{
+    GTEST_COUT << "Validating eq_string fails the run for a slice that has a length and no address, and for a register past the limit." << std::endl;
+
+    MAREA_RawVmFixture fixture;
+    MAREA_BytecodeModule *module{ fixture.MAREA_newModule() };
+    const std::uint32_t NO_TEXT{ fixture.MAREA_addFunction(module, MAREA_BYTECODE_NONE, MAREA_BYTECODE_NONE, 3, 16, 0) };
+
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_ADDRESS_OF, 0, 0, 0);
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_LOAD_IMMEDIATE, 1, 1, 0);
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_FIELD, 2, 0, 8);
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_STORE, 2, 1, MAREA_BYTECODE_NUMBER_KIND_UINTEGER_64);
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_EQUAL_STRING, 1, 0, 0);
+    fixture.MAREA_addInstruction(module, NO_TEXT, MAREA_BYTECODE_OPCODE_RETURN, 1, 0, 0);
+
+    const std::uint32_t PAST_LIMIT{ fixture.MAREA_addFunction(module, MAREA_BYTECODE_NONE, MAREA_BYTECODE_NONE, 2, 16, 0) };
+
+    fixture.MAREA_addInstruction(module, PAST_LIMIT, MAREA_BYTECODE_OPCODE_ADDRESS_OF, 0, 0, 0);
+    fixture.MAREA_addInstruction(module, PAST_LIMIT, MAREA_BYTECODE_OPCODE_EQUAL_STRING, 1, 0, 300);
+    fixture.MAREA_addInstruction(module, PAST_LIMIT, MAREA_BYTECODE_OPCODE_RETURN, 1, 0, 0);
+
+    MAREA_VmResult result{};
+
+    EXPECT_EQ(MAREA_VmCall(fixture.context, module, NO_TEXT, nullptr, 0, &result), MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE) << "A slice of length 1 with no address is a malformed module.";
+
+    EXPECT_EQ(MAREA_VmCall(fixture.context, module, PAST_LIMIT, nullptr, 0, &result), MAREA_VM_EXCEPT_ERROR_OUT_OF_RANGE) << "A register past the limit is a malformed module.";
+}
