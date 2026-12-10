@@ -136,6 +136,17 @@ void MAREA_CALL MAREA_ParseLeave(MAREA_ParseState *state)
     state->depth = (state->depth - MAREA_UINTEGER_32(1));
 }
 
+MAREA_Boolean MAREA_CALL MAREA_ParseIsTooTall(MAREA_ParseState *state, const MAREA_AstNode *node)
+{
+    if ((node == MAREA_NULLPTR) || (node->height <= MAREA_PARSE_HEIGHT_LIMIT)) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    MAREA_ParseReport(state, MAREA_PARSE_DIAGNOSTIC_CODE_RECURSION_TOO_DEEP, MAREA_ParsePeekToken(state, MAREA_INTEGER_SIZE(0)), "the expression chain is too long");
+
+    return MAREA_BOOLEAN_TRUE;
+}
+
 MAREA_Boolean MAREA_CALL MAREA_ParseIsSynchronizationKind(MAREA_TokenKind kind)
 {
     switch (kind) {

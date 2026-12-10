@@ -48,7 +48,7 @@ name of a kind. A getter on a null node gives a neutral value.
 - a new line. A position is never written.
 
 The dump walks the tree with a stack of its own in the arena, not with recursion, so the call stack stays
-flat for a tree of any depth, for example a left-deep chain of binary operators.
+flat for a tree of any depth, for example a left-deep chain of binary operators near the height limit.
 
 ```
 COMPILATION_UNIT
@@ -293,6 +293,13 @@ operators on its left: `-a ** 2` is `-(a ** 2)`, and the right side may be unary
   `default` is a stray token and the last `end` is a stray token or an unterminated block.
 - Nesting is limited to 256 levels of expression, statement, type and `when` predicate. Deeper input gives
   `RECURSION_TOO_DEEP` and that construct is left unparsed.
+- A left-deep chain is built in a loop, not by recursion, so the depth limit does not see it: binary
+  operators of one level (`a + a + ...`) and postfix calls, indexes and member accesses (`f()()...`,
+  `a[0][0]...`). Instead, the height of the tree is limited to 4096 node levels. When a step of a chain
+  makes its tree taller than that, the parser gives `RECURSION_TOO_DEEP` once, still reads the rest of the
+  chain, and puts an `ERROR_NODE` in place of the whole chain. The height counts every level below the
+  chain, so chains nested in parentheses are limited by their total height, not one by one. Every later
+  stage walks the tree by recursion, and this limit keeps that walk inside the call stack.
 
 ## Diagnostics
 
@@ -307,7 +314,7 @@ All are errors, from 2001 up. A diagnostic is not repeated at the same byte offs
 | 2005 | `UNEXPECTED_TOKEN` | a stray `end`, `case` outside a `switch`, an `else` after a statement that an earlier `end` already closed (the old per-branch form), or a default value in a function type parameter (`function(a: sinteger32 = 0)`, the tree is still built) |
 | 2006 | `CHAINED_COMPARISON` | `a < b < c` (the tree is still built) |
 | 2007 | `MISSING_NAMESPACE` | a file that does not start with `namespace` |
-| 2008 | `RECURSION_TOO_DEEP` | 300 nested parentheses, `if` blocks, type arguments, `do` blocks or `not(` predicates |
+| 2008 | `RECURSION_TOO_DEEP` | 300 nested parentheses, `if` blocks, type arguments, `do` blocks or `not(` predicates; a chain of 5000 binary operators (`a + a + ...`), calls (`f()()...`) or indexes (`a[0][0]...`) |
 | 2009 | `UNTERMINATED_BLOCK` | a structure, function, do-while or other block that reaches the end of the file |
 | 2010 | `DEFAULT_ARM_NOT_LAST` | `switch a default then x = 1; case 2 then y = 2; end` (the tree is still built) |
 

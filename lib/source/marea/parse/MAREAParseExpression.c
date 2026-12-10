@@ -397,7 +397,14 @@ static MAREA_AstNode *MAREA_CALL MAREA_G_ParsePostfix(MAREA_ParseState *state)
 {
     MAREA_AstNode *expression = MAREA_G_ParsePrimary(state);
 
+    MAREA_Boolean tooTall = MAREA_BOOLEAN_FALSE;
+
     for (;;) {
+        // INFO: after the first report the loop still reads the rest of the chain, so no later token is a stray one.
+        if ((tooTall == MAREA_BOOLEAN_FALSE) && (MAREA_ParseIsTooTall(state, expression) == MAREA_BOOLEAN_TRUE)) {
+            tooTall = MAREA_BOOLEAN_TRUE;
+        }
+
         const MAREA_TokenKind kind = MAREA_ParsePeekKind(state, MAREA_INTEGER_SIZE(0));
 
         if (kind == MAREA_TOKEN_KIND_DOT) {
@@ -441,7 +448,7 @@ static MAREA_AstNode *MAREA_CALL MAREA_G_ParsePostfix(MAREA_ParseState *state)
         }
     }
 
-    return expression;
+    return (tooTall == MAREA_BOOLEAN_TRUE) ? MAREA_ParseErrorNode(state) : expression;
 }
 
 static MAREA_AstNode *MAREA_CALL MAREA_G_ParseUnary(MAREA_ParseState *state);
@@ -513,7 +520,14 @@ static MAREA_AstNode *MAREA_CALL MAREA_G_ParseBinary(MAREA_ParseState *state, MA
 
     MAREA_Boolean sawComparison = MAREA_BOOLEAN_FALSE;
 
+    MAREA_Boolean tooTall = MAREA_BOOLEAN_FALSE;
+
     for (;;) {
+        // INFO: after the first report the loop still reads the rest of the chain, so no later token is a stray one.
+        if ((tooTall == MAREA_BOOLEAN_FALSE) && (MAREA_ParseIsTooTall(state, left) == MAREA_BOOLEAN_TRUE)) {
+            tooTall = MAREA_BOOLEAN_TRUE;
+        }
+
         const MAREA_TokenKind kind = MAREA_ParsePeekKind(state, MAREA_INTEGER_SIZE(0));
 
         const MAREA_Uinteger32 level = MAREA_G_BinaryLevel(kind);
@@ -545,7 +559,7 @@ static MAREA_AstNode *MAREA_CALL MAREA_G_ParseBinary(MAREA_ParseState *state, MA
         left = binary;
     }
 
-    return left;
+    return (tooTall == MAREA_BOOLEAN_TRUE) ? MAREA_ParseErrorNode(state) : left;
 }
 
 MAREA_AstNode *MAREA_CALL MAREA_ParseExpression(MAREA_ParseState *state)

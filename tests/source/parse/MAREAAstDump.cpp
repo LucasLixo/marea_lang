@@ -193,7 +193,7 @@ TEST(MAREAAstDump, DeepBinaryChainUsesBoundedStack)
 {
     GTEST_COUT << "Validating a long left-deep chain of binary operators dumps with a small call stack." << std::endl;
 
-    constexpr size_t CHAIN_LENGTH = 5000;
+    constexpr size_t CHAIN_LENGTH = 4000;
 
     MAREA_ParseFixture baseline;
 
