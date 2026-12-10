@@ -10,4 +10,4 @@ version:
   major: 5 # Breaks the public API
   minor: 0 # Adds to the public API
   patch: 11 # No public API impact
-  build: 626 # Bumped once per commit, regardless of major/minor/patch
+  build: 627 # Bumped once per commit, regardless of major/minor/patch

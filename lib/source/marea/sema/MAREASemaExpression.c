@@ -2063,7 +2063,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckExpressions(MAREA_SemaContext *contex
 
         // INFO: a function with no result has no value to return, and a returned call is a value slot.
         if ((context->function != MAREA_NULLPTR) && (MAREA_SemaReturnType(context->function) == MAREA_NULLPTR)) {
-            const MAREA_AstNode *name = MAREA_SemaChildAt(context->function, 0);
+            const MAREA_AstNode *name = MAREA_G_FindChild(context->function, MAREA_AST_KIND_IDENTIFIER);
 
             return (MAREA_SemaChildAt(node, 0) == MAREA_NULLPTR) ? MAREA_SEMA_EXCEPT_SUCCESS : MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_RESULT_USE, MAREA_AstNodeGetPosition(node), "a function with no result cannot return a value:", MAREA_AstNodeGetText(name), MAREA_AstNodeGetTextLength(name));
         }

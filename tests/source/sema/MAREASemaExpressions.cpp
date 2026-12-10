@@ -50,6 +50,27 @@ namespace
 
         return fixture.MAREA_semaCodes();
     }
+
+    std::vector<std::string> MAREA_messagesOf(const std::string &program)
+    {
+        MAREA_SemaFixture fixture([](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; });
+
+        if (fixture.MAREA_sema(program) != MAREA_SEMA_EXCEPT_SUCCESS) {
+            return { "<sema failed>" };
+        }
+
+        std::vector<std::string> messages;
+
+        for (MAREA_IntegerSize index = 0; index < MAREA_DiagnosticSinkGetCount(fixture.parser.lexer.sink); ++index) {
+            const MAREA_Diagnostic *diagnostic{ nullptr };
+
+            if (MAREA_DiagnosticSinkGetAt(fixture.parser.lexer.sink, index, &diagnostic) == MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) {
+                messages.emplace_back(MAREA_DiagnosticGetMessage(diagnostic));
+            }
+        }
+
+        return messages;
+    }
 } // namespace
 
 TEST(MAREASemaExpressions, NameMustHaveTheDeclaredType)
@@ -1053,4 +1074,11 @@ TEST(MAREASemaExpressions, ForRangeBoundsMustBeNumbersOfOneType)
     EXPECT_EQ(MAREA_codesOf("function f(a: sinteger32, b: uinteger8) for i in a .. b do end end"), Codes{ MISMATCH }) << "Two integer types must raise 3011.";
 
     EXPECT_TRUE(MAREA_codesOf("function f(a: uinteger64, b: float64) for i in 0 .. a do end for j in 0 .. 3 do end for k in b .. 10.0 do end end").empty()) << "Number bounds of one type must raise nothing.";
+}
+
+TEST(MAREASemaExpressions, AReturnedValueInAFunctionWithAnAttributeNamesTheFunction)
+{
+    GTEST_COUT << "Validating that a returned value in a function with no result and an attribute names the function." << std::endl;
+
+    EXPECT_EQ(MAREA_messagesOf("namespace main; #[visibility = public] function run() return 1; end"), std::vector<std::string>{ "a function with no result cannot return a value: 'run'" }) << "The message must name the function.";
 }
