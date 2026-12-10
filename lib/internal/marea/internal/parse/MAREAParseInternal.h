@@ -51,7 +51,8 @@ MAREA_BEGIN_EXTERN_C
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_AstExcept MAREA_CALL MAREA_AstNodeCreate(MAREA_Arena * arena, MAREA_AstKind kind, MAREA_SourcePosition position, const MAREA_Character8 *text, MAREA_IntegerSize textLength, MAREA_AstNode **outNode);
 
     /**
-     * @brief Appends a child to a node. The child array doubles in the arena.
+     * @brief Appends a child to a node. The child array doubles in the arena. On success the height of
+     * parent becomes one more than the height of child when that is taller than it was.
      * @param arena Arena that owns the array. Must not be null.
      * @param parent Node that receives the child. Must not be null.
      * @param child Child to append. Must not be null.
@@ -179,6 +180,10 @@ MAREA_BEGIN_EXTERN_C
      * @brief Tells whether a node built by a chain loop is taller than MAREA_PARSE_HEIGHT_LIMIT. When it is,
      * it reports RECURSION_TOO_DEEP at the current token; the caller must then give an error node for the
      * whole chain. A null node is never too tall.
+     * @param state Parse state that receives the diagnostic. Must not be null.
+     * @param node Node to check, or null.
+     * @return MAREA_BOOLEAN_TRUE when the height of node is more than MAREA_PARSE_HEIGHT_LIMIT, else
+     * MAREA_BOOLEAN_FALSE.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_ParseIsTooTall(MAREA_ParseState * state, const MAREA_AstNode *node);
 
