@@ -296,3 +296,36 @@ TEST(MAREASemaInternal, AttributeFindAndReadInteger)
 
     EXPECT_FALSE(MAREA_SemaAttributeReadInteger(MAREA_SemaAttributeFind(fixture.parser.root, symbol, "pack"), nullptr)) << "A null output must be refused.";
 }
+
+TEST(MAREASemaInternal, ClassifyPathOfEmptyTextIsNotAPath)
+{
+    GTEST_COUT << "Validating MAREA_SemaClassifyPath reads an empty text as no path and does not wrap its segment limit." << std::endl;
+
+    MAREA_SemaFixture fixture([](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; });
+
+    ASSERT_NE(fixture.context, nullptr) << "The fixture must create a context.";
+
+    MAREA_SemaPathStatus status{ MAREA_SEMA_PATH_STATUS_UNKNOWN };
+
+    ASSERT_EQ(MAREA_SemaClassifyPath(fixture.context, "", 0, MAREA_BOOLEAN_TRUE, &status, nullptr, nullptr), MAREA_SEMA_EXCEPT_SUCCESS) << "An empty text must be classified.";
+
+    EXPECT_EQ(status, MAREA_SEMA_PATH_STATUS_NOT_A_PATH) << "An empty text with a last member has no namespace prefix.";
+
+    ASSERT_EQ(MAREA_SemaClassifyPath(fixture.context, "", 0, MAREA_BOOLEAN_FALSE, &status, nullptr, nullptr), MAREA_SEMA_EXCEPT_SUCCESS) << "An empty text must be classified.";
+
+    EXPECT_EQ(status, MAREA_SEMA_PATH_STATUS_NOT_A_PATH) << "An empty text has no namespace prefix.";
+}
+
+TEST(MAREASemaInternal, LostDiagnosticFailsTheCheck)
+{
+    GTEST_COUT << "Validating a diagnostic that the sink does not take makes the check fail and is not lost in silence." << std::endl;
+
+    MAREA_SemaFixture fixture;
+
+    ASSERT_NE(fixture.context, nullptr) << "The fixture must create a context.";
+
+    // INFO: a null message is the one failure of the sink that a test can cause; an allocation failure takes the same path.
+    MAREA_SemaReport(fixture.context, MAREA_SEMA_DIAGNOSTIC_CODE_UNKNOWN_TYPE, MAREA_SourcePosition{}, nullptr);
+
+    EXPECT_EQ(fixture.MAREA_sema("namespace main; function f() end"), MAREA_SEMA_EXCEPT_ERROR_NULL_POINTER) << "A check after a lost diagnostic must give the error of the sink.";
+}

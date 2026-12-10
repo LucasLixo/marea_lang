@@ -40,6 +40,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaContextCreate(MAREA_Arena *arena, MAREA_Di
     context->settings = MAREA_NULLPTR;
     context->includeResolver = MAREA_NULLPTR;
     context->shippedLibrarySource = MAREA_BOOLEAN_FALSE;
+    context->reportResult = MAREA_SEMA_EXCEPT_SUCCESS;
     context->covers = (MAREA_SemaCoverTable){ 0 };
     context->names = (MAREA_SemaNameTable){ 0 };
     context->generics = (MAREA_SemaNameTable){ 0 };
@@ -197,7 +198,13 @@ const MAREA_SemaIncludeResolver *MAREA_CALL MAREA_SemaContextGetIncludeResolver(
 
 void MAREA_CALL MAREA_SemaReport(MAREA_SemaContext *context, MAREA_SemaDiagnosticCode code, MAREA_SourcePosition position, const MAREA_Character8 *message)
 {
-    MAREA_IGNORE(MAREA_DiagnosticSinkAdd(context->sink, (MAREA_Uinteger32)code, MAREA_DIAGNOSTIC_SEVERITY_ERROR, position, message));
+    const MAREA_DiagnosticExcept RESULT = MAREA_DiagnosticSinkAdd(context->sink, (MAREA_Uinteger32)code, MAREA_DIAGNOSTIC_SEVERITY_ERROR, position, message);
+
+    if ((RESULT == MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) || (context->reportResult != MAREA_SEMA_EXCEPT_SUCCESS)) {
+        return;
+    }
+
+    context->reportResult = (RESULT == MAREA_DIAGNOSTIC_EXCEPT_ERROR_NULL_POINTER) ? MAREA_SEMA_EXCEPT_ERROR_NULL_POINTER : MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;
 }
 
 MAREA_SemaExcept MAREA_CALL MAREA_SemaReportNamed(MAREA_SemaContext *context, MAREA_SemaDiagnosticCode code, MAREA_SourcePosition position, const MAREA_Character8 *prefix, const MAREA_Character8 *name, MAREA_IntegerSize nameLength)
@@ -226,7 +233,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaReportNamed(MAREA_SemaContext *context, MA
 
     MAREA_SemaReport(context, code, position, message);
 
-    return MAREA_SEMA_EXCEPT_SUCCESS;
+    return context->reportResult;
 }
 
 // INFO: the message is the parts written one after the other, built in the arena of the context.
@@ -263,7 +270,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaReportParts(MAREA_SemaContext *context, MA
 
     MAREA_SemaReport(context, code, position, message);
 
-    return MAREA_SEMA_EXCEPT_SUCCESS;
+    return context->reportResult;
 }
 
 MAREA_SemaExcept MAREA_CALL MAREA_SemaVisit(MAREA_SemaContext *context, const MAREA_AstNode *node)
@@ -521,5 +528,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckCompilationUnit(MAREA_SemaContext *co
         return cyclesResult;
     }
 
-    return MAREA_SemaVisit(context, root);
+    const MAREA_SemaExcept VISIT_RESULT = MAREA_SemaVisit(context, root);
+
+    return (VISIT_RESULT != MAREA_SEMA_EXCEPT_SUCCESS) ? VISIT_RESULT : context->reportResult;
 }

@@ -176,6 +176,8 @@ MAREA_BEGIN_EXTERN_C
         MAREA_Uinteger32 loopDepth;
         MAREA_Uinteger32 unsafeDepth;
         MAREA_Boolean shippedLibrarySource;
+        // INFO: the first failure of the sink in MAREA_SemaReport, kept for the life of the context, so a lost diagnostic fails the check.
+        MAREA_SemaExcept reportResult;
     };
 
     /**
@@ -611,6 +613,8 @@ MAREA_BEGIN_EXTERN_C
      * @param code Diagnostic code.
      * @param position Position of the offending node.
      * @param message Message text. Must not be null.
+     * @note A failure of the sink is kept in the context: MAREA_SemaReportNamed, MAREA_SemaReportParts and
+     * MAREA_SemaCheckCompilationUnit return it.
      */
     MAREA_EXTERN_DECL void MAREA_CALL MAREA_SemaReport(MAREA_SemaContext * context, MAREA_SemaDiagnosticCode code, MAREA_SourcePosition position, const MAREA_Character8 *message);
 

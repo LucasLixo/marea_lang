@@ -281,6 +281,11 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_Classify(MAREA_SemaContext *context, 
 {
     *outReading = (MAREA_G_PathReading){ .expanded = text, .expandedLength = length, .namespaceLength = 0, .status = MAREA_SEMA_PATH_STATUS_NOT_A_PATH };
 
+    // INFO: an empty text has no segment, and the limit below would wrap on it.
+    if (length == 0) {
+        return MAREA_SEMA_EXCEPT_SUCCESS;
+    }
+
     const MAREA_IntegerSize HEAD_LENGTH = MAREA_G_PrefixLength(text, length, 1);
 
     if ((MAREA_SemaLocalFind(context, text, HEAD_LENGTH) != MAREA_NULLPTR) || (MAREA_SemaIsGenericInScope(context, text, HEAD_LENGTH) == MAREA_BOOLEAN_TRUE)) {
