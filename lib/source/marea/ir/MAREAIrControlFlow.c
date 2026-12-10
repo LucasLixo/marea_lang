@@ -94,6 +94,24 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerKept(MAREA_IrContext *context, MAR
     return result;
 }
 
+// INFO: puts the local that a node declares in scope and gives the node its IR name.
+static MAREA_IrExcept MAREA_CALL MAREA_G_DeclareName(MAREA_IrContext *context, MAREA_IrNode *node)
+{
+    const MAREA_Character8 *name = MAREA_NULLPTR;
+    MAREA_IntegerSize length = MAREA_INTEGER_SIZE(0);
+
+    const MAREA_IrExcept result = MAREA_IrLocalDeclare(context, node->text, node->textLength, &name, &length);
+
+    if (result != MAREA_IR_EXCEPT_SUCCESS) {
+        return result;
+    }
+
+    node->text = name;
+    node->textLength = (MAREA_Uinteger32)length;
+
+    return MAREA_IR_EXCEPT_SUCCESS;
+}
+
 static MAREA_IrExcept MAREA_CALL MAREA_G_LowerLocal(MAREA_IrContext *context, const MAREA_SemaTypedNode *typed, MAREA_IrNode **outNode)
 {
     MAREA_IrNode *node = MAREA_NULLPTR;
@@ -108,6 +126,11 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerLocal(MAREA_IrContext *context, co
 
     // INFO: sema rejects a local with no written initializer, so the ir adds no value for it.
     result = MAREA_IrAppendInitializer(context, typed, node, &complete);
+
+    // INFO: the name comes into scope after the initializer, which reads the names around it.
+    if (result == MAREA_IR_EXCEPT_SUCCESS) {
+        result = MAREA_G_DeclareName(context, node);
+    }
 
     if ((result == MAREA_IR_EXCEPT_SUCCESS) && (complete == MAREA_BOOLEAN_TRUE)) {
         *outNode = node;
@@ -176,7 +199,7 @@ static void MAREA_CALL MAREA_G_KeepOnlyPosition(MAREA_IrNode *node)
     node->flags = MAREA_UINTEGER_32(0);
 }
 
-// INFO: builds an IDENTIFIER that reads a local; a null text keeps the text of the AST node. The read has the resolved type of the local it reads.
+// INFO: builds an IDENTIFIER that reads a local; a null text takes the IR name of the local and keeps the rest of the AST node. The read has the resolved type of the local it reads.
 static MAREA_IrExcept MAREA_CALL MAREA_G_CreateReference(MAREA_IrContext *context, const MAREA_AstNode *ast, const MAREA_Character8 *text, const MAREA_IrNode *local, MAREA_IrNode **outReference)
 {
     MAREA_IrNode *reference = MAREA_NULLPTR;
@@ -194,6 +217,9 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_CreateReference(MAREA_IrContext *contex
         MAREA_G_KeepOnlyPosition(reference);
         reference->text = text;
         reference->textLength = (MAREA_Uinteger32)strlen(text);
+    } else {
+        reference->text = local->text;
+        reference->textLength = local->textLength;
     }
 
     *outReference = reference;
@@ -444,7 +470,21 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerForRange(MAREA_IrContext *context,
         return result;
     }
 
+    // INFO: the loop variable is in scope in the body only, after the two bounds read the names around the loop.
+    const MAREA_IntegerSize OUTER_LOCALS = context->localCount;
+
+    const MAREA_Character8 *variableName = MAREA_NULLPTR;
+    MAREA_IntegerSize variableNameLength = MAREA_INTEGER_SIZE(0);
+
+    result = MAREA_IrLocalDeclare(context, MAREA_AstNodeGetText(nameAst), MAREA_AstNodeGetTextLength(nameAst), &variableName, &variableNameLength);
+
+    if (result != MAREA_IR_EXCEPT_SUCCESS) {
+        return result;
+    }
+
     result = MAREA_IrLowerBlock(context, bodyTyped, &body);
+
+    context->localCount = OUTER_LOCALS;
 
     if (result != MAREA_IR_EXCEPT_SUCCESS) {
         return result;
@@ -504,6 +544,9 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerForRange(MAREA_IrContext *context,
     // INFO: a local of the source has a type name, so the hidden loop locals have one too, the head of their resolved type.
     MAREA_IrNodeSetTypeNameFromResolved(local);
     MAREA_IrNodeSetTypeNameFromResolved(bound);
+
+    local->text = variableName;
+    local->textLength = (MAREA_Uinteger32)variableNameLength;
 
     step.variable = local;
     step.bound = bound;
@@ -929,12 +972,32 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerBoundScope(MAREA_IrContext *contex
 
     const MAREA_IntegerSize COUNT = MAREA_SemaTypedNodeGetChildCount(typed);
 
+    const MAREA_IntegerSize OUTER_LOCALS = context->localCount;
+
     for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < COUNT; index = (index + MAREA_INTEGER_SIZE(1))) {
         if (index == nameIndex) {
             continue;
         }
 
         MAREA_IrNode *lowered = MAREA_NULLPTR;
+
+        // INFO: the body is the last child, and the only one that the names of the statement are in scope for.
+        if (index == (COUNT - MAREA_INTEGER_SIZE(1))) {
+            result = MAREA_G_DeclareName(context, node);
+
+            // INFO: the key of a for each loop is a second name, lowered above as a read of the names around the loop.
+            if ((result == MAREA_IR_EXCEPT_SUCCESS) && (kind == MAREA_IR_KIND_FOR_EACH_STATEMENT) && (nameIndex > MAREA_INTEGER_SIZE(0))) {
+                const MAREA_AstNode *keyAst = MAREA_SemaTypedNodeGetAstNode(MAREA_IrTypedChildAt(typed, MAREA_INTEGER_SIZE(0)));
+
+                node->children[0]->text = MAREA_AstNodeGetText(keyAst);
+                node->children[0]->textLength = MAREA_AstNodeGetTextLength(keyAst);
+                result = MAREA_G_DeclareName(context, node->children[0]);
+            }
+
+            if (result != MAREA_IR_EXCEPT_SUCCESS) {
+                return result;
+            }
+        }
 
         result = MAREA_G_LowerStatement(context, MAREA_IrTypedChildAt(typed, index), &lowered);
 
@@ -948,6 +1011,8 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerBoundScope(MAREA_IrContext *contex
             return result;
         }
     }
+
+    context->localCount = OUTER_LOCALS;
 
     *outNode = node;
 
@@ -1727,7 +1792,11 @@ MAREA_IrExcept MAREA_CALL MAREA_IrLowerBlock(MAREA_IrContext *context, const MAR
 
     MAREA_IrNode *block = MAREA_NULLPTR;
 
+    const MAREA_IntegerSize OUTER_LOCALS = context->localCount;
+
     MAREA_IrExcept result = MAREA_G_LowerKept(context, MAREA_IR_KIND_BLOCK, typed, &block);
+
+    context->localCount = OUTER_LOCALS;
 
     if ((result != MAREA_IR_EXCEPT_SUCCESS) || (block == MAREA_NULLPTR)) {
         *outNode = block;

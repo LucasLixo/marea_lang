@@ -37,12 +37,25 @@ MAREA_BEGIN_EXTERN_C
     } MAREA_IrAlias;
 
     /**
+     * @brief One local that is in scope: the name as written and the name that the IR gives it. The two differ only
+     * for a declaration that hides another one of the same name.
+     */
+    typedef struct MAREA_IrLocalName
+    {
+        const MAREA_Character8 *source;
+        const MAREA_Character8 *name;
+        MAREA_IntegerSize sourceLength;
+        MAREA_IntegerSize nameLength;
+    } MAREA_IrLocalName;
+
+    /**
      * @brief Body of the opaque ir context: the arena and the sink it was created with, and the typed root
      * of the unit that is being lowered, which tells whether the unit binds a name of its own. The root is null
      * when no unit is being lowered. The alias table is built once per unit; function is the typed function that
      * is being lowered, or null at module level. loopCount is the number of for-range loops that the function
      * being lowered has started so far; it names their hidden bounds apart and restarts at zero for each function. switchCount and
-     * returnCount do the same for the hidden locals of a switch and of a hoisted return value.
+     * returnCount do the same for the hidden locals of a switch and of a hoisted return value. locals is the stack of
+     * the locals that are in scope, innermost last, and shadowCount numbers the renamed ones of the function.
      */
     struct MAREA_IrContext
     {
@@ -55,6 +68,10 @@ MAREA_BEGIN_EXTERN_C
         MAREA_IntegerSize loopCount;
         MAREA_IntegerSize switchCount;
         MAREA_IntegerSize returnCount;
+        MAREA_IrLocalName *locals;
+        MAREA_IntegerSize localCount;
+        MAREA_IntegerSize localCapacity;
+        MAREA_IntegerSize shadowCount;
     };
 
     /**
@@ -423,6 +440,28 @@ MAREA_BEGIN_EXTERN_C
      * @return MAREA_BOOLEAN_TRUE when a parameter or a local declares the name at or before offset.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_Boolean MAREA_CALL MAREA_IrFunctionDeclares(const MAREA_SemaTypedNode *typed, const MAREA_Character8 *text, MAREA_IntegerSize length, MAREA_Uinteger32 offset);
+
+    /**
+     * @brief Puts a local of the source in scope and gives the name that the IR uses for it: the name as written, or
+     * "$shadowN_name" when a local of the same name is already in scope, so that no two live locals share a name. The
+     * caller ends a scope by restoring the localCount that it read before the scope.
+     * @param context Context of the run. Must not be null.
+     * @param text Name as written.
+     * @param length Byte length of text.
+     * @param outName Receives the IR name. Must not be null.
+     * @param outLength Receives the byte length of outName. Must not be null.
+     * @return MAREA_IR_EXCEPT_SUCCESS or ERROR_OUT_OF_MEMORY.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_IrExcept MAREA_CALL MAREA_IrLocalDeclare(MAREA_IrContext * context, const MAREA_Character8 *text, MAREA_IntegerSize length, const MAREA_Character8 **outName, MAREA_IntegerSize *outLength);
+
+    /**
+     * @brief Looks up the innermost local in scope that was written as a name.
+     * @param context Context of the run. Must not be null.
+     * @param text Name as written.
+     * @param length Byte length of text.
+     * @return The entry, or null when no local of that name is in scope.
+     */
+    MAREA_NODISCARD MAREA_EXTERN_DECL const MAREA_IrLocalName *MAREA_CALL MAREA_IrLocalFind(const MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length);
 
     /**
      * @brief Looks up an identifier used as a value (a function, a constant, a variant or the head of a member

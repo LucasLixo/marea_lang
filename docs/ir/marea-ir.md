@@ -126,6 +126,16 @@ An `ENUM_DECLARATION` also carries a type name, its tag type: the written tag wh
 (`enum Name : uinteger8 ... end` gives `uinteger8`), or the literal `sinteger32` when it wrote none, the
 default the language spec sets for a tag with no written type.
 
+## Local names
+
+The IR names a local by text and holds no scope table, so no two locals that are in scope together share a name. A
+declaration that hides a local of the same name, which sema allows in a nested block, gets the name
+`$shadowN_name`: `N` counts the renamed declarations of the function from zero, in source order, and the dollar sign
+cannot start a source identifier. This holds for a `LOCAL_DECLARATION`, for the loop variable of a for-range loop,
+for the names of a `for each`, `with` or `partition` statement, and for every read of them, also in a `DESTROY_CALL`.
+So a destroy or a `move` always names the local it means. A declaration that hides nothing keeps its source name,
+also when a sibling block declares the same one.
+
 ## Kinds and what is erased
 
 The kind set keeps the name and the child layout of the AST kind it comes from, except `MODULE` (the
@@ -870,9 +880,7 @@ Each diagnostic carries the position of the construct that raised it. The messag
 - A parameter default that calls its own function (`function f(a: sinteger32 = f())`) is not refused by sema, and the
   IR fills it with no end: the lowering overflows the stack and the process stops. The IR has no diagnostic code for
   this case.
-- The IR names a local by its source text and holds no scope, and sema lets a nested block declare a name again. A
-  `DESTROY_CALL` that an early exit places inside such a block then reads the inner local. A `continue` of a
-  `do ... while` places the test inside the body, so a body local with a name that the condition reads takes its place.
-  By reading the code only: a `move` of the inner local also stops the destroy of the outer one.
+- A `continue` of a `do ... while` places the test inside the body, so a local of the body that has the name of a
+  module-level constant that the condition reads takes its place.
 - A default that writes `Self` keeps that name when it is filled at a call outside the implementation, so a backend
   reads `Self` in the scope of the caller. The IR does not replace it with the name of the type.

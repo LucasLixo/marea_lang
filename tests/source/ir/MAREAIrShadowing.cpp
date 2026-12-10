@@ -1,0 +1,112 @@
+// Copyright (c) 2026 Paulo Lucas Alves Franca
+// Licensed under the MIT License. See LICENSE.txt for full terms.
+
+#include "tests/dependencies.hpp"
+
+#include "tests/MAREAIrHelpers.hpp"
+
+namespace
+{
+    const std::string MAREA_SHADOW_PRELUDE{ "structure Box x: sinteger32; end implementation Box #[operator = \"destroy\"] function drop() end end function sink(value: Box) end " };
+
+    void MAREA_collectDestroyed(const MAREA_IrNode *node, std::vector<std::string> &names)
+    {
+        if (MAREA_IrNodeGetKind(node) == MAREA_IR_KIND_DESTROY_CALL) {
+            names.push_back(MAREA_irText(MAREA_irChild(node, 0)));
+        }
+
+        for (MAREA_IntegerSize index{ 0 }; index < MAREA_IrNodeGetChildCount(node); ++index) {
+            MAREA_collectDestroyed(MAREA_irChild(node, index), names);
+        }
+    }
+
+    // The last function of the module, which is run, after the source is lowered.
+    const MAREA_IrNode *MAREA_lowerRun(const std::string &source, MAREA_IrFixture &fixture)
+    {
+        if (fixture.MAREA_lower("namespace main; " + source) != MAREA_IR_EXCEPT_SUCCESS) {
+            return nullptr;
+        }
+
+        return MAREA_irChild(fixture.module, MAREA_IrNodeGetChildCount(fixture.module) - 1);
+    }
+
+    std::vector<std::string> MAREA_destroyedBy(const std::string &body)
+    {
+        MAREA_IrFixture fixture;
+
+        const MAREA_IrNode *function{ MAREA_lowerRun(MAREA_SHADOW_PRELUDE + "function run(flag: boolean) " + body + " end", fixture) };
+
+        std::vector<std::string> names;
+
+        if (function != nullptr) {
+            MAREA_collectDestroyed(function, names);
+        }
+
+        return names;
+    }
+
+    std::string MAREA_renderRun(const std::string &source)
+    {
+        MAREA_IrFixture fixture;
+
+        const MAREA_IrNode *function{ MAREA_lowerRun(source, fixture) };
+
+        return (function == nullptr) ? "<lower failed>" : MAREA_irRender(function);
+    }
+} // namespace
+
+TEST(MAREAIrShadowing, ReturnInABlockThatRedeclaresADestructibleDestroysEachLocalOnce)
+{
+    GTEST_COUT << "Validating an early return destroys the inner local and the outer one, each by its own name." << std::endl;
+
+    EXPECT_EQ(MAREA_destroyedBy("local a: Box = Box(); if flag then local a: Box = Box(); return; end"), (std::vector<std::string>{ "$shadow0_a", "a", "a" })) << "The inner local is destroyed first, then the outer one, then the outer one at the end.";
+}
+
+TEST(MAREAIrShadowing, BreakInABlockThatRedeclaresADestructibleDestroysTheInnerLocal)
+{
+    GTEST_COUT << "Validating a break destroys the inner local and keeps the outer one for the end of the function." << std::endl;
+
+    EXPECT_EQ(MAREA_destroyedBy("local a: Box = Box(); while flag do local a: Box = Box(); break; end"), (std::vector<std::string>{ "$shadow0_a", "a" })) << "The loop destroys only its own local.";
+}
+
+TEST(MAREAIrShadowing, MoveOfTheInnerLocalKeepsTheDestroyOfTheOuterOne)
+{
+    GTEST_COUT << "Validating a move of the inner local does not stop the destroy of the outer one." << std::endl;
+
+    EXPECT_EQ(MAREA_destroyedBy("local a: Box = Box(); if flag then local a: Box = Box(); sink(move a); end"), (std::vector<std::string>{ "a" })) << "Only the outer local is destroyed.";
+}
+
+TEST(MAREAIrShadowing, EveryDeclarationOfARepeatedNameGetsItsOwnName)
+{
+    GTEST_COUT << "Validating each nested declaration has its own ir name and each read follows it." << std::endl;
+
+    EXPECT_EQ(MAREA_renderRun("function run(a: sinteger32) if a > 0 then local b: sinteger32 = a; if b > 0 then local a: sinteger32 = b; a += 1; end end if a > 1 then local a: sinteger32 = 2; a += 1; end a += 1; end"),
+              "(FUNCTION_DECLARATION run (PARAMETER_LIST (PARAMETER a :sinteger32)) (BLOCK (IF_STATEMENT (BINARY_EXPRESSION op=GREATER (IDENTIFIER a) (INTEGER_LITERAL 0)) (BLOCK (LOCAL_DECLARATION b :sinteger32 (IDENTIFIER a)) (IF_STATEMENT (BINARY_EXPRESSION op=GREATER (IDENTIFIER b) (INTEGER_LITERAL 0)) (BLOCK (LOCAL_DECLARATION $shadow0_a :sinteger32 (IDENTIFIER b)) (ASSIGNMENT op=PLUS_EQUAL (IDENTIFIER $shadow0_a) (INTEGER_LITERAL 1)))))) (IF_STATEMENT (BINARY_EXPRESSION op=GREATER (IDENTIFIER a) (INTEGER_LITERAL 1)) (BLOCK (LOCAL_DECLARATION $shadow1_a :sinteger32 (INTEGER_LITERAL 2)) (ASSIGNMENT op=PLUS_EQUAL (IDENTIFIER $shadow1_a) (INTEGER_LITERAL 1)))) (ASSIGNMENT op=PLUS_EQUAL (IDENTIFIER a) (INTEGER_LITERAL 1))))")
+        << "A read after the inner block names the outer declaration again.";
+}
+
+TEST(MAREAIrShadowing, SiblingBlocksKeepTheSourceName)
+{
+    GTEST_COUT << "Validating two sibling blocks that declare the same name are not renamed." << std::endl;
+
+    EXPECT_EQ(MAREA_renderRun("function run(flag: boolean) if flag then local a: sinteger32 = 1; end if flag then local a: sinteger32 = 2; end local a: sinteger32 = 3; end").find("$shadow"), std::string::npos) << "No declaration hides another one.";
+}
+
+TEST(MAREAIrShadowing, LoopBindersThatRepeatANameAreRenamedWithTheirReads)
+{
+    GTEST_COUT << "Validating a for range variable that repeats an outer name is renamed in the loop and its step." << std::endl;
+
+    const std::string rendered{ MAREA_renderRun("function run() local i: sinteger32 = 9; if i > 0 then for i in 0 .. 3 do local t: sinteger32 = i; continue; end end i += 1; end") };
+
+EXPECT_NE(rendered.find("(LOCAL_DECLARATION $shadow0_i :sinteger32 flags=1 (INTEGER_LITERAL 0))"), std::string::npos) << rendered;
+
+EXPECT_NE(rendered.find("(LOCAL_DECLARATION t :sinteger32 (IDENTIFIER $shadow0_i))"), std::string::npos) << rendered;
+
+std::size_t outerReads{ 0 };
+
+    for (std::size_t at{ rendered.find("(IDENTIFIER i)") }; at != std::string::npos; at = rendered.find("(IDENTIFIER i)", at + 1)) {
+        ++outerReads;
+    }
+
+    EXPECT_EQ(outerReads, 2U) << "Only the test of the branch and the last statement read the outer name: " << rendered;
+}

@@ -40,6 +40,10 @@ MAREA_IrExcept MAREA_CALL MAREA_IrContextCreate(MAREA_Arena *arena, MAREA_Diagno
     context->loopCount = MAREA_INTEGER_SIZE(0);
     context->switchCount = MAREA_INTEGER_SIZE(0);
     context->returnCount = MAREA_INTEGER_SIZE(0);
+    context->locals = MAREA_NULLPTR;
+    context->localCount = MAREA_INTEGER_SIZE(0);
+    context->localCapacity = MAREA_INTEGER_SIZE(0);
+    context->shadowCount = MAREA_INTEGER_SIZE(0);
 
     *outContext = context;
 

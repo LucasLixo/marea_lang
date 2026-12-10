@@ -11,7 +11,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IsErasedChild(MAREA_AstKind kind)
     return ((kind == MAREA_AST_KIND_NAMED_TYPE) || (kind == MAREA_AST_KIND_FUNCTION_TYPE) || (kind == MAREA_AST_KIND_TYPE_ARGUMENTS)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
-// INFO: an identifier read as a value lowers to the original name when it is an alias that no local of the function hides.
+// INFO: an identifier read as a value lowers to the IR name of the local in scope that has its name, else to the original name when it is an alias that no local of the function hides.
 static MAREA_IrExcept MAREA_CALL MAREA_G_LowerIdentifier(MAREA_IrContext *context, const MAREA_SemaTypedNode *typed, MAREA_IrNode **outNode)
 {
     MAREA_IrNode *node = MAREA_NULLPTR;
@@ -24,10 +24,15 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerIdentifier(MAREA_IrContext *contex
         return result;
     }
 
+    const MAREA_IrLocalName *local = MAREA_IrLocalFind(context, MAREA_AstNodeGetText(ast), MAREA_AstNodeGetTextLength(ast));
+
     const MAREA_Character8 *original = MAREA_NULLPTR;
     MAREA_IntegerSize length = MAREA_INTEGER_SIZE(0);
 
-    if (MAREA_IrAliasValue(context, MAREA_AstNodeGetText(ast), MAREA_AstNodeGetTextLength(ast), MAREA_AstNodeGetPosition(ast).offset, &original, &length) == MAREA_BOOLEAN_TRUE) {
+    if (local != MAREA_NULLPTR) {
+        node->text = local->name;
+        node->textLength = (MAREA_Uinteger32)local->nameLength;
+    } else if (MAREA_IrAliasValue(context, MAREA_AstNodeGetText(ast), MAREA_AstNodeGetTextLength(ast), MAREA_AstNodeGetPosition(ast).offset, &original, &length) == MAREA_BOOLEAN_TRUE) {
         result = MAREA_IrNodeSetQualifiedText(context, node, MAREA_NULLPTR, MAREA_INTEGER_SIZE(0), original, length);
 
         if (result != MAREA_IR_EXCEPT_SUCCESS) {
@@ -422,9 +427,13 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerArgumentsAgainst(MAREA_IrContext *
             // INFO: a default is written in the scope of its own function, so no name of the caller hides a name in it.
             const MAREA_SemaTypedNode *caller = context->function;
 
+            const MAREA_IntegerSize CALLER_LOCALS = context->localCount;
+
             context->function = function;
+            context->localCount = MAREA_INTEGER_SIZE(0);
             result = MAREA_G_LowerAndAppend(context, defaultExpression, node, outComplete);
             context->function = caller;
+            context->localCount = CALLER_LOCALS;
 
             if ((result != MAREA_IR_EXCEPT_SUCCESS) || (*outComplete == MAREA_BOOLEAN_FALSE)) {
                 return result;
