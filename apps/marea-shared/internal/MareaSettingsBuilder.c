@@ -93,3 +93,12 @@ MAREA_SemaSettings MareaSettingsBuilderBuild(const MareaSettingsBuilder *builder
 
     return settings;
 }
+
+void MareaSettingsBuilderList(MAREA_SemaSettings settings, FILE *outStream)
+{
+    MAREA_IntegerSize index;
+
+    for (index = 0; index < settings.count; index = index + 1) {
+        fprintf(outStream, "%s=%s\n", settings.pairs[index].name, settings.pairs[index].value);
+    }
+}

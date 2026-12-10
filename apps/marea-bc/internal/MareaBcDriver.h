@@ -81,16 +81,6 @@ MAREA_BEGIN_EXTERN_C
      */
     MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *outStream, FILE *errorStream);
 
-    /**
-     * @brief Lists every name=value pair of settings to outStream, one per line. This is the close,
-     * honest approximation the apply's own text allows: the typed-AST accessor API does not yet expose
-     * reading a build_value! call site back out, so this lists every setting name actually given on the
-     * command line instead of every build_value! call the compiled unit makes.
-     * @param settings Settings to list.
-     * @param outStream Stream the listing is printed to. Must not be null.
-     */
-    void MareaBcDriverListSettings(MAREA_SemaSettings settings, FILE * outStream);
-
 MAREA_END_EXTERN_C
 
 #endif /* MAREA_APPS_MAREABC_MAREABCDRIVER_H */

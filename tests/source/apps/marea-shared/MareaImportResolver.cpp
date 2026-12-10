@@ -105,3 +105,34 @@ TEST_F(MareaImportResolverTest, ADiagnosticOfAnImportedFileNamesThatFile)
 
     EXPECT_NE(std::string(reinterpret_cast<const char *>(position.file)).find("marea_broken_import.marea"), std::string::npos) << "The name is: " << position.file;
 }
+
+TEST_F(MareaImportResolverTest, AFileWithALexOrParseErrorIsFoundNotMissing)
+{
+    GTEST_COUT << "Validating a broken file that exists is found, so its own diagnostics are not hidden by an unresolved import." << std::endl;
+
+    const std::string DIRECTORY{ ::testing::TempDir() };
+    const char *const FILES[2][2] = { { "marea_lex_broken", "namespace marea_lex_broken;\n$\n" }, { "marea_parse_broken", "namespace marea_parse_broken;\nfunction\n" } };
+
+    for (const auto &file : FILES) {
+        std::FILE *source = std::fopen((DIRECTORY + "/" + file[0] + ".marea").c_str(), "wb");
+
+        ASSERT_NE(source, nullptr) << "The imported file of the test must open.";
+
+        std::fputs(file[1], source);
+        std::fclose(source);
+
+        MareaImportResolverState state{};
+
+        MareaImportResolverInit(&state, arena, sink, nullptr, 0, reinterpret_cast<const MAREA_Character8 *>(DIRECTORY.c_str()));
+
+        MAREA_SemaImportResult result{ MAREA_SEMA_IMPORT_RESULT_NOT_FOUND };
+        const MAREA_AstNode *root{ nullptr };
+        const MAREA_IntegerSize ERRORS_BEFORE{ MAREA_DiagnosticSinkGetErrorCount(sink) };
+
+        MareaImportResolverResolve(&state, reinterpret_cast<const MAREA_Character8 *>(file[0]), static_cast<MAREA_IntegerSize>(strlen(file[0])), &result, &root);
+
+        EXPECT_EQ(result, MAREA_SEMA_IMPORT_RESULT_FOUND) << "A broken file that exists must be found: " << file[0];
+
+        EXPECT_GT(MAREA_DiagnosticSinkGetErrorCount(sink), ERRORS_BEFORE) << "The broken file must give its own diagnostic: " << file[0];
+    }
+}
