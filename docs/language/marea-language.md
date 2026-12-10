@@ -1642,8 +1642,7 @@ The catalogue raises no diagnostic of its own. A `reject` item carries a code of
   that the runner's empty target cannot reach.
 - The runner compares the codes of a `reject` item in the order the compiler gives them, so an item over two stages
   depends on the order of the stages (lex, then parse, then sema).
-- A known_gap item must be accepted today, so a valid program that the compiler rejects by mistake has no item. Known:
-  a `switch` over a `boolean` with `case true` and `case false` and no `default` gives 3022 (issue #226).
+- A known_gap item must be accepted today, so a valid program that the compiler rejects by mistake has no item.
 - The parse recovery is shown as it is: after a parse error the later stages still run, so some parse items list sema
   codes after the parse code, and a keyword used as a name gives a short chain of parse codes.
 - The adversarial area has no item for a private symbol reached through a generic or an alias (settled rule 5): the
@@ -1661,9 +1660,6 @@ The catalogue raises no diagnostic of its own. A `reject` item carries a code of
 
 - Accepted `copy` of a structure with a `destroy` operator: the language has no rule that says whether it is allowed
   and no item shows it (see the adversarial note above). The decision waits for the user.
-- Issue #226 (a `switch` over a `boolean` with `case true` and `case false` and no `default` is rejected with 3022)
-  cannot be an item. A known_gap item must be accepted today and a reject item states the wanted outcome, so the
-  program fits neither class. The runner has no class for a valid program that the compiler rejects.
 - An import cycle cannot be shown: the fixed second namespace of the runner imports nothing. Issue #250 asks for a
   runner that gives an item a second file. Until then this rule has no item.
 - Settled rule 2 (a non-primitive parameter with no attribute is a read-only borrow) holds in the grammar, the sema

@@ -127,6 +127,46 @@ static MAREA_Boolean MAREA_CALL MAREA_G_IfTerminates(const MAREA_SemaContext *co
     return hasElse;
 }
 
+// INFO: a switch over a boolean that names the literals true and false handles every value of the type.
+static MAREA_Boolean MAREA_CALL MAREA_G_CoversBoolean(const MAREA_SemaContext *context, const MAREA_AstNode *statement)
+{
+    const MAREA_Character8 *name = MAREA_NULLPTR;
+
+    MAREA_IntegerSize length = 0;
+
+    if ((MAREA_SemaPrimitiveOfExpression(context, MAREA_SemaChildAt(statement, 0), &name, &length) == MAREA_BOOLEAN_FALSE) || (MAREA_SemaTextEquals(name, length, "boolean", MAREA_INTEGER_SIZE(7)) == MAREA_BOOLEAN_FALSE)) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    MAREA_Boolean hasTrue = MAREA_BOOLEAN_FALSE;
+
+    MAREA_Boolean hasFalse = MAREA_BOOLEAN_FALSE;
+
+    for (MAREA_IntegerSize index = 1; index < MAREA_AstNodeGetChildCount(statement); ++index) {
+        const MAREA_AstNode *arm = MAREA_SemaChildAt(statement, index);
+
+        if ((MAREA_G_IsError(arm) == MAREA_BOOLEAN_TRUE) || (MAREA_AstNodeGetKind(arm) != MAREA_AST_KIND_SWITCH_ARM)) {
+            continue;
+        }
+
+        for (MAREA_IntegerSize valueIndex = 0; (valueIndex + 1) < MAREA_AstNodeGetChildCount(arm); ++valueIndex) {
+            const MAREA_AstNode *value = MAREA_SemaChildAt(arm, valueIndex);
+
+            if ((MAREA_G_IsError(value) == MAREA_BOOLEAN_TRUE) || (MAREA_AstNodeGetKind(value) != MAREA_AST_KIND_BOOLEAN_LITERAL)) {
+                continue;
+            }
+
+            if (MAREA_AstNodeGetTextLength(value) == MAREA_INTEGER_SIZE(4)) {
+                hasTrue = MAREA_BOOLEAN_TRUE;
+            } else {
+                hasFalse = MAREA_BOOLEAN_TRUE;
+            }
+        }
+    }
+
+    return ((hasTrue == MAREA_BOOLEAN_TRUE) && (hasFalse == MAREA_BOOLEAN_TRUE)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+}
+
 // INFO: a switch over an enum that names too few variants counts as ending, because NON_EXHAUSTIVE_SWITCH already reports it.
 static MAREA_Boolean MAREA_CALL MAREA_G_SwitchTerminates(const MAREA_SemaContext *context, const MAREA_AstNode *statement)
 {
@@ -152,7 +192,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_SwitchTerminates(const MAREA_SemaContext
         }
     }
 
-    return ((hasDefault == MAREA_BOOLEAN_TRUE) || (CLASS != MAREA_G_SCRUTINEE_CLASS_OTHER)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return ((hasDefault == MAREA_BOOLEAN_TRUE) || (CLASS != MAREA_G_SCRUTINEE_CLASS_OTHER) || (MAREA_G_CoversBoolean(context, statement) == MAREA_BOOLEAN_TRUE)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
 static MAREA_Boolean MAREA_CALL MAREA_G_MacroDiverges(const MAREA_AstNode *statement)
