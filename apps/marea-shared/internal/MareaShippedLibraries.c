@@ -26,17 +26,17 @@ typedef struct MareaShippedLibrary
     MareaShippedLibraryRegisterFunction registerFunction;
 } MareaShippedLibrary;
 
-// INFO: one entry per shipped library that has a register function. c.character and c.string have none.
+// INFO: the shipped libraries that the tools register, the list that docs/tools/marea-cc-and-bc.md names.
 static const MareaShippedLibrary MAREA_SHIPPED_LIBRARIES[] = {
-    { "marea.array", MAREA_LIBRARY_FLAG_MAREA_ARRAY, MAREA_ArrayLibraryRegister },
-    { "marea.vector", MAREA_LIBRARY_FLAG_MAREA_VECTOR, MAREA_VectorLibraryRegister },
-    { "marea.tuple", MAREA_LIBRARY_FLAG_MAREA_TUPLE, MAREA_TupleLibraryRegister },
-    { "c.memory", MAREA_LIBRARY_FLAG_C_MEMORY, MAREA_CMemoryLibraryRegister },
-    { "c.threads", MAREA_LIBRARY_FLAG_C_THREADS, MAREA_CThreadsLibraryRegister },
-    { "marea.memory", MAREA_LIBRARY_FLAG_MAREA_MEMORY, MAREA_MemoryLibraryRegister },
-    { "marea.tasks", MAREA_LIBRARY_FLAG_MAREA_TASKS, MAREA_TasksLibraryRegister },
+    { .namespaceText = "marea.array", .flag = MAREA_LIBRARY_FLAG_MAREA_ARRAY, .registerFunction = MAREA_ArrayLibraryRegister },
+    { .namespaceText = "marea.vector", .flag = MAREA_LIBRARY_FLAG_MAREA_VECTOR, .registerFunction = MAREA_VectorLibraryRegister },
+    { .namespaceText = "marea.tuple", .flag = MAREA_LIBRARY_FLAG_MAREA_TUPLE, .registerFunction = MAREA_TupleLibraryRegister },
+    { .namespaceText = "c.memory", .flag = MAREA_LIBRARY_FLAG_C_MEMORY, .registerFunction = MAREA_CMemoryLibraryRegister },
+    { .namespaceText = "c.threads", .flag = MAREA_LIBRARY_FLAG_C_THREADS, .registerFunction = MAREA_CThreadsLibraryRegister },
+    { .namespaceText = "marea.memory", .flag = MAREA_LIBRARY_FLAG_MAREA_MEMORY, .registerFunction = MAREA_MemoryLibraryRegister },
+    { .namespaceText = "marea.tasks", .flag = MAREA_LIBRARY_FLAG_MAREA_TASKS, .registerFunction = MAREA_TasksLibraryRegister },
 #if defined(MAREA_APPS_HAS_MATH_LIBRARY)
-    { "marea.math", MAREA_LIBRARY_FLAG_MAREA_MATH, MAREA_MathLibraryRegister },
+    { .namespaceText = "marea.math", .flag = MAREA_LIBRARY_FLAG_MAREA_MATH, .registerFunction = MAREA_MathLibraryRegister },
 #endif
 };
 
