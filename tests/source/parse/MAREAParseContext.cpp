@@ -5,7 +5,18 @@
 
 #include "tests/MAREAParseHelpers.hpp"
 
-#if defined(__linux__) && !defined(__SANITIZE_ADDRESS__)
+#include "marea/internal/lex/MAREALexInternal.h"
+
+// INFO: gcc defines __SANITIZE_ADDRESS__ under the address sanitizer, and clang tells it through __has_feature only.
+#if defined(__SANITIZE_ADDRESS__)
+    #define MAREA_G_ADDRESS_SANITIZER 1
+#elif defined(__has_feature)
+    #if __has_feature(address_sanitizer)
+        #define MAREA_G_ADDRESS_SANITIZER 1
+    #endif
+#endif
+
+#if defined(__linux__) && !defined(MAREA_G_ADDRESS_SANITIZER)
     #include <sys/resource.h>
     #include <unistd.h>
 
@@ -136,6 +147,21 @@ TEST(MAREAParseContext, GettersOnNullReturnNull)
     EXPECT_EQ(MAREA_ParseContextGetArena(nullptr), nullptr) << "A null context has no arena.";
 
     EXPECT_EQ(MAREA_ParseContextGetDiagnostics(nullptr), nullptr) << "A null context has no sink.";
+}
+
+TEST(MAREAParseContext, ParseRejectsATokenListWithNoToken)
+{
+    GTEST_COUT << "Validating a token list with no token, which only the internal API can make, is refused." << std::endl;
+
+    MAREA_ParseFixture fixture;
+
+    const MAREA_TokenList list{};
+
+    const MAREA_AstNode *root{ nullptr };
+
+    EXPECT_EQ(MAREA_ParseCompilationUnit(fixture.context, &list, &root), MAREA_PARSE_EXCEPT_ERROR_NULL_POINTER) << "A list with no token must be refused.";
+
+    EXPECT_EQ(root, nullptr) << "No tree is given back.";
 }
 
 TEST(MAREAParseContext, ParseRejectsNullArguments)
