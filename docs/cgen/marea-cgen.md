@@ -48,7 +48,7 @@ A function is `R f_name(parameters, marea_rt_trap *marea_trap)`. The caller sets
 |---|---|
 | function `name` | `f_name` |
 | function `name` of a type `Type` | `f_<length of Type>_Type_name`, for example `f_5_Point_sum` |
-| parameter or local `name` | `v_name` |
+| parameter or local `name` | `v_name`; one that hides a visible name is `marea_tN_v_name` |
 | hidden local `$name` of the ir | `h_name` |
 | structure `Name`, enum `Name`, array | `marea_s_Name`, `marea_e_Name`, `marea_a<number>` |
 | field `name` | `f_name` |
@@ -120,6 +120,7 @@ The scalars are `int8_t` to `int64_t`, `uint8_t` to `uint64_t`, `float`, `double
   length array (an extension of the C compiler): its index always traps and its loops are not written.
   `size`, `max_size` and `empty` are constants, `front` and `back` copy an end, `fill`, `filled` and
   `swap` are loops or whole copies.
+  A later entry of a literal for the same element destroys the value that the earlier one stored.
 - **Raw pointer.** A type whose descriptor has the raw pointer role is a `uint64_t` address, with the rules of the vm
   (see [marea-bytecode.md](../bytecode/marea-bytecode.md), "Raw pointers"). An element `p[i]` is the one member of a
   packed struct that may alias, so an address with no alignment and a read as another type move the same bytes as the
@@ -251,6 +252,8 @@ the backend computes the offsets.
 - Vector: `data` is not written, and neither is a copy of an enum that holds a vector or an element type that holds
   itself through a vector. A trap gives back the storage of the values in scope, but not of a value that is being built;
   the `vm` gives no storage back after a trap, so a host that counts its allocator calls sees a difference.
+- Two variants of an enum with a field of one name and two types: cgen takes the type of the first one, so a read or a
+  write that needs the other type is reported.
 - The ir does not name the construct operator. A type with two functions of that shape, or a construct
   with no parameter called as `Type()`, is reported.
 - A returned local with a destroy operator is destroyed in the callee and again in the caller, since

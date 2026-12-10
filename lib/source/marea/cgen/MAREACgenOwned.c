@@ -5,10 +5,7 @@
 
 #include <string.h>
 
-// INFO: the ownership of the values that hold storage of the allocator, which is a vector or a value that holds one.
-// A value is taken over by a copy of its bytes that leaves zeros behind, so each storage has one owner and a destroy
-// of a value that was taken does nothing. A local and a borrowed temporary are destroyed when their block ends and
-// at each jump out of it.
+// INFO: a value that holds storage is taken over by a copy of its bytes that leaves zeros, so each storage has one owner.
 
 // INFO: the destroy operator of a structure of the unit, or null when it declares none.
 static MAREA_CgenFunction *MAREA_CALL MAREA_G_DestroyOf(const MAREA_CgenGenerator *generator, MAREA_Uinteger32 type)

@@ -52,6 +52,22 @@ namespace
 
         return values;
     }
+
+    const std::string MAREA_HOLDER{ "enum Holder Some(items: " + MAREA_V + "); None; end " };
+
+    // INFO: the vm does not lower an enum that holds a vector, so only the C program runs, under the sanitizers.
+    std::string MAREA_runGeneratedOnly(const std::string &body)
+    {
+        MAREA_IrFixture fixture(MAREA_parityLibraries());
+
+        if (fixture.MAREA_lower(MAREA_PRELUDE + body) != MAREA_IR_EXCEPT_SUCCESS) {
+            return "the program does not lower to the ir";
+        }
+
+        const MAREA_ParityModules MODULES{ MAREA_parityGenerate(fixture, nullptr) };
+
+        return MAREA_parityRunC(MODULES.cText, MAREA_parityCalls(fixture.module)).error;
+    }
 } // namespace
 
 TEST(MAREACgenVectorLibrary, AnEmptyVectorHoldsNothingAndALiteralHoldsItsValues)
@@ -395,4 +411,101 @@ TEST(MAREACgenVectorLibrary, ATrapGivesStorageBackAndRunsNoDestroyOperator)
     EXPECT_EQ(RESULT.MAREA_outcome("trapped()").log, (std::vector<std::int64_t>{ 9 })) << "No operator after the trap.";
 
     EXPECT_EQ(RESULT.MAREA_outcome("trapped()").trap, MAREA_TRAP_INDEX_OUT_OF_BOUNDS) << "The trap of the index.";
+}
+
+TEST(MAREACgenVectorLibrary, ALocalThatHidesAnotherKeepsTheStorageOfBoth)
+{
+    GTEST_COUT << "Validating an inner local with the name of an outer one gets a C name of its own, so an early exit destroys each one." << std::endl;
+
+    const MAREA_ParityResult RESULT{ MAREA_run("function number(): uinteger64 " + MAREA_THREE + "if v.size() > 0 then local v: sinteger32 = 1; return 7; end return v.size(); end function vector(): uinteger64 " + MAREA_THREE + "if v.size() > 0 then local v: " + MAREA_V + " = " + MAREA_V + "{ 1 }; return v.size(); end return v.size(); end function walked(): sinteger32 " + MAREA_THREE + "for each value in mutable v do local v: sinteger32 = 5; value = v; end local total: sinteger32 = 0; for each value in v do total += value; end return total; end") };
+
+    ASSERT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
+
+    EXPECT_EQ(MAREA_parityValue(RESULT.MAREA_outcome("walked()")), 15) << "Each element took the value of the inner local.";
+}
+
+TEST(MAREACgenVectorLibrary, AMovedOrCopiedValueThatNothingTakesIsDestroyed)
+{
+    GTEST_COUT << "Validating a statement that only moves or copies a vector gives its storage back." << std::endl;
+
+    const MAREA_ParityResult RESULT{ MAREA_run("function moved(): sinteger32 " + MAREA_THREE + "move v; return 1; end function copied(): sinteger32 " + MAREA_THREE + "copy v; return 1; end") };
+
+    EXPECT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
+}
+
+TEST(MAREACgenVectorLibrary, AnAssignmentToTheDataOfAVariantDestroysTheOldValue)
+{
+    GTEST_COUT << "Validating a vector stored over the data of a variant gives the old storage back." << std::endl;
+
+    EXPECT_EQ(MAREA_runGeneratedOnly(MAREA_HOLDER + "function f(): sinteger32 local held: Holder = Holder.Some(" + MAREA_V + "{ 1 }); held.items = " + MAREA_V + "{ 2 }; " + MAREA_THREE + "held.items = move v; return 1; end"), "");
+}
+
+TEST(MAREACgenVectorLibrary, AComparedTemporaryEnumThatHoldsAVectorIsDestroyed)
+{
+    GTEST_COUT << "Validating an enum that a call makes only to be compared gives its storage back, also in the test of a loop." << std::endl;
+
+    EXPECT_EQ(MAREA_runGeneratedOnly(MAREA_HOLDER + "function make(): Holder return Holder.Some(" + MAREA_V + "{ 1 }); end function f(): sinteger32 local turns: sinteger32 = 0; while (turns < 3) and (make() != Holder.None) do turns += 1; end return turns; end"), "");
+}
+
+TEST(MAREACgenVectorLibrary, ACopyOfATemporaryDestroysTheTemporary)
+{
+    GTEST_COUT << "Validating a copy of the vector that a call gives leaves no storage of that result behind." << std::endl;
+
+    const MAREA_ParityResult RESULT{ MAREA_run("function make(): " + MAREA_V + " return " + MAREA_V + "{ 1, 2 }; end function f(): uinteger64 local v: " + MAREA_V + " = copy make(); return v.size(); end") };
+
+    EXPECT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
+}
+
+TEST(MAREACgenVectorLibrary, ABorrowedVectorConstantIsDestroyed)
+{
+    GTEST_COUT << "Validating a vector constant that is only borrowed, by its name or through its type, gives its storage back." << std::endl;
+
+    EXPECT_EQ(MAREA_runGeneratedOnly("constant NUMBERS: " + MAREA_V + " = " + MAREA_V + "{ 1, 2 }; structure Table end implementation Table constant ROWS: " + MAREA_V + " = " + MAREA_V + "{ 3 }; end function plain(): uinteger64 return NUMBERS.size(); end function qualified(): uinteger64 return Table.ROWS.size(); end"), "");
+}
+
+TEST(MAREACgenVectorLibrary, AConstantThatAConstantOrADefaultNamesHasOneOwner)
+{
+    GTEST_COUT << "Validating a vector constant that another constant or a default of a variant names through its type is freed once." << std::endl;
+
+    const std::string TABLE{ "structure Table end implementation Table constant ROWS: " + MAREA_V + " = " + MAREA_V + "{ 3 }; constant SAME: " + MAREA_V + " = Table.ROWS; end " };
+
+    EXPECT_EQ(MAREA_runGeneratedOnly(TABLE + "function f(): uinteger64 return Table.SAME.size(); end"), "");
+    EXPECT_EQ(MAREA_runGeneratedOnly(TABLE + "enum Rows Some(items: " + MAREA_V + " = Table.ROWS); None; end function f(): sinteger32 local rows: Rows = Rows.Some(); return 1; end"), "");
+}
+
+TEST(MAREACgenVectorLibrary, AFieldOfAnEnumElementOfAVectorIsWritten)
+{
+    GTEST_COUT << "Validating a write of the data of an enum that a vector holds reaches the element, plain and compound." << std::endl;
+
+    const MAREA_ParityResult RESULT{ MAREA_parityGenerated(MAREA_PRELUDE + "enum Shape Circle(radius: sinteger32); Empty; end structure Item shape: Shape; end function plain(): sinteger32 local v: marea.vector.Vector<Shape> = marea.vector.Vector<Shape>{ Shape.Circle(1) }; v[0].radius = 4; v[0].radius += 1; return v[0].radius; end function nested(): sinteger32 local v: marea.vector.Vector<Item> = marea.vector.Vector<Item>{ Item{ shape = Shape.Circle(1) } }; v[0].shape.radius = 7; return v[0].shape.radius; end", {}) };
+
+    ASSERT_TRUE(RESULT.failures.empty()) << RESULT.MAREA_failures();
+
+    EXPECT_EQ(MAREA_parityValue(RESULT.MAREA_outcome("plain()")), 5) << "The element keeps both writes.";
+    EXPECT_EQ(MAREA_parityValue(RESULT.MAREA_outcome("nested()")), 7) << "A field of a structure of the element keeps the write.";
+}
+
+TEST(MAREACgenVectorLibrary, AConstantThatIsAStatementIsDestroyed)
+{
+    GTEST_COUT << "Validating a vector constant that stands as a statement, by its name or through its type, gives its storage back." << std::endl;
+
+    EXPECT_EQ(MAREA_runGeneratedOnly("constant NUMBERS: " + MAREA_V + " = " + MAREA_V + "{ 1, 2 }; structure Table end implementation Table constant ROWS: " + MAREA_V + " = " + MAREA_V + "{ 3 }; end function f(): sinteger32 NUMBERS; Table.ROWS; return 1; end"), "");
+}
+
+TEST(MAREACgenVectorLibrary, AComparedTemporaryTupleThatHoldsAVectorIsDestroyed)
+{
+    GTEST_COUT << "Validating a tuple that is made only to be compared gives the storage of its data back." << std::endl;
+
+    const std::string PAIR{ "marea.tuple.Tuple<Holder, sinteger32>" };
+
+    EXPECT_EQ(MAREA_runGeneratedOnly("require marea.tuple; " + MAREA_HOLDER + "function f(): boolean return " + PAIR + "{ Holder.Some(" + MAREA_V + "{ 1 }), 1 } == " + PAIR + "{ Holder.Some(" + MAREA_V + "{ 2 }), 1 }; end"), "");
+}
+
+TEST(MAREACgenVectorLibrary, AnArrayLiteralThatWritesAnElementTwiceDestroysTheFirstValue)
+{
+    GTEST_COUT << "Validating a later entry of an array literal for the same element, by a constant or a computed index, gives the first storage back." << std::endl;
+
+    const std::string PAIR{ "marea.array.Array<" + MAREA_V + ", 2>" };
+
+    EXPECT_EQ(MAREA_runGeneratedOnly("require marea.array; function constant_index(): uinteger64 local a: " + PAIR + " = " + PAIR + "{ [0] = " + MAREA_V + "{ 1 }, [0] = " + MAREA_V + "{ 2 } }; return a[0].size(); end function computed_index(): uinteger64 local at: uinteger64 = 0; local a: " + PAIR + " = " + PAIR + "{ " + MAREA_V + "{ 1 }, [at] = " + MAREA_V + "{ 2 } }; return a[0].size(); end"), "");
 }

@@ -3,6 +3,7 @@
 
 #include "marea/internal/cgen/MAREACgenInternal.h"
 
+#include <locale.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -19,17 +20,24 @@ static MAREA_Boolean MAREA_CALL MAREA_G_ParseFloat(const MAREA_Character8 *text,
     MAREA_Character8 buffer[MAREA_CGEN_LITERAL_LIMIT];
     MAREA_IntegerSize used = MAREA_INTEGER_SIZE(0);
 
+    // INFO: strtod reads the decimal point of the host locale, so the point of the source is written in that form.
+    const MAREA_Character8 *point = localeconv()->decimal_point;
+    const MAREA_IntegerSize POINT_LENGTH = (MAREA_IntegerSize)strlen(point);
+
     for (MAREA_IntegerSize position = MAREA_INTEGER_SIZE(0); position < length; position = (position + MAREA_INTEGER_SIZE(1))) {
         if (text[position] == '_') {
             continue;
         }
 
-        if (used >= (MAREA_CGEN_LITERAL_LIMIT - MAREA_INTEGER_SIZE(1))) {
+        const MAREA_Boolean IS_POINT = (text[position] == '.');
+        const MAREA_IntegerSize COUNT = (IS_POINT == MAREA_BOOLEAN_TRUE) ? POINT_LENGTH : MAREA_INTEGER_SIZE(1);
+
+        if ((used + COUNT) >= MAREA_CGEN_LITERAL_LIMIT) {
             return MAREA_BOOLEAN_FALSE;
         }
 
-        buffer[used] = text[position];
-        used = (used + MAREA_INTEGER_SIZE(1));
+        memcpy(&buffer[used], ((IS_POINT == MAREA_BOOLEAN_TRUE) ? point : &text[position]), COUNT);
+        used = (used + COUNT);
     }
 
     buffer[used] = '\0';
@@ -175,7 +183,8 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteModuleScoped(MAREA_CgenGenerator *gen
     generator->selfName = (ownerLength > MAREA_INTEGER_SIZE(0)) ? owner : MAREA_NULLPTR;
     generator->selfLength = ownerLength;
 
-    const MAREA_CgenExcept EXCEPT = (expected == MAREA_CGEN_KIND_NONE) ? MAREA_CgenWriteValue(generator, node, expected, outValue) : MAREA_CgenWriteTyped(generator, node, expected, outValue);
+    // INFO: the reader owns the result, so a constant that is named through its type is moved out of its temporary.
+    const MAREA_CgenExcept EXCEPT = (expected == MAREA_CGEN_KIND_NONE) ? MAREA_CgenWriteValue(generator, node, expected, outValue) : MAREA_CgenWriteOwned(generator, node, expected, outValue);
 
     generator->symbolCount = SYMBOLS;
     generator->selfName = selfName;
@@ -185,7 +194,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteModuleScoped(MAREA_CgenGenerator *gen
 }
 
 // INFO: a constant is built where it is read, so each reader gets a fresh value, as in the vm.
-MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteConstant(MAREA_CgenGenerator *generator, const MAREA_IrNode *constant, MAREA_CgenValue *outValue)
+static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteConstant(MAREA_CgenGenerator *generator, const MAREA_IrNode *constant, MAREA_CgenValue *outValue)
 {
     const MAREA_IrNode *value = MAREA_CgenChildAt(constant, MAREA_INTEGER_SIZE(0));
 
@@ -248,7 +257,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteIdentifier(MAREA_CgenGenerator *
     const MAREA_IrNode *constant = MAREA_CgenFindConstant(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node));
 
     if (constant != MAREA_NULLPTR) {
-        return MAREA_CgenWriteConstant(generator, constant, outValue);
+        return MAREA_G_WriteConstant(generator, constant, outValue);
     }
 
     return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNRESOLVED_NAME, "A name is not a local, a parameter or a constant of the module.");
@@ -344,17 +353,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEnumField(MAREA_CgenGenerator *g
     const MAREA_IntegerSize COUNT = entry->memberCount;
     const MAREA_Boolean PACKED = entry->packed;
 
-    MAREA_Uinteger32 type = MAREA_CGEN_KIND_NONE;
-
-    for (MAREA_IntegerSize variant = MAREA_INTEGER_SIZE(0); (type == MAREA_CGEN_KIND_NONE) && (variant < COUNT); variant = (variant + MAREA_INTEGER_SIZE(1))) {
-        for (MAREA_IntegerSize field = MAREA_INTEGER_SIZE(0); field < variants[variant].fieldCount; field = (field + MAREA_INTEGER_SIZE(1))) {
-            if (MAREA_CgenSameText(variants[variant].fields[field].name, variants[variant].fields[field].nameLength, MAREA_IrNodeGetText(member), MAREA_IrNodeGetTextLength(member)) == MAREA_BOOLEAN_TRUE) {
-                type = variants[variant].fields[field].type;
-
-                break;
-            }
-        }
-    }
+    MAREA_Uinteger32 type = MAREA_CgenVariantFieldType(generator, base->type, MAREA_IrNodeGetText(member), MAREA_IrNodeGetTextLength(member));
 
     if (type == MAREA_CGEN_KIND_NONE) {
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNRESOLVED_NAME, "No variant of the enum has a field of this name.");
@@ -429,8 +428,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteMemberPlace(MAREA_CgenGenerator 
     return MAREA_CgenWriteMember(generator, node, &base, outPlace);
 }
 
-// INFO: the element of a raw pointer, at the address plus index times the size, with no check. A member of a packed
-// struct that may alias reads and writes it at any address and as any type, as the bytes that the vm moves.
+// INFO: a raw pointer element has no check; a packed member that may alias reaches any address, as the vm moves bytes.
 static MAREA_CgenExcept MAREA_CALL MAREA_G_WritePointerPlace(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_Character8 *element, MAREA_IntegerSize length, MAREA_CgenValue *outPlace)
 {
     const MAREA_Uinteger32 ELEMENT = MAREA_CgenKindFromText(element, length);
@@ -570,7 +568,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_ReadQualified(MAREA_CgenGenerator *ge
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNRESOLVED_NAME, "A qualified name is no variant and no constant of the module.");
     }
 
-    return MAREA_CgenWriteConstant(generator, constant, outValue);
+    return MAREA_G_WriteConstant(generator, constant, outValue);
 }
 
 MAREA_CgenExcept MAREA_CALL MAREA_CgenWritePlace(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, MAREA_Uinteger32 expected, MAREA_CgenValue *outPlace)
@@ -594,8 +592,9 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWritePlace(MAREA_CgenGenerator *generator,
 
         MAREA_CGEN_TRY(MAREA_G_ReadQualified(generator, node, &qualified, outPlace));
 
+        // INFO: a constant or a variant is built here, so it has no owner yet and the block destroys it.
         if (qualified == MAREA_BOOLEAN_TRUE) {
-            return MAREA_CGEN_EXCEPT_SUCCESS;
+            return (generator->functionFailed == MAREA_BOOLEAN_TRUE) ? MAREA_CGEN_EXCEPT_SUCCESS : MAREA_CgenHold(generator, node, outPlace);
         }
 
         return MAREA_G_WriteMemberPlace(generator, node, outPlace);
@@ -607,8 +606,10 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWritePlace(MAREA_CgenGenerator *generator,
         MAREA_CgenSnapshot(generator, outPlace);
     }
 
-    // INFO: a value that is only borrowed here has no owner yet, so the block destroys it.
-    if ((generator->functionFailed == MAREA_BOOLEAN_FALSE) && (MAREA_IrNodeGetKind(node) != MAREA_IR_KIND_IDENTIFIER)) {
+    const MAREA_Boolean LOCAL = ((MAREA_IrNodeGetKind(node) == MAREA_IR_KIND_IDENTIFIER) && (MAREA_CgenFindSymbol(generator, MAREA_IrNodeGetText(node), MAREA_IrNodeGetTextLength(node)) != MAREA_NULLPTR));
+
+    // INFO: a value that is only borrowed here has no owner yet, so the block destroys it. A local keeps its own.
+    if ((generator->functionFailed == MAREA_BOOLEAN_FALSE) && (LOCAL == MAREA_BOOLEAN_FALSE)) {
         MAREA_CGEN_TRY(MAREA_CgenHold(generator, node, outPlace));
     }
 

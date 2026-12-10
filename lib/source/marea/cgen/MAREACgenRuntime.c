@@ -203,7 +203,7 @@ void MAREA_CALL MAREA_CgenWriteTrap(MAREA_CgenGenerator *generator, const MAREA_
     MAREA_CgenWriteZeroReturn(generator);
 }
 
-static void MAREA_CALL MAREA_G_SetStable(MAREA_CgenValue *outValue, const MAREA_Character8 *text, MAREA_Uinteger32 type)
+void MAREA_CALL MAREA_CgenSetStable(MAREA_CgenValue *outValue, const MAREA_Character8 *text, MAREA_Uinteger32 type)
 {
     outValue->text = text;
     outValue->type = type;
@@ -217,7 +217,7 @@ void MAREA_CALL MAREA_CgenBind(MAREA_CgenGenerator *generator, MAREA_Uinteger32 
 
     MAREA_CGEN_WRITE(generator->buffer, MAREA_CgenTypeName(generator, type), " ", name, " = ", expression, ";\n");
 
-    MAREA_G_SetStable(outValue, name, type);
+    MAREA_CgenSetStable(outValue, name, type);
 }
 
 void MAREA_CALL MAREA_CgenZeroTemporary(MAREA_CgenGenerator *generator, MAREA_Uinteger32 type, MAREA_CgenValue *outValue)
@@ -232,7 +232,7 @@ void MAREA_CALL MAREA_CgenZeroTemporary(MAREA_CgenGenerator *generator, MAREA_Ui
 
     MAREA_CGEN_WRITE(generator->buffer, MAREA_CgenTypeName(generator, type), " ", name, ";\nmemset(&", name, ", 0, sizeof(", name, "));\n");
 
-    MAREA_G_SetStable(outValue, name, type);
+    MAREA_CgenSetStable(outValue, name, type);
 }
 
 // INFO: C copies a structure by assignment, also from a member of a packed one, and assigning storage to itself would only raise a warning.

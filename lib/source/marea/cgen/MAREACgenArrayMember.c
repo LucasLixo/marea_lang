@@ -3,14 +3,6 @@
 
 #include "marea/internal/cgen/MAREACgenInternal.h"
 
-static void MAREA_CALL MAREA_G_SetResult(MAREA_CgenValue *value, const MAREA_Character8 *text, MAREA_Uinteger32 type)
-{
-    value->text = text;
-    value->type = type;
-    value->stable = MAREA_BOOLEAN_TRUE;
-    value->unaligned = MAREA_BOOLEAN_FALSE;
-}
-
 // INFO: a loop over the elements of an array; a count of zero writes none, since C has no use for a test that is never true.
 static void MAREA_CALL MAREA_G_WriteFill(MAREA_CgenGenerator *generator, const MAREA_Character8 *array, MAREA_Uinteger32 type, const MAREA_Character8 *value)
 {
@@ -49,7 +41,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteElementValue(MAREA_CgenGenerator
     return MAREA_CGEN_EXCEPT_SUCCESS;
 }
 
-static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteSwap(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_CgenValue *receiver, const MAREA_IrNode *arguments)
+MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteSwap(MAREA_CgenGenerator *generator, const MAREA_IrNode *node, const MAREA_CgenValue *receiver, const MAREA_IrNode *arguments)
 {
     MAREA_CgenValue other = { 0 };
 
@@ -60,7 +52,7 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteSwap(MAREA_CgenGenerator *genera
     }
 
     if (other.type != receiver->type) {
-        return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A swap takes an array of the same type.");
+        return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A swap takes a value of the same type.");
     }
 
     MAREA_CgenValue held = *receiver;
@@ -110,13 +102,13 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteArrayCall(MAREA_CgenGenerator *genera
     const MAREA_IntegerSize GIVEN = (arguments == MAREA_NULLPTR) ? MAREA_INTEGER_SIZE(0) : MAREA_IrNodeGetChildCount(arguments);
 
     if (((MAREA_CgenTextIs(member, "size") == MAREA_BOOLEAN_TRUE) || (MAREA_CgenTextIs(member, "max_size") == MAREA_BOOLEAN_TRUE)) && (GIVEN == MAREA_INTEGER_SIZE(0))) {
-        MAREA_G_SetResult(outValue, MAREA_CGEN_JOIN(generator, "((uint64_t)", MAREA_CgenNumber(generator, COUNT), "ULL)"), MAREA_CGEN_KIND_UINTEGER_64);
+        MAREA_CgenSetStable(outValue, MAREA_CGEN_JOIN(generator, "((uint64_t)", MAREA_CgenNumber(generator, COUNT), "ULL)"), MAREA_CGEN_KIND_UINTEGER_64);
 
         return MAREA_CGEN_EXCEPT_SUCCESS;
     }
 
     if ((MAREA_CgenTextIs(member, "empty") == MAREA_BOOLEAN_TRUE) && (GIVEN == MAREA_INTEGER_SIZE(0))) {
-        MAREA_G_SetResult(outValue, ((COUNT == MAREA_UINTEGER_64(0)) ? "true" : "false"), MAREA_CGEN_KIND_BOOLEAN);
+        MAREA_CgenSetStable(outValue, ((COUNT == MAREA_UINTEGER_64(0)) ? "true" : "false"), MAREA_CGEN_KIND_BOOLEAN);
 
         return MAREA_CGEN_EXCEPT_SUCCESS;
     }
@@ -130,7 +122,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteArrayCall(MAREA_CgenGenerator *genera
             return MAREA_CGEN_EXCEPT_SUCCESS;
         }
 
-        MAREA_G_SetResult(outValue, MAREA_CGEN_JOIN(generator, "(", receiver->text, ").items[", MAREA_CgenNumber(generator, ((IS_BACK == MAREA_BOOLEAN_TRUE) ? (COUNT - MAREA_UINTEGER_64(1)) : MAREA_UINTEGER_64(0))), "ULL]"), ELEMENT);
+        MAREA_CgenSetStable(outValue, MAREA_CGEN_JOIN(generator, "(", receiver->text, ").items[", MAREA_CgenNumber(generator, ((IS_BACK == MAREA_BOOLEAN_TRUE) ? (COUNT - MAREA_UINTEGER_64(1)) : MAREA_UINTEGER_64(0))), "ULL]"), ELEMENT);
 
         outValue->unaligned = receiver->unaligned;
 
@@ -140,7 +132,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteArrayCall(MAREA_CgenGenerator *genera
         return MAREA_CGEN_EXCEPT_SUCCESS;
     }
 
-    MAREA_G_SetResult(outValue, "0", MAREA_CGEN_KIND_VOID);
+    MAREA_CgenSetStable(outValue, "0", MAREA_CGEN_KIND_VOID);
 
     if ((MAREA_CgenTextIs(member, "fill") == MAREA_BOOLEAN_TRUE) && (GIVEN == MAREA_INTEGER_SIZE(1))) {
         MAREA_CgenValue value = { 0 };
@@ -155,7 +147,7 @@ MAREA_CgenExcept MAREA_CALL MAREA_CgenWriteArrayCall(MAREA_CgenGenerator *genera
     }
 
     if ((MAREA_CgenTextIs(member, "swap") == MAREA_BOOLEAN_TRUE) && (GIVEN == MAREA_INTEGER_SIZE(1))) {
-        return MAREA_G_WriteSwap(generator, node, receiver, arguments);
+        return MAREA_CgenWriteSwap(generator, node, receiver, arguments);
     }
 
     return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_CONSTRUCT, "A member of an array is not written.");
