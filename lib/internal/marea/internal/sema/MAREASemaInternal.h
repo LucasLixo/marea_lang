@@ -175,9 +175,9 @@ MAREA_BEGIN_EXTERN_C
         MAREA_Uinteger32 partitionDepth;
         MAREA_Uinteger32 loopDepth;
         MAREA_Uinteger32 unsafeDepth;
-        MAREA_Boolean shippedLibrarySource;
         // INFO: the first failure of the sink in MAREA_SemaReport, kept for the life of the context, so a lost diagnostic fails the check.
         MAREA_SemaExcept reportResult;
+        MAREA_Boolean shippedLibrarySource;
     };
 
     /**
