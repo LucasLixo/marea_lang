@@ -17,7 +17,7 @@ typedef struct MAREA_G_Folded
 
 static MAREA_Boolean MAREA_CALL MAREA_G_StartsWith(const MAREA_Character8 *name, MAREA_IntegerSize length, const MAREA_Character8 *prefix)
 {
-    const size_t PREFIX_LENGTH = strlen(prefix);
+    const MAREA_IntegerSize PREFIX_LENGTH = strlen(prefix);
 
     return ((length >= PREFIX_LENGTH) && (memcmp(name, prefix, PREFIX_LENGTH) == 0)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }

@@ -14,11 +14,11 @@
 // INFO: the answers of the evaluator: unknown, or a value of one of four kinds.
 typedef enum MAREA_G_ValueKind
 {
-    MAREA_G_VALUE_KIND_UNKNOWN = 0,
-    MAREA_G_VALUE_KIND_BOOLEAN = 1,
-    MAREA_G_VALUE_KIND_INTEGER = 2,
-    MAREA_G_VALUE_KIND_FLOAT = 3,
-    MAREA_G_VALUE_KIND_STRING = 4,
+    MAREA_G_VALUE_KIND_UNKNOWN = MAREA_UINTEGER_8(0),
+    MAREA_G_VALUE_KIND_BOOLEAN = MAREA_UINTEGER_8(1),
+    MAREA_G_VALUE_KIND_INTEGER = MAREA_UINTEGER_8(2),
+    MAREA_G_VALUE_KIND_FLOAT = MAREA_UINTEGER_8(3),
+    MAREA_G_VALUE_KIND_STRING = MAREA_UINTEGER_8(4),
 } MAREA_G_ValueKind;
 
 // INFO: bits is the width of the type of a number. Zero is a number with no type yet, which a literal gives.

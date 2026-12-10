@@ -453,7 +453,7 @@ static MAREA_Boolean MAREA_CALL MAREA_G_HoldsTarget(MAREA_G_ValueWalk *walk, con
 
 static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckRecursion(MAREA_SemaContext *context, const MAREA_AstNode *declaration, const MAREA_AstNode **visited, MAREA_IntegerSize limit)
 {
-    MAREA_G_ValueWalk walk = { context, declaration, visited, 0, limit, 0 };
+    MAREA_G_ValueWalk walk = { .context = context, .target = declaration, .visited = visited, .visitedCount = 0, .limit = limit, .steps = 0 };
 
     const MAREA_G_ValueScope SCOPE = { .generics = MAREA_G_FindKind(declaration, MAREA_AST_KIND_GENERIC_PARAMETERS) };
 
@@ -489,7 +489,7 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckTypeCycles(MAREA_SemaContext *co
         }
     }
 
-    void *memory = MAREA_NULLPTR;
+    MAREA_Null memory = MAREA_NULLPTR;
 
     if ((COUNT == 0) || (MAREA_ArenaAllocate(context->arena, (COUNT * sizeof(const MAREA_AstNode *)), MAREA_ALIGNOF(const MAREA_AstNode *), &memory) != MAREA_ARENA_EXCEPT_SUCCESS)) {
         return (COUNT == 0) ? MAREA_SEMA_EXCEPT_SUCCESS : MAREA_SEMA_EXCEPT_ERROR_OUT_OF_MEMORY;

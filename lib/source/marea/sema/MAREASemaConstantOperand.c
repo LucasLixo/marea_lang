@@ -9,7 +9,7 @@
 
 #define MAREA_G_PREFIX_LENGTH 8
 
-typedef struct
+typedef struct MAREA_G_Folded
 {
     MAREA_Boolean negative;
     MAREA_Uinteger64 magnitude;
@@ -146,7 +146,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckConstantOperands(MAREA_SemaContext *c
         return MAREA_SEMA_EXCEPT_ERROR_NULL_POINTER;
     }
 
-    MAREA_G_Folded count = { MAREA_BOOLEAN_FALSE, 0U };
+    MAREA_G_Folded count = { .negative = MAREA_BOOLEAN_FALSE, .magnitude = 0U };
 
     if (((MAREA_G_IsDivision(operatorKind) == MAREA_BOOLEAN_FALSE) && (MAREA_G_IsShift(operatorKind) == MAREA_BOOLEAN_FALSE)) || (MAREA_G_Fold(right, 0U, &count) == MAREA_BOOLEAN_FALSE)) {
         return MAREA_SEMA_EXCEPT_SUCCESS;
@@ -161,7 +161,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckConstantOperands(MAREA_SemaContext *c
     const MAREA_Uinteger32 WIDTH = (HAS_PRIMITIVE == MAREA_BOOLEAN_TRUE) ? MAREA_G_IntegerWidth(name, length) : 0U;
 
     if (MAREA_G_IsDivision(operatorKind) == MAREA_BOOLEAN_TRUE) {
-        MAREA_G_Folded unused = { MAREA_BOOLEAN_FALSE, 0U };
+        MAREA_G_Folded unused = { .negative = MAREA_BOOLEAN_FALSE, .magnitude = 0U };
 
         // INFO: the left side is an integer when it has an integer primitive type or is itself a constant; a float or an unknown type is not checked.
         if ((count.magnitude == 0U) && ((WIDTH != 0U) || (MAREA_G_Fold(left, 0U, &unused) == MAREA_BOOLEAN_TRUE))) {

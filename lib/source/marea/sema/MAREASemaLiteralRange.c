@@ -96,7 +96,7 @@ static const MAREA_AstNode *MAREA_CALL MAREA_G_SkipParentheses(const MAREA_AstNo
 // INFO: the range row of a primitive name, or null for a float, a string, a boolean, a character and any other name.
 static const MAREA_G_IntegerRange *MAREA_CALL MAREA_G_FindRange(const MAREA_Character8 *name, MAREA_IntegerSize length)
 {
-    for (MAREA_IntegerSize index = 0; index < (sizeof(MAREA_G_RANGES) / sizeof(MAREA_G_RANGES[0])); ++index) {
+    for (MAREA_IntegerSize index = 0; index < MAREA_ARRAY_SIZE(MAREA_G_RANGES); ++index) {
         if (MAREA_SemaTextEquals(name, length, MAREA_G_RANGES[index].name, strlen(MAREA_G_RANGES[index].name)) == MAREA_BOOLEAN_TRUE) {
             return &MAREA_G_RANGES[index];
         }
