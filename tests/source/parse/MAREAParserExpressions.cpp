@@ -319,22 +319,26 @@ TEST(MAREAParserExpressions, DeepNestingIsLimited)
     }
 }
 
-TEST(MAREAParserExpressions, ChainBelowTheHeightLimitIsAccepted)
+TEST(MAREAParserExpressions, ChainAtTheHeightLimitIsAccepted)
 {
-    GTEST_COUT << "Validating a left-deep chain of 4000 binary operators and of 4000 calls parses with no diagnostic." << std::endl;
+    GTEST_COUT << "Validating a left-deep chain of 4096 binary operators and of 4096 calls parses to its own kind with no diagnostic." << std::endl;
 
-    for (const std::string &text : { "a" + MAREA_repeat(" + a", 4000), "f" + MAREA_repeat("()", 4000) }) {
+    const std::vector<std::pair<std::string, MAREA_AstKind>> CASES{ { "a" + MAREA_repeat(" + a", 4096), MAREA_AST_KIND_BINARY_EXPRESSION }, { "f" + MAREA_repeat("()", 4096), MAREA_AST_KIND_CALL_EXPRESSION } };
+
+    for (const std::pair<std::string, MAREA_AstKind> &entry : CASES) {
         MAREA_ParseFixture fixture;
 
-        EXPECT_NE(MAREA_valueKind(fixture, text), MAREA_AST_KIND_ERROR_NODE) << "A chain below the height limit must be parsed.";
+        EXPECT_EQ(MAREA_valueKind(fixture, entry.first), entry.second) << "A chain at the height limit must be parsed to its own kind.";
 
-        EXPECT_TRUE(fixture.MAREA_codes().empty()) << "A chain below the height limit must give no diagnostic.";
+        EXPECT_TRUE(fixture.MAREA_codes().empty()) << "A chain at the height limit must give no diagnostic.";
     }
 }
 
 TEST(MAREAParserExpressions, ChainAboveTheHeightLimitIsReportedOnce)
 {
-    GTEST_COUT << "Validating left-deep chains of 100000 binary operators, calls and indexes give RECURSION_TOO_DEEP once." << std::endl;
+    GTEST_COUT << "Validating left-deep chains of 4097 and 100000 binary operators, and of 100000 calls and indexes, give RECURSION_TOO_DEEP once." << std::endl;
+
+    MAREA_expectTooTall("binary chain one past the limit", "a" + MAREA_repeat(" + a", 4097));
 
     MAREA_expectTooTall("binary chain", "a" + MAREA_repeat(" + a", 100000));
 
