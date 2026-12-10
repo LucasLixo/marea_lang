@@ -546,7 +546,7 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckConstantCycles(MAREA_SemaContext *con
                 }
             }
 
-            const MAREA_AstNode *name = MAREA_SemaChildAt(graph.constants[first], 0);
+            const MAREA_AstNode *name = MAREA_G_FindChild(graph.constants[first], MAREA_AST_KIND_IDENTIFIER);
 
             const MAREA_SemaExcept REPORT = MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_CYCLIC_CONSTANT, MAREA_AstNodeGetPosition(name), "constant depends on itself:", MAREA_AstNodeGetText(name), MAREA_AstNodeGetTextLength(name));
 
