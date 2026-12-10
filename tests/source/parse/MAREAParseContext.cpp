@@ -5,7 +5,6 @@
 
 #include "tests/MAREAParseHelpers.hpp"
 
-// INFO: the address space limit is the one way to make an arena fail, and the address sanitizer cannot run under it.
 #if defined(__linux__) && !defined(__SANITIZE_ADDRESS__)
     #include <sys/resource.h>
     #include <unistd.h>
@@ -27,7 +26,6 @@ namespace
         return pages * static_cast<rlim_t>(sysconf(_SC_PAGESIZE));
     }
 
-    // INFO: takes every free byte of the current chunk, once no new chunk can be had.
     void MAREA_exhaust(MAREA_Arena *arena)
     {
         for (MAREA_IntegerSize size{ MAREA_G_CHUNK_SIZE }; size > 0; size /= 2) {

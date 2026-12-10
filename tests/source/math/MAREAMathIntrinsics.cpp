@@ -13,7 +13,6 @@
 #include <cstring>
 #include <limits>
 
-// INFO: the same targets for which lib/source/marea/math/MAREAMathIntrinsics.c builds its functions.
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__))
 
 extern "C" {

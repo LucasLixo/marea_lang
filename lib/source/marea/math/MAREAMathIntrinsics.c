@@ -17,8 +17,7 @@
     #pragma STDC FP_CONTRACT OFF
 #endif
 
-// INFO: the real-ISA selectors of this build: sse2 on x86_64, neon on aarch64,
-// each only with gcc or clang, the same compilers the registered intrinsic headers support.
+// INFO: the real-ISA selectors: sse2 on x86_64 and neon on aarch64, only with gcc or clang, as the registered intrinsic headers support.
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(_M_X64))
     #define MAREA_MATH_INTRINSICS_X86_SSE2 1
 #else

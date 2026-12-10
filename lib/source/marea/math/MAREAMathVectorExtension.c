@@ -17,9 +17,7 @@
     #pragma STDC FP_CONTRACT OFF
 #endif
 
-// INFO: the GCC/clang vector_size extension on the 16-byte structures of marea.math, an extension to C11 that this
-// file uses: a lane past the real width of a type is read or written here too, never left to carry whatever the
-// caller put there.
+// INFO: the gcc and clang vector_size extension to C11; a lane past the real width of a type is read or written too, never left as the caller put it.
 typedef MAREA_Float32 MAREA_G_Lane4 __attribute__((vector_size(16)));
 
 MAREA_STATIC_ASSERT(sizeof(MAREA_G_Lane4) == sizeof(MAREA_MathVector4Float32), "A lane of four float32 is the size of a vector of four float32:");
@@ -148,9 +146,7 @@ void MAREA_CALL MAREA_MathMultiplyQuaternionFloat32VectorExtension(const MAREA_M
     };
 }
 
-// INFO: the one C macro that registers a function for the language runtime (lib/source/marea/math/MAREAMathLibrary.c
-// registers the matching scalar function the same way); the name-based registry entry that lets marea.math's
-// facade pick this backend by the backend/when attributes is the facade's own job, not this file's.
+// INFO: registers each function as MAREAMathLibrary.c does the scalar one; the marea.math facade, not this file, picks a backend by backend/when.
 MAREA_HOST_FUNCTION(MAREA_MathAddVector2Float32VectorExtension, MAREA_HOST_RETURNS_STRUCTURE(MAREA_MathVector2Float32), MAREA_HOST_BORROW(MAREA_MathVector2Float32), MAREA_HOST_BORROW(MAREA_MathVector2Float32));
 MAREA_HOST_FUNCTION(MAREA_MathDotVector3Float32VectorExtension, MAREA_HOST_RETURNS(float32), MAREA_HOST_BORROW(MAREA_MathVector3Float32), MAREA_HOST_BORROW(MAREA_MathVector3Float32));
 MAREA_HOST_FUNCTION(MAREA_MathNormalizeVector4Float32VectorExtension, MAREA_HOST_RETURNS_STRUCTURE(MAREA_MathVector4Float32), MAREA_HOST_BORROW(MAREA_MathVector4Float32));

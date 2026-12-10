@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Paulo Lucas Alves Franca
 // Licensed under the MIT License. See LICENSE.txt for full terms.
-// INFO: the three overrides come before every include, because that is how a caller gives them to the header.
 
 #define MAREA_THREAD_LOCAL  overridden_thread_local
 #define MAREA_ASM(symbol)   overridden_asm
