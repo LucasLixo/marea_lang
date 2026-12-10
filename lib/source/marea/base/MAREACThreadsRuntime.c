@@ -79,6 +79,11 @@ MAREA_HostContextExcept MAREA_CALL MAREA_CThreadsJoin(MAREA_HostContext *context
         return MAREA_HOST_CONTEXT_EXCEPT_ERROR_NULL_POINTER;
     }
 
+    // INFO: a header of zeros names no thread, and the platform join of such a handle can crash.
+    if (thread.handle == MAREA_UINTEGER_64(0)) {
+        return MAREA_HOST_CONTEXT_EXCEPT_ERROR_OUT_OF_RANGE;
+    }
+
     thrd_t native;
 
     memcpy(&native, &thread.handle, sizeof(native));

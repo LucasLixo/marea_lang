@@ -142,7 +142,8 @@ MAREA_BEGIN_EXTERN_C
      * @brief Gives value * R, where R turns by angle about axis.
      * @param value Matrix to read. Must not be null.
      * @param angle Angle in radians.
-     * @param axis Axis of the turn, of any length. Must not be null.
+     * @param axis Axis of the turn, of any length but zero. Must not be null. A zero axis is outside the
+     * contract and is not checked: the result need not be a rotation.
      * @param result Receives the matrix, with zero in each padding lane. Must not be null. May be an input.
      */
     MAREA_EXTERN_DECL void MAREA_CALL MAREA_MathRotateMatrix4x4Float32(const MAREA_MathMatrix4x4Float32 *value, MAREA_Float32 angle, const MAREA_MathVector3Float32 *axis, MAREA_MathMatrix4x4Float32 *result);

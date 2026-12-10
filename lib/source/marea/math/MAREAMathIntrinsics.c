@@ -17,8 +17,7 @@
     #pragma STDC FP_CONTRACT OFF
 #endif
 
-// INFO: the real-ISA selectors of this build (decision D8, file 16 of the plan): sse2 on x86_64, neon on aarch64,
-// each only with gcc or clang, the same compilers the registered intrinsic headers support.
+// INFO: the real-ISA selectors: sse2 on x86_64 and neon on aarch64, only with gcc or clang, as the registered intrinsic headers support.
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(_M_X64))
     #define MAREA_MATH_INTRINSICS_X86_SSE2 1
 #else
@@ -106,7 +105,7 @@ MAREA_FORCE_INLINE MAREA_G_Register4 MAREA_CALL MAREA_G_Splat4(MAREA_Float32 val
 // with no ISA-specific extract instruction to get wrong.
 MAREA_FORCE_INLINE MAREA_Float32 MAREA_CALL MAREA_G_Lane4(MAREA_G_Register4 value, MAREA_IntegerSize index)
 {
-    MAREA_Float32 lanes[4];
+    MAREA_ALIGNED(16) MAREA_Float32 lanes[4];
 
     MAREA_G_Store4(lanes, value);
 
@@ -117,11 +116,11 @@ MAREA_FORCE_INLINE MAREA_Float32 MAREA_CALL MAREA_G_Lane4(MAREA_G_Register4 valu
 // used only for the quaternion multiply, where each operand of a lane product reads a different input lane.
 MAREA_FORCE_INLINE MAREA_G_Register4 MAREA_CALL MAREA_G_Shuffle4(MAREA_G_Register4 value, MAREA_IntegerSize i0, MAREA_IntegerSize i1, MAREA_IntegerSize i2, MAREA_IntegerSize i3)
 {
-    MAREA_Float32 lanes[4];
+    MAREA_ALIGNED(16) MAREA_Float32 lanes[4];
 
     MAREA_G_Store4(lanes, value);
 
-    MAREA_Float32 shuffled[4] = { lanes[i0], lanes[i1], lanes[i2], lanes[i3] };
+    MAREA_ALIGNED(16) MAREA_Float32 shuffled[4] = { lanes[i0], lanes[i1], lanes[i2], lanes[i3] };
 
     return MAREA_G_Load4(shuffled);
 }

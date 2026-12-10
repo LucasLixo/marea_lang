@@ -92,6 +92,33 @@ TEST(MAREATypeRegistry, InternalEntryRegistersAndFindsUnderAReservedRoot)
     EXPECT_EQ(found->roles, MAREA_TYPE_ROLE_RAW_POINTER) << "The found descriptor must carry the role it was registered with.";
 }
 
+TEST(MAREATypeRegistry, FindWithANullNameOrNamespaceFindsNothing)
+{
+    GTEST_COUT << "Validating a lookup with a null namespace or name, with the length of a registered one, finds nothing." << std::endl;
+
+    MAREA_RegistryFixture fixture;
+
+    const MAREA_TypeDescriptor DESCRIPTOR = MAREA_descriptorOf("c.memory", "Pointer", MAREA_TYPE_ROLE_RAW_POINTER, MAREA_TYPE_OWNERSHIP_CLASS_COPY, MAREA_INTEGER_SIZE(1), MAREA_BOOLEAN_FALSE);
+
+    ASSERT_EQ(MAREA_TypeRegistryRegisterInternal(fixture.registry, MAREA_LIBRARY_FLAG_C_MEMORY, &DESCRIPTOR), MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) << "The internal entry must register the type.";
+
+    ASSERT_EQ(MAREA_TypeRegistryRegisterInternalFunction(fixture.registry, MAREA_LIBRARY_FLAG_C_MEMORY, "c.memory", MAREA_INTEGER_SIZE(8), "alloc", MAREA_INTEGER_SIZE(5), &MAREA_HOST_WRAPPER(MAREA_hostFunction)), MAREA_TYPE_REGISTRY_EXCEPT_SUCCESS) << "The internal entry must register the function.";
+
+    EXPECT_EQ(MAREA_TypeRegistryFind(fixture.registry, "c.memory", MAREA_INTEGER_SIZE(8), nullptr, MAREA_INTEGER_SIZE(7)), nullptr) << "A null type name must find nothing.";
+
+    EXPECT_EQ(MAREA_TypeRegistryFind(fixture.registry, nullptr, MAREA_INTEGER_SIZE(8), "Pointer", MAREA_INTEGER_SIZE(7)), nullptr) << "A null type namespace must find nothing.";
+
+    EXPECT_EQ(MAREA_TypeRegistryFindFunction(fixture.registry, "c.memory", MAREA_INTEGER_SIZE(8), nullptr, MAREA_INTEGER_SIZE(5)), nullptr) << "A null function name must find nothing.";
+
+    EXPECT_EQ(MAREA_TypeRegistryFindFunction(fixture.registry, nullptr, MAREA_INTEGER_SIZE(8), "alloc", MAREA_INTEGER_SIZE(5)), nullptr) << "A null function namespace must find nothing.";
+
+    EXPECT_EQ(MAREA_TypeRegistryFindRuntimeFunction(fixture.registry, nullptr, MAREA_INTEGER_SIZE(5)), nullptr) << "A null hook name must find nothing.";
+
+    EXPECT_EQ(MAREA_TypeRegistryFindMacro(fixture.registry, "marea.array", MAREA_INTEGER_SIZE(11), nullptr, MAREA_INTEGER_SIZE(13)), nullptr) << "A null macro name must find nothing.";
+
+    EXPECT_EQ(MAREA_TypeRegistryFindMacro(fixture.registry, nullptr, MAREA_INTEGER_SIZE(11), "include_bytes", MAREA_INTEGER_SIZE(13)), nullptr) << "A null macro namespace must find nothing.";
+}
+
 TEST(MAREATypeRegistry, FindByRoleReturnsTheFirstTypeThatHoldsTheRole)
 {
     GTEST_COUT << "Validating MAREA_TypeRegistryFindByRole gives the registered type that holds a role, and null for a role no type holds." << std::endl;

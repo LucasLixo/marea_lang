@@ -61,7 +61,7 @@ MAREA_BEGIN_EXTERN_C
      * @brief Sets the file name attached to every token position this context produces. The pointer
      * is kept as given, never copied; the caller keeps it alive as long as the context is used.
      * @param context Context to update. Must not be null.
-     * @param name File name pointer to keep.
+     * @param name File name pointer to keep. Null gives back the default, "<source>".
      * @return MAREA_LEX_EXCEPT_SUCCESS, or MAREA_LEX_EXCEPT_ERROR_NULL_POINTER when context is null.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL MAREA_LexExcept MAREA_CALL MAREA_LexContextSetFileName(MAREA_LexContext * context, const MAREA_Character8 *name);
@@ -69,8 +69,8 @@ MAREA_BEGIN_EXTERN_C
     /**
      * @brief Returns the file name attached to tokens by this context.
      * @param context Context to query. Null returns "<source>".
-     * @return The context's file name, defaulting to "<source>" when none was set, or when context
-     * is null.
+     * @return The context's file name, or "<source>" when none was set, when a null name was set last,
+     * or when context is null.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL const MAREA_Character8 *MAREA_CALL MAREA_LexContextGetFileName(const MAREA_LexContext *context);
 

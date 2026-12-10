@@ -34,6 +34,7 @@ MAREA_BEGIN_EXTERN_C
         // INFO: bit 2 held the retired REFERENCE flag; a parameter's passing mode is the "semantics" attribute now, so the bit is not reused.
         MAREA_AST_FLAG_CONSTANT = MAREA_UINTEGER_32(4),
         MAREA_AST_FLAG_HAS_ALIAS = MAREA_UINTEGER_32(8),
+        // INFO: the parser sets FILE on no node; it stays because its removal would break the public API.
         MAREA_AST_FLAG_FILE = MAREA_UINTEGER_32(16),
         MAREA_AST_FLAG_HAS_MEMBERS = MAREA_UINTEGER_32(32),
         MAREA_AST_FLAG_WILDCARD = MAREA_UINTEGER_32(64),

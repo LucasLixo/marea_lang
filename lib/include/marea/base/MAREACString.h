@@ -16,8 +16,9 @@ MAREA_BEGIN_EXTERN_C
      * struct is open for the same reason MAREA_HostContext is open - a host-registered C function that
      * borrows a string needs the concrete layout to read and write it directly. A zero-initialized value
      * ({ 0 }) is the valid empty string: data is null, lengthInBytes and capacityInBytes are both zero.
-     * The byte buffer belongs to exactly one MAREA_String at a time at the C level; a memcpy of the
-     * struct never aliases another string's storage once either is mutated.
+     * The byte buffer belongs to one MAREA_String at a time. A memcpy or an assignment of the struct
+     * copies the pointer, not the bytes, so both values share the buffer: only one of them may change or
+     * free it, and a grow or a free through that one leaves the other with a pointer that is not valid.
      */
     typedef struct MAREA_ALIGNED(8) MAREA_String
     {
@@ -84,7 +85,8 @@ MAREA_BEGIN_EXTERN_C
      * Growth doubles the capacity (at least to 4 bytes) until target's bytes plus suffix's bytes fit,
      * through MAREA_HostContextAllocate, a copy of the live bytes, and MAREA_HostContextFree of the old
      * block. On a failed grow, raises MAREA_HOST_TRAP_OUT_OF_MEMORY on context and leaves target exactly
-     * as it was: no partial write.
+     * as it was: no partial write. A sum of the two lengths that does not fit in the size type is a failed
+     * grow too.
      * @param context Context of the call, for the allocator and the trap. Must not be null.
      * @param target String to grow and append to. Must not be null and must not alias suffix.
      * @param suffix String whose bytes are appended. Must not be null and must not alias target.
