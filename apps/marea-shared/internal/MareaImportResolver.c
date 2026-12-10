@@ -131,7 +131,7 @@ static MAREA_Boolean MareaImportResolverNameSource(MAREA_Arena *arena, MAREA_Lex
     return MAREA_LexContextSetFileName(lexContext, (const MAREA_Character8 *)memory) == MAREA_LEX_EXCEPT_SUCCESS ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 }
 
-// INFO: Tries to lex and parse the ".marea" file this namespace maps to under one directory. Returns MAREA_BOOLEAN_TRUE and fills *outRoot when the file exists and parses; MAREA_BOOLEAN_FALSE when the file does not exist under this directory (not found is not an error).
+// INFO: Tries to lex and parse the ".marea" file this namespace maps to under one directory. Returns MAREA_BOOLEAN_TRUE and fills *outRoot when the file exists, also when it has a lex or parse error: the stages return success and put that error in the sink. Returns MAREA_BOOLEAN_FALSE when the file cannot be read under this directory (not found is not an error) or a stage fails, for example out of memory.
 static MAREA_Boolean MareaImportResolverTryDirectory(MareaImportResolverState *state, const char *directory, const MAREA_Character8 *namespaceText, MAREA_IntegerSize namespaceLength, const MAREA_AstNode **outRoot)
 {
     char *path;
