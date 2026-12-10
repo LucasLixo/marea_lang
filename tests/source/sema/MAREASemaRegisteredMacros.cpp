@@ -71,6 +71,19 @@ TEST(MAREASemaRegisteredMacros, AnEmptyFileGivesACountOfZero)
     EXPECT_EQ(MAREA_codesWith(PROGRAM, MAREA_withFiles()), Codes{});
 }
 
+TEST(MAREASemaRegisteredMacros, ADeclaredCountIsReadInEveryBase)
+{
+    GTEST_COUT << "Validating a declared count written as 0x, 0b or with _ is compared by its value." << std::endl;
+
+    EXPECT_EQ(MAREA_codesWith(MAREA_function("require marea.array;\n", "    local data: marea.array.Array<uinteger8, 0xC> = marea.array.include_bytes!(\"logo.bin\");"), MAREA_withFiles()), Codes{}) << "0xC must be accepted.";
+
+    EXPECT_EQ(MAREA_codesWith(MAREA_function("require marea.array;\n", "    local data: marea.array.Array<uinteger8, 0b1100> = marea.array.include_bytes!(\"logo.bin\");"), MAREA_withFiles()), Codes{}) << "0b1100 must be accepted.";
+
+    EXPECT_EQ(MAREA_codesWith(MAREA_function("require marea.array;\n", "    local data: marea.array.Array<uinteger8, 1_2> = marea.array.include_bytes!(\"logo.bin\");"), MAREA_withFiles()), Codes{}) << "1_2 must be accepted.";
+
+    EXPECT_EQ(MAREA_codesWith(MAREA_function("require marea.array;\n", "    local data: marea.array.Array<uinteger8, 0b11> = marea.array.include_bytes!(\"logo.bin\");"), MAREA_withFiles()), Codes{ ARGUMENT_MISMATCH }) << "0b11 must raise GENERIC_ARGUMENT_MISMATCH.";
+}
+
 TEST(MAREASemaRegisteredMacros, ADeclaredCountThatIsNotTheFileSizeIsRejected)
 {
     GTEST_COUT << "Validating a declared count that differs from the size of the file raises GENERIC_ARGUMENT_MISMATCH." << std::endl;

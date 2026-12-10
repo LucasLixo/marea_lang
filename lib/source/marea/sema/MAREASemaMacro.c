@@ -1038,14 +1038,12 @@ MAREA_SemaMacroType MAREA_CALL MAREA_SemaMacroTypeOf(const MAREA_SemaContext *co
     return type;
 }
 
-// INFO: the integer of an INTEGER_LITERAL type argument, decimal or 0x hexadecimal. It gives false for any other text.
+// INFO: the integer of an INTEGER_LITERAL type argument, in any base of the language. It gives false for any other node.
 static MAREA_Boolean MAREA_CALL MAREA_G_ReadCount(const MAREA_AstNode *literal, MAREA_IntegerSize *outCount)
 {
-    MAREA_Boolean negative = MAREA_BOOLEAN_FALSE;
-
     MAREA_Uinteger64 magnitude = 0;
 
-    if ((MAREA_AstNodeGetKind(literal) != MAREA_AST_KIND_INTEGER_LITERAL) || (MAREA_G_ReadIntegerText(MAREA_AstNodeGetText(literal), MAREA_AstNodeGetTextLength(literal), &negative, &magnitude) == MAREA_BOOLEAN_FALSE) || (negative == MAREA_BOOLEAN_TRUE) || (magnitude > MAREA_INTEGER_SIZE_MAXIMUM)) {
+    if ((MAREA_SemaReadIntegerLiteral(literal, &magnitude) == MAREA_BOOLEAN_FALSE) || (magnitude > MAREA_INTEGER_SIZE_MAXIMUM)) {
         return MAREA_BOOLEAN_FALSE;
     }
 
