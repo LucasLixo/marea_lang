@@ -14,7 +14,7 @@ argument-hint: "[stage name, e.g. parse, sema]"
 A compiler stage that has public documentation (today: `parse` and `sema`; `lex`, `ir`, `bytecode`,
 `vm` and `cgen` will join as they are built) gets exactly one reference doc under
 `docs/<stage>/marea-<stage>.md`, named after the stage as [c-style](../c-style/SKILL.md)'s "one
-library per stage" names it (`base`, `lex`, `parse`, `sema`, `ir`, `bytecode`, `vm`, `cgen`). One
+library per stage" names it (`base`, `math`, `lex`, `parse`, `sema`, `ir`, `bytecode`, `vm`, `cgen`). One
 doc per stage: never split one stage across two files, never merge two stages into one doc.
 
 `docs/ast/marea-ast.md` documents the `parse` stage under a historical folder and file name from

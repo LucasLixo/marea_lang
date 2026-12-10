@@ -23,7 +23,7 @@ A rule marked "not in this repo yet" names a file, macro or task that does not e
 ## Language and stage rules
 
 - **C11 only, no extensions.** CMake sets `CMAKE_C_STANDARD 11` with extensions off. A header must also compile as C++, because the tests are C++ (GoogleTest) and include it. Production code is never C++.
-- **One library per stage** (`base`, `lex`, later `parse`, `sema`, `ir`, `bytecode`, `vm`, `cgen`). A stage never includes the header of a later stage.
+- **One library per stage** (`base`, `math`, `lex`, `parse`, `sema`, `ir`, `bytecode`, `vm`, `cgen`). A stage never includes the header of a later stage.
 - **No global state.** A stage keeps nothing in a mutable file-scope variable. Everything it needs comes in an explicit context: an arena that the caller owns and a diagnostic sink.
 - **A stage never prints.** No `printf`, `fprintf` or `puts` under `lib/`. A stage returns diagnostics and the caller decides.
 - **Results live in the caller's arena.** The caller frees everything by destroying the arena. A function that allocates takes the arena as a parameter and never frees what it hands out.
@@ -36,8 +36,8 @@ Not in this repo yet: the registration macro that exposes a function to the lang
 
 | Ext | Layer | Location | Includes |
 |-----|-------|----------|----------|
-| `.h` | Public C API | `lib/include/marea/` (flat core headers) and `lib/include/marea/<stage>/` | `marea/MAREACTypes.h`, `marea/MAREAMacros.h`, then the exact headers it uses |
-| `.h` | Internal headers | `lib/internal/marea/internal/` (empty today) | the exact headers it uses |
+| `.h` | Public C API | `lib/include/marea/<stage>/` (the core headers are in `base/`) | `marea/base/MAREACTypes.h`, `marea/base/MAREAMacros.h`, then the exact headers it uses |
+| `.h` | Internal headers | `lib/internal/marea/internal/<stage>/` | the exact headers it uses |
 | `.c` | C implementation | `lib/source/marea/` and `lib/source/marea/<stage>/` | its own header first, then the exact headers it uses |
 
 - Never expose an internal path in a public header.
@@ -47,11 +47,11 @@ Not in this repo yet: the registration macro that exposes a function to the lang
 
 ## Include guards
 
-`MAREA_INCLUDE_<FOLDER>_<FILE>_H` for `lib/include`, `MAREA_INTERNAL_<FOLDER>_<FILE>_H` for `lib/internal`. The `marea` path component is dropped and the file name keeps its `MAREA` prefix, upper-cased: `marea/base/MAREAArena.h` -> `MAREA_INCLUDE_BASE_MAREAARENA_H`, `marea/MAREAMacros.h` -> `MAREA_INCLUDE_MAREAMACROS_H`. Use `#if !defined(...)` / `#define` / `#endif /* NAME */`, never `#pragma once`. The copyright header comes first, above the guard.
+`MAREA_INCLUDE_<FOLDER>_<FILE>_H` for `lib/include`, `MAREA_INTERNAL_<FOLDER>_<FILE>_H` for `lib/internal`. The `marea` path component is dropped and the file name keeps its `MAREA` prefix, upper-cased: `marea/base/MAREAArena.h` -> `MAREA_INCLUDE_BASE_MAREAARENA_H`, `marea/MAREA.h` -> `MAREA_INCLUDE_MAREA_H`. Use `#if !defined(...)` / `#define` / `#endif /* NAME */`, never `#pragma once`. The copyright header comes first, above the guard.
 
 ## Types and literals
 
-Never use a plain C type name (`int`, `long`, `char`, `float`, `double`, `bool`, `size_t`) in a declaration when an alias exists in [`MAREACTypes.h`](../../../lib/include/marea/MAREACTypes.h). That file is the one list of aliases; this skill does not copy it. The families are: `MAREA_Boolean`, `MAREA_Sinteger<N>` and `MAREA_Uinteger<N>` (also `Least` and `Fast`), `MAREA_Byte`, `MAREA_Word`, `MAREA_DoubleWord`, `MAREA_IntegerSize`, `MAREA_Float32/64/80`, `MAREA_FloatSize`, `MAREA_Null` and `MAREA_Character8/Wide/16/32`.
+Never use a plain C type name (`int`, `long`, `char`, `float`, `double`, `bool`, `size_t`) in a declaration when an alias exists in [`MAREACTypes.h`](../../../lib/include/marea/base/MAREACTypes.h). That file is the one list of aliases; this skill does not copy it. The families are: `MAREA_Boolean`, `MAREA_Sinteger<N>` and `MAREA_Uinteger<N>` (also `Least` and `Fast`), `MAREA_Byte`, `MAREA_Word`, `MAREA_DoubleWord`, `MAREA_IntegerSize`, `MAREA_Float32/64/80`, `MAREA_FloatSize`, `MAREA_Null` and `MAREA_Character8/Wide/16/32`.
 
 - **Literals:** `MAREA_SINTEGER_<N>(v)`, `MAREA_UINTEGER_<N>(v)`, `MAREA_FLOAT_<N>(v)`, `MAREA_INTEGER_SIZE(v)`, `MAREA_HEXADECIMAL(FF)`, `MAREA_BINARY(1010)`, `MAREA_BYTE(FF)`, `MAREA_CHARACTER_8/WIDE/16/32(text)`.
 - **Limits:** `MAREA_SINTEGER_<N>_MAXIMUM` / `_MINIMUM`, and the same for the other families.
@@ -60,7 +60,7 @@ Never use a plain C type name (`int`, `long`, `char`, `float`, `double`, `bool`,
 - **Printf-style formats:** `MAREA_PRINT_*` macros (for example `MAREA_PRINT_DECIMAL_SINTEGER_32`), never raw `PRId32`. Library code does not print, so this applies to tests and tools only.
 - **Initializers:** C11 only. Use `=` for scalars and designated initializers `{ .field = v }` for aggregates. A compound literal `(T){ 0 }` zeroes an object. Brace-init `T x{ v }`, value-init `T{}` and member default initializers are C++ and forbidden. Never initialize a struct positionally: the field order is a size order, not an API order.
 
-## Macros that exist (`marea/MAREAMacros.h`)
+## Macros that exist (`marea/base/MAREAMacros.h`)
 
 Never use a raw keyword or compiler built-in when a `MAREA_` macro for it exists.
 
@@ -72,7 +72,7 @@ Never use a raw keyword or compiler built-in when a `MAREA_` macro for it exists
 - **Aliasing:** `MAREA_RESTRICT`, see "restrict" below.
 - **Thread-local:** `MAREA_THREAD_LOCAL`. A stage has no global state, so this is for tests and tools.
 - **Warnings:** `MAREA_BEGIN_IGNORE_PRAGMA_PACK`, `MAREA_BEGIN_IGNORE_UNUSED_AND_INIT_WARNINGS`, closed by `MAREA_END_IGNORE_PRAGMA`.
-- **Misc:** `MAREA_IGNORE(expr)`, `MAREA_ARRAY_SIZE(arr)`, `MAREA_STRINGIFY(x)`, `MAREA_CONCATENATE(x,y)`, `MAREA_BUILD_DEBUG` (0 or 1). `MAREA_SHORT_LIFE_BLOCK` is in `marea/MAREACTypes.h`.
+- **Misc:** `MAREA_IGNORE(expr)`, `MAREA_ARRAY_SIZE(arr)`, `MAREA_STRINGIFY(x)`, `MAREA_CONCATENATE(x,y)`, `MAREA_BUILD_DEBUG` (0 or 1). `MAREA_SHORT_LIFE_BLOCK` is in `marea/base/MAREACTypes.h`.
 
 Not in this repo yet: cast macros (use a plain C cast), `MAREA_CONSTEXPR`, `MAREA_NOEXCEPT`, `MAREA_SPECIALIZATION_INLINE`, `MAREA_EXTERN_MAIN`, platform macros `MAREA_PLATFORM_*`, and every `SETTING_*` source: the headers test `SETTING_BUILD_DEBUG`, `SETTING_USE_STRUCTS_PACKED` and `SETTING_USE_SHORT_LIFE_BLOCK`, but nothing defines them yet, so the default is off. Raw platform defines (`_WIN32`, `__linux__`) stay inside `MAREAMacros.h` until `MAREA_PLATFORM_*` exists.
 
@@ -135,7 +135,7 @@ Every struct a public header opens has a layout that the compiler does not choos
 
 1. **Fields in descending size.** 64-bit scalars first, then 4-, 2- and 1-byte fields. A pointer is 4 bytes on 32-bit, so put a 64-bit scalar before a pointer. Fields of the same size keep their logical order.
 2. **No implicit padding.** Only the tail needs padding, and it is one array field named `padding`: `MAREA_Uinteger8 padding[3];`. Never several one-slot padding fields.
-3. **Pointer width.** When the tail depends on the pointer width, declare it with `MAREA_PADDING(bytes64, bytes32)`, `MAREA_PADDING_64(bytes)` or `MAREA_PADDING_32(bytes)` (in `marea/MAREACTypes.h`).
+3. **Pointer width.** When the tail depends on the pointer width, declare it with `MAREA_PADDING(bytes64, bytes32)`, `MAREA_PADDING_64(bytes)` or `MAREA_PADDING_32(bytes)` (in `marea/base/MAREACTypes.h`).
 4. **Explicit alignment.** `typedef struct MAREA_ALIGNED(N) Name`, N the largest member alignment (8 for a struct with a pointer or a 64-bit scalar). Never rely on implicit alignment, and never add a larger N for style alone. `MAREA_SourcePosition` is the model.
 5. **Verified.** Each opened struct has a test that checks `sizeof` and the `offsetof` of every field with plain GoogleTest assertions. A layout helper (`MAREA_ExpectExplicitLayout`, `MAREALayout.hpp`) is not in this repo yet.
 6. **Opaque types are exempt** (no visible layout), but their body follows the same rules.

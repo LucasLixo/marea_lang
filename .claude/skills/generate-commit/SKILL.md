@@ -50,7 +50,7 @@ Name the paths of one theme in each `commit` call. The command commits exactly t
 Run from the root of the checkout or worktree that holds the change. The message comes from a quoted heredoc: `<<'EOF'` stops the shell from expanding `$`, backticks and `!`. A blank line separates subject from body.
 
 ```bash
-lua tools/marea-ship/main.lua commit --bump build lib/include/marea/base/MAREADiagnostic.h tests/source/marea/base/MAREADiagnostic.cpp <<'EOF'
+lua tools/marea-ship/main.lua commit --bump build lib/include/marea/base/MAREADiagnostic.h tests/source/base/MAREADiagnostic.cpp <<'EOF'
 Add an accessor for the severity of a diagnostic and cover it with a test
 
 A consumer of the opaque diagnostic could not read the severity without opening the
