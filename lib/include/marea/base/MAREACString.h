@@ -16,8 +16,9 @@ MAREA_BEGIN_EXTERN_C
      * struct is open for the same reason MAREA_HostContext is open - a host-registered C function that
      * borrows a string needs the concrete layout to read and write it directly. A zero-initialized value
      * ({ 0 }) is the valid empty string: data is null, lengthInBytes and capacityInBytes are both zero.
-     * The byte buffer belongs to exactly one MAREA_String at a time at the C level; a memcpy of the
-     * struct never aliases another string's storage once either is mutated.
+     * The byte buffer belongs to one MAREA_String at a time. A memcpy or an assignment of the struct
+     * copies the pointer, not the bytes, so both values share the buffer: only one of them may change or
+     * free it, and a grow or a free through that one leaves the other with a pointer that is not valid.
      */
     typedef struct MAREA_ALIGNED(8) MAREA_String
     {
