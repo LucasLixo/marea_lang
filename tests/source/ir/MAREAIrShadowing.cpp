@@ -101,7 +101,7 @@ TEST(MAREAIrShadowing, LoopBindersThatRepeatANameAreRenamedWithTheirReads)
 
     EXPECT_NE(RENDERED.find("(LOCAL_DECLARATION t :sinteger32 (IDENTIFIER $shadow0_i))"), std::string::npos) << RENDERED;
 
-std::size_t outerReads{ 0 };
+    std::size_t outerReads{ 0 };
 
     for (std::size_t at{ RENDERED.find("(IDENTIFIER i)") }; at != std::string::npos; at = RENDERED.find("(IDENTIFIER i)", at + 1)) {
         ++outerReads;
