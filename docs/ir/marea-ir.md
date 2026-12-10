@@ -140,7 +140,9 @@ operands). The kinds are: `MODULE`, `CONSTANT_DECLARATION`,
 `BINARY_EXPRESSION`, `UNARY_EXPRESSION`, `MEMBER_ACCESS`, `INDEX_ACCESS`, `CALL_EXPRESSION`,
 `ARGUMENT_LIST`, `LITERAL_VALUE`, `FIELD_ENTRY`, `INDEX_ENTRY`, `VALUE_ENTRY`, `QUALIFIED_NAME`,
 `UNREACHABLE_STATEMENT`, `FORK_JOIN_BLOCK`, `PARTITION_STATEMENT`, `WITH_STATEMENT`, `FOR_EACH_STATEMENT`,
-`TYPE_NAME`, `BUILTIN_NAME`, `CHARACTER_LITERAL` (the text is the literal as written, with its single quotes),
+`TYPE_NAME`, `BUILTIN_NAME`, `CHARACTER_LITERAL` (the text is the literal as written, with its single quotes; a
+`STRING_LITERAL` also keeps its double quotes and its escapes as written, and a backend decodes them into the bytes of
+the slice, see Layout table),
 `CONSTRUCT_CALL` and `DESTROY_CALL` (see Construct and destroy lowering). The kinds from `UNREACHABLE_STATEMENT` on come
 after every older kind, so no value of an older kind moved. One value is retired: the one right after `CHARACTER_LITERAL`, which was `ZERO_VALUE`
 (see Zero-default creation). It is not an enumerator any more, and no value moved to fill it: `CONSTRUCT_CALL` is
