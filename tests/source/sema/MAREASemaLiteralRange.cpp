@@ -26,6 +26,27 @@ namespace
 
         return fixture.MAREA_semaCodes();
     }
+
+    std::vector<std::string> MAREA_messagesOf(const std::string &program)
+    {
+        MAREA_SemaFixture fixture([](const std::string &, const MAREA_AstNode **) { return MAREA_SEMA_IMPORT_RESULT_EXTERNAL; });
+
+        if (fixture.MAREA_sema(program) != MAREA_SEMA_EXCEPT_SUCCESS) {
+            return { "<sema failed>" };
+        }
+
+        std::vector<std::string> messages;
+
+        for (MAREA_IntegerSize index = 0; index < MAREA_DiagnosticSinkGetCount(fixture.parser.lexer.sink); ++index) {
+            const MAREA_Diagnostic *diagnostic{ nullptr };
+
+            if (MAREA_DiagnosticSinkGetAt(fixture.parser.lexer.sink, index, &diagnostic) == MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) {
+                messages.emplace_back(MAREA_DiagnosticGetMessage(diagnostic));
+            }
+        }
+
+        return messages;
+    }
 } // namespace
 
 TEST(MAREASemaLiteralRange, CodeIs3033)
@@ -125,4 +146,11 @@ TEST(MAREASemaLiteralRange, AFieldWithAnAttributeIsCheckedAgainstItsType)
     EXPECT_EQ(MAREA_codesOf("structure Pixel #[align = 8] alpha: uinteger8; end function f(): Pixel return Pixel{ alpha = 256 }; end"), Codes{ OUT_OF_RANGE }) << "A field with an attribute must raise.";
 
     EXPECT_EQ(MAREA_codesOf("structure Pixel #[align = 8] alpha: uinteger8; end function f(): Pixel return Pixel{ alpha = 255 }; end"), Codes{}) << "A value that fits a field with an attribute must raise nothing.";
+}
+
+TEST(MAREASemaLiteralRange, ANegativeLiteralWithNoKnownTypeNamesTheSignedRange)
+{
+    GTEST_COUT << "Validating that a negative literal with no known integer type names the sinteger64 range it is checked against." << std::endl;
+
+    EXPECT_EQ(MAREA_messagesOf("namespace main; enum E red; end function f() local x: E = -9223372036854775809; end"), std::vector<std::string>{ "integer literal is out of range for the type 'sinteger64'" }) << "The message must name sinteger64.";
 }
