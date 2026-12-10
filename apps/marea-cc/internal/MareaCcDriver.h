@@ -75,6 +75,14 @@ MAREA_BEGIN_EXTERN_C
     MAREA_Boolean MareaCcDriverDetectCompiler(char **outPath);
 
     /**
+     * @brief Runs a C compiler command through the shell and reports a failure to errorStream.
+     * @param command The whole command. Null means it could not be built, which is out of memory.
+     * @param errorStream Stream that receives the message of a failure. Must not be null.
+     * @return MAREA_BOOLEAN_TRUE when the command ran and exited with 0, MAREA_BOOLEAN_FALSE otherwise.
+     */
+    MAREA_Boolean MareaCcDriverRunCommand(const char *command, FILE *errorStream);
+
+    /**
      * @brief Lists every name=value pair of settings to outStream, one per line - the same close,
      * honest approximation MareaBcDriverListSettings documents.
      * @param settings Settings to list.

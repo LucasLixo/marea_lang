@@ -152,6 +152,29 @@ TEST(MareaCcDriver, GenerateCAcceptsARequireOfAShippedLibrary)
     std::filesystem::current_path(previousDirectory);
 }
 
+TEST(MareaCcDriver, RunCommandReportsOutOfMemoryForAMissingCommand)
+{
+    GTEST_COUT << "Validating a command that could not be built is out of memory, not a compiler exit code." << std::endl;
+
+    std::FILE *errorStream{ std::tmpfile() };
+
+    ASSERT_NE(errorStream, nullptr) << "The error stream of the test must open.";
+
+    EXPECT_FALSE(MareaCcDriverRunCommand(nullptr, errorStream)) << "A missing command must fail.";
+
+    char buffer[256]{};
+
+    std::rewind(errorStream);
+
+    const bool READ{ std::fgets(buffer, sizeof(buffer), errorStream) != nullptr };
+
+    std::fclose(errorStream);
+
+    ASSERT_TRUE(READ) << "The failure must print a message.";
+
+    EXPECT_STREQ(buffer, "error: out of memory\n") << "The message must say out of memory.";
+}
+
 #if defined(__linux__)
 TEST_F(MareaCcDriverExamplesTest, CompileFailsWhenTheTemporaryFileCannotBeWritten)
 {
