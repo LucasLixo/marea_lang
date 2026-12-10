@@ -29,12 +29,17 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerIdentifier(MAREA_IrContext *contex
     const MAREA_Character8 *original = MAREA_NULLPTR;
     MAREA_IntegerSize length = MAREA_INTEGER_SIZE(0);
 
+    const MAREA_Character8 *replaced = MAREA_AstNodeGetText(ast);
+    MAREA_IntegerSize replacedLength = MAREA_AstNodeGetTextLength(ast);
+
+    MAREA_IrReplaceSelf(context, &replaced, &replacedLength);
+
     if ((local != MAREA_NULLPTR) && (local->name != MAREA_NULLPTR)) {
         node->text = local->name;
         node->textLength = (MAREA_Uinteger32)local->nameLength;
-    } else if ((context->selfName != MAREA_NULLPTR) && (MAREA_AstNodeGetTextLength(ast) == strlen("Self")) && (memcmp(MAREA_AstNodeGetText(ast), "Self", strlen("Self")) == 0)) {
-        node->text = context->selfName;
-        node->textLength = (MAREA_Uinteger32)context->selfLength;
+    } else if (replaced != MAREA_AstNodeGetText(ast)) {
+        node->text = replaced;
+        node->textLength = (MAREA_Uinteger32)replacedLength;
     } else if (MAREA_IrAliasValue(context, MAREA_AstNodeGetText(ast), MAREA_AstNodeGetTextLength(ast), MAREA_AstNodeGetPosition(ast).offset, &original, &length) == MAREA_BOOLEAN_TRUE) {
         result = MAREA_IrNodeSetQualifiedText(context, node, MAREA_NULLPTR, MAREA_INTEGER_SIZE(0), original, length);
 
@@ -124,14 +129,20 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_RaiseGeneric(MAREA_IrContext *context, 
     return MAREA_IrRaise(context, MAREA_IR_DIAGNOSTIC_CODE_UNINSTANTIATED_GENERIC, MAREA_SemaTypedNodeGetAstNode(typed), message, MAREA_NULLPTR, MAREA_INTEGER_SIZE(0));
 }
 
-// INFO: true when two AST nodes carry the same text, used to match a callee identifier against a declared name.
-static MAREA_Boolean MAREA_CALL MAREA_G_SameText(const MAREA_AstNode *left, const MAREA_AstNode *right)
+// INFO: true when an AST node carries a given text.
+static MAREA_Boolean MAREA_CALL MAREA_G_HasText(const MAREA_AstNode *node, const MAREA_Character8 *text, MAREA_IntegerSize length)
 {
-    if (MAREA_AstNodeGetTextLength(left) != MAREA_AstNodeGetTextLength(right)) {
+    if (MAREA_AstNodeGetTextLength(node) != length) {
         return MAREA_BOOLEAN_FALSE;
     }
 
-    return (memcmp(MAREA_AstNodeGetText(left), MAREA_AstNodeGetText(right), MAREA_AstNodeGetTextLength(left)) == 0) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    return (memcmp(MAREA_AstNodeGetText(node), text, length) == 0) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+}
+
+// INFO: true when two AST nodes carry the same text, used to match a callee identifier against a declared name.
+static MAREA_Boolean MAREA_CALL MAREA_G_SameText(const MAREA_AstNode *left, const MAREA_AstNode *right)
+{
+    return MAREA_G_HasText(right, MAREA_AstNodeGetText(left), MAREA_AstNodeGetTextLength(left));
 }
 
 // INFO: a bare callee fills a default only for a plain function of the same unit, the same limit the built-in lookup already has. A callee through a member access is looked up by MAREA_G_FindMemberFunction.
@@ -528,9 +539,7 @@ static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindTypeOfUnit(const MAREA_
 
         const MAREA_SemaTypedNode *name = MAREA_IrTypedFindChild(item, MAREA_AST_KIND_IDENTIFIER);
 
-        const MAREA_AstNode *nameAst = (name != MAREA_NULLPTR) ? MAREA_SemaTypedNodeGetAstNode(name) : MAREA_NULLPTR;
-
-        if ((nameAst != MAREA_NULLPTR) && (MAREA_AstNodeGetTextLength(nameAst) == calleeLength) && (memcmp(MAREA_AstNodeGetText(nameAst), calleeText, calleeLength) == 0)) {
+        if ((name != MAREA_NULLPTR) && (MAREA_G_HasText(MAREA_SemaTypedNodeGetAstNode(name), calleeText, calleeLength) == MAREA_BOOLEAN_TRUE)) {
             return item;
         }
     }
