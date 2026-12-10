@@ -1915,6 +1915,90 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckRange(MAREA_SemaContext *context
     return MAREA_SEMA_EXCEPT_SUCCESS;
 }
 
+#define MAREA_G_DEFAULT_WALK_LIMIT MAREA_INTEGER_SIZE(256)
+
+// INFO: the function of the file that a bare callee names, or null. A local of the same name hides the function.
+static const MAREA_AstNode *MAREA_CALL MAREA_G_DefaultCallee(const MAREA_SemaContext *context, const MAREA_AstNode *call)
+{
+    const MAREA_AstNode *callee = MAREA_SemaUnparenthesize(MAREA_SemaChildAt(call, 0));
+
+    if ((MAREA_G_IsKind(callee, MAREA_AST_KIND_IDENTIFIER) == MAREA_BOOLEAN_FALSE) || (MAREA_G_FindLocal(context, callee) != MAREA_NULLPTR)) {
+        return MAREA_NULLPTR;
+    }
+
+    return MAREA_G_FindDeclaration(context, callee, MAREA_AST_KIND_FUNCTION_DECLARATION);
+}
+
+// INFO: a call that leaves a parameter out fills its default, so the walk goes on into that default. The walk is an explicit stack with a fixed limit, and a value too large for it is accepted.
+static MAREA_Boolean MAREA_CALL MAREA_G_DefaultCallsBack(const MAREA_SemaContext *context, const MAREA_AstNode *function, const MAREA_AstNode *value)
+{
+    const MAREA_AstNode *pending[MAREA_G_DEFAULT_WALK_LIMIT];
+
+    const MAREA_AstNode *expanded[MAREA_G_DEFAULT_WALK_LIMIT];
+
+    MAREA_IntegerSize pendingCount = 0;
+
+    MAREA_IntegerSize expandedCount = 0;
+
+    pending[pendingCount++] = value;
+
+    while (pendingCount > 0) {
+        const MAREA_AstNode *node = pending[--pendingCount];
+
+        if (node == MAREA_NULLPTR) {
+            continue;
+        }
+
+        const MAREA_AstNode *callee = (MAREA_AstNodeGetKind(node) == MAREA_AST_KIND_CALL_EXPRESSION) ? MAREA_G_DefaultCallee(context, node) : MAREA_NULLPTR;
+
+        const MAREA_AstNode *parameters = (callee != MAREA_NULLPTR) ? MAREA_G_FindChild(callee, MAREA_AST_KIND_PARAMETER_LIST) : MAREA_NULLPTR;
+
+        const MAREA_AstNode *arguments = (parameters != MAREA_NULLPTR) ? MAREA_G_FindChild(node, MAREA_AST_KIND_ARGUMENT_LIST) : MAREA_NULLPTR;
+
+        const MAREA_IntegerSize GIVEN = (arguments != MAREA_NULLPTR) ? MAREA_AstNodeGetChildCount(arguments) : MAREA_INTEGER_SIZE(0);
+
+        if ((parameters != MAREA_NULLPTR) && (GIVEN < MAREA_AstNodeGetChildCount(parameters))) {
+            if (callee == function) {
+                return MAREA_BOOLEAN_TRUE;
+            }
+
+            MAREA_Boolean seen = MAREA_BOOLEAN_FALSE;
+
+            for (MAREA_IntegerSize index = 0; index < expandedCount; ++index) {
+                seen = (expanded[index] == callee) ? MAREA_BOOLEAN_TRUE : seen;
+            }
+
+            if ((seen == MAREA_BOOLEAN_FALSE) && (expandedCount < MAREA_G_DEFAULT_WALK_LIMIT)) {
+                expanded[expandedCount++] = callee;
+
+                for (MAREA_IntegerSize index = GIVEN; index < MAREA_AstNodeGetChildCount(parameters); ++index) {
+                    const MAREA_AstNode *parameter = MAREA_SemaChildAt(parameters, index);
+
+                    if ((MAREA_G_IsKind(parameter, MAREA_AST_KIND_PARAMETER) == MAREA_BOOLEAN_FALSE) || (MAREA_SemaParameterHasDefault(parameter) == MAREA_BOOLEAN_FALSE)) {
+                        continue;
+                    }
+
+                    if (pendingCount == MAREA_G_DEFAULT_WALK_LIMIT) {
+                        return MAREA_BOOLEAN_FALSE;
+                    }
+
+                    pending[pendingCount++] = MAREA_SemaChildAt(parameter, 2);
+                }
+            }
+        }
+
+        for (MAREA_IntegerSize index = 0; index < MAREA_AstNodeGetChildCount(node); ++index) {
+            if (pendingCount == MAREA_G_DEFAULT_WALK_LIMIT) {
+                return MAREA_BOOLEAN_FALSE;
+            }
+
+            pending[pendingCount++] = MAREA_SemaChildAt(node, index);
+        }
+    }
+
+    return MAREA_BOOLEAN_FALSE;
+}
+
 MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckExpressions(MAREA_SemaContext *context, const MAREA_AstNode *node)
 {
     if ((context == MAREA_NULLPTR) || (node == MAREA_NULLPTR)) {
@@ -1967,7 +2051,19 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckExpressions(MAREA_SemaContext *contex
 
         const MAREA_SemaExcept fitResult = MAREA_SemaCheckExpressionFit(context, MAREA_SemaChildAt(node, 1), MAREA_SemaChildAt(node, 2));
 
-        return (fitResult != MAREA_SEMA_EXCEPT_SUCCESS) ? fitResult : MAREA_SemaCheckLiteralRange(context, MAREA_SemaChildAt(node, 1), MAREA_SemaChildAt(node, 2));
+        if (fitResult != MAREA_SEMA_EXCEPT_SUCCESS) {
+            return fitResult;
+        }
+
+        const MAREA_SemaExcept rangeResult = MAREA_SemaCheckLiteralRange(context, MAREA_SemaChildAt(node, 1), MAREA_SemaChildAt(node, 2));
+
+        if ((rangeResult != MAREA_SEMA_EXCEPT_SUCCESS) || (context->function == MAREA_NULLPTR) || (MAREA_G_DefaultCallsBack(context, context->function, MAREA_SemaChildAt(node, 2)) == MAREA_BOOLEAN_FALSE)) {
+            return rangeResult;
+        }
+
+        const MAREA_AstNode *name = MAREA_SemaChildAt(node, 0);
+
+        return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_RECURSIVE_PARAMETER_DEFAULT, MAREA_AstNodeGetPosition(MAREA_SemaChildAt(node, 2)), "a default value fills itself again through a call:", MAREA_AstNodeGetText(name), MAREA_AstNodeGetTextLength(name));
     }
     case MAREA_AST_KIND_PARAMETER_LIST:
     {

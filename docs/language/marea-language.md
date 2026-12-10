@@ -622,6 +622,7 @@ Function declaration and call, parameters and defaults, the result and `return v
 | L-FUNCTIONS-071 | a call of a value that is not a function | 3011 @11 |
 | L-FUNCTIONS-072 | a non-boolean value as the result of a boolean function | 3011 @10 |
 | L-FUNCTIONS-073 | a condition of an integer type in an if | 3043 @10 |
+| L-FUNCTIONS-074 | A default value calls its own function with no argument | 3093 @8 |
 
 ## Types and control flow
 
@@ -1550,7 +1551,7 @@ The files on disk, per area and class. `CountsTableEqualsTheFilesOnDisk` fails w
 | bindings | 33 | 84 | 0 |
 | coverage | 0 | 2 | 0 |
 | examples | 20 | 0 | 0 |
-| functions | 19 | 54 | 0 |
+| functions | 19 | 55 | 0 |
 | interop | 18 | 38 | 0 |
 | math | 10 | 2 | 0 |
 | memory | 18 | 23 | 0 |
@@ -1561,7 +1562,7 @@ The files on disk, per area and class. `CountsTableEqualsTheFilesOnDisk` fails w
 | tuple | 8 | 17 | 0 |
 | types | 62 | 156 | 0 |
 | vector | 13 | 14 | 1 |
-| total | 327 | 666 | 2 |
+| total | 327 | 667 | 2 |
 
 ## Parity
 

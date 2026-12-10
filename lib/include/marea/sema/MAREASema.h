@@ -131,6 +131,8 @@ MAREA_BEGIN_EXTERN_C
         MAREA_SEMA_DIAGNOSTIC_CODE_UNDECLARED_OPERATOR = MAREA_UINTEGER_32(3091),
         // INFO: a move out of a read-only borrow parameter or out of a file constant, which has no value to give away (issue #200).
         MAREA_SEMA_DIAGNOSTIC_CODE_MOVE_OUT_OF_BORROW_OR_CONSTANT = MAREA_UINTEGER_32(3092),
+        // INFO: a parameter default whose call leaves a default out and so fills the same default again, which the ir would expand with no end.
+        MAREA_SEMA_DIAGNOSTIC_CODE_RECURSIVE_PARAMETER_DEFAULT = MAREA_UINTEGER_32(3093),
     } MAREA_SemaDiagnosticCode;
 
     /**

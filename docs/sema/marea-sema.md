@@ -491,7 +491,12 @@ count is `ARGUMENT_COUNT_MISMATCH` (3010). A callee in parentheses is the callee
 `((f))(a)` get every check of `f(a)`, the argument count and type and the borrow rules 3019 and 3069. Each default is checked like a local initializer: a name in it must
 be declared (`UNDECLARED_NAME`) and it must fit the parameter type (`TYPE_MISMATCH`). A defaulted parameter
 that has a required parameter after it is `DEFAULT_PARAMETER_BEFORE_REQUIRED` (3030), once per defaulted
-parameter. Sema keeps the default in the tree; it does not copy it into a call.
+parameter. Sema keeps the default in the tree; it does not copy it into a call. A default that calls a function of
+the file by a bare name and leaves a parameter out fills that parameter's default too, so a default that leads back to
+its own function, directly (`function f(a: sinteger32 = f())`) or through the defaults of other functions, would be
+filled with no end: `RECURSIVE_PARAMETER_DEFAULT` (3093), at the default. A call that gives every argument fills no
+default, so `f(a: sinteger32 = f(1))` is accepted. The walk follows only a bare callee name, and it accepts a default
+too large for its fixed stack of 256 nodes.
 
 **Construct and destroy.** A function with `#[operator = "construct"]` or `#[operator = "destroy"]` stands only
 in an `implementation` that has no generic parameter, of a structure or an enum that the file declares (a type
@@ -1468,6 +1473,7 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 | 3090 | `NOT_ITERABLE` | `for each value in pair do` when `pair` is a tuple |
 | 3091 | `UNDECLARED_OPERATOR` | `a - 1` on a structure `Point` whose implementations declare no `#[operator = "-"]` function, `a[0]` on one that declares no `#[operator = "[]"]` function |
 | 3092 | `MOVE_OUT_OF_BORROW_OR_CONSTANT` | `function f(p: Point) local q: Point = move p; end`, `return move p;`, `move p.inner` with a read-only `p`, `local q: Point = move ORIGIN;` or `move ORIGIN.inner` for a file constant, at the `move` |
+| 3093 | `RECURSIVE_PARAMETER_DEFAULT` | `function f(a: sinteger32 = f()) end`, `function f(a: sinteger32, b: sinteger32 = f(1)) end`, or `f(a = g())` and `g(b = f())`, at the default |
 
 ## Gaps
 
