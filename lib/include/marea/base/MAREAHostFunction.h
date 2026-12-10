@@ -17,6 +17,7 @@ MAREA_BEGIN_EXTERN_C
      * of this shape for a typed C function; nothing else needs to write one. context gives the allocator hooks and
      * the trap of the call. arguments holds one pointer for each parameter of the language function, in order. For
      * a borrowed value (a structure) it points at the bytes of the value itself, with the layout of the structure.
+     * For a string it points at 16 bytes: the address of the text in the first 8 and the length in bytes in the next 8.
      * For a scalar it points at 8 bytes in the register form: an integer sign extended or zero extended to 64 bits,
      * a float32 or a float64 as a float64, a boolean as the 64-bit integer 0 or 1. result points at the storage of
      * the result: 8 zeroed bytes in the register form for a scalar result, or the zeroed bytes of the structure for
@@ -167,6 +168,43 @@ MAREA_BEGIN_EXTERN_C
     }
 
     /**
+     * @brief A string argument: an immutable slice of text that the module holds. The bytes are not
+     * NUL-terminated for the function and can hold a NUL; length gives their count. data is null only when
+     * length is zero. The text is valid only for the time of the call: the function must not change it or keep
+     * the pointer.
+     */
+    typedef struct MAREA_HostString
+    {
+        const MAREA_Character8 *data;
+        MAREA_IntegerSize length;
+    } MAREA_HostString;
+
+    /**
+     * @brief The C type of the string of the language. A string is a parameter only: there is no
+     * MAREA_HostWrite_string, so MAREA_HOST_RETURNS(string) does not compile.
+     */
+    typedef MAREA_HostString MAREA_HostType_string;
+
+    /**
+     * @brief Reads a string argument from its 16 bytes: the address of the text, then the length, each 64 bits.
+     * For the code that MAREA_HOST_FUNCTION makes.
+     * @param slot The 16 bytes of the argument. Must not be null.
+     * @return The slice.
+     */
+    MAREA_FORCE_INLINE MAREA_HostString MAREA_CALL MAREA_HostRead_string(const MAREA_Null slot)
+    {
+        MAREA_Uinteger64 words[2] = { MAREA_UINTEGER_64(0), MAREA_UINTEGER_64(0) };
+        MAREA_HostString value;
+
+        memcpy(words, slot, sizeof(words));
+        memcpy(&value.data, &words[0], sizeof(value.data));
+
+        value.length = (MAREA_IntegerSize)words[1];
+
+        return value;
+    }
+
+    /**
      * @brief The most parameters of the language function that a binding takes: the parameter limit of the vm. The
      * context is not one of them.
      */
@@ -176,8 +214,8 @@ MAREA_BEGIN_EXTERN_C
 
     /**
      * @brief A parameter of MAREA_HOST_FUNCTION: a primitive by value. scalar is the language name: boolean,
-     * sinteger8 to sinteger64, uinteger8 to uinteger64, float32, float64 or character. The C parameter has the type
-     * of that name (MAREA_Boolean, MAREA_Sinteger8, ... MAREA_Float64, MAREA_Character8).
+     * sinteger8 to sinteger64, uinteger8 to uinteger64, float32, float64, character or string. The C parameter has
+     * the type of that name (MAREA_Boolean, MAREA_Sinteger8, ... MAREA_Float64, MAREA_Character8, MAREA_HostString).
      */
     #if !defined(MAREA_HOST_VALUE)
         #define MAREA_HOST_VALUE(scalar) (mareaValue, scalar)

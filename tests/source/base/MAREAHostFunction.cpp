@@ -95,6 +95,17 @@ namespace
 
     MAREA_HOST_FUNCTION(MAREA_norm, MAREA_HOST_RETURNS(sinteger64), MAREA_HOST_BORROW(MAREA_HostPoint));
 
+    MAREA_Sinteger64 MAREA_measure(MAREA_HostString text, MAREA_Sinteger32 index)
+    {
+        if (text.length == 0) {
+            return (text.data == nullptr) ? -1 : -2;
+        }
+
+        return (static_cast<MAREA_Sinteger64>(text.length) * 1000) + static_cast<MAREA_Uinteger8>(text.data[index]);
+    }
+
+    MAREA_HOST_FUNCTION(MAREA_measure, MAREA_HOST_RETURNS(sinteger64), MAREA_HOST_VALUE(string), MAREA_HOST_VALUE(sinteger32));
+
     MAREA_Uinteger64 MAREA_next(MAREA_HostContext *context, MAREA_Uinteger64 value)
     {
         marea_g_context = context;
@@ -257,6 +268,8 @@ static void grow(MAREA_HostContext *context, Pair *value)
 MAREA_HOST_FUNCTION(grow, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_CONTEXT, MAREA_HOST_BORROW_MUTABLE(Pair));
 static void idle(void) { }
 MAREA_HOST_FUNCTION(idle, MAREA_HOST_RETURNS_NOTHING);
+static MAREA_Uinteger64 size(MAREA_HostString text) { return (MAREA_Uinteger64)text.length; }
+MAREA_HOST_FUNCTION(size, MAREA_HOST_RETURNS(uinteger64), MAREA_HOST_VALUE(string));
 static MAREA_Float64 half(void) { return 0.5; }
 MAREA_HOST_FUNCTION(half, MAREA_HOST_RETURNS(float64));
 static void origin(Pair *outPoint) { outPoint->x = 0; outPoint->y = 0; }
@@ -287,7 +300,8 @@ MAREA_TypeRegistryExcept bind(MAREA_TypeRegistry *registry)
         const char *message;
     };
 
-    const std::array<MAREA_WrongBinding, 9> MAREA_WRONG_BINDINGS{ {
+    const std::array<MAREA_WrongBinding, 10> MAREA_WRONG_BINDINGS{ {
+        { "static MAREA_HostString f(void) { MAREA_HostString s = { MAREA_NULLPTR, 0 }; return s; } MAREA_HOST_FUNCTION(f, MAREA_HOST_RETURNS(string));", "MAREA_HostWrite_string" },
         { "static MAREA_Sinteger32 f(MAREA_Sinteger64 a) { return (MAREA_Sinteger32)a; } MAREA_HOST_FUNCTION(f, MAREA_HOST_RETURNS(sinteger32), MAREA_HOST_VALUE(sinteger32));", "does not match its description" },
         { "static void f(Pair *a) { a->x = 0; } MAREA_HOST_FUNCTION(f, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_BORROW(Pair));", "does not match its description" },
         { "static void f(const Pair *a) { MAREA_IGNORE(a); } MAREA_HOST_FUNCTION(f, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_BORROW_MUTABLE(Pair));", "does not match its description" },
@@ -356,6 +370,35 @@ TEST(MAREAHostFunction, HostFunctionWrapperPassesBorrowsAndAStructureResult)
     call.MAREA_call(MAREA_HOST_WRAPPER(MAREA_norm), &call.result);
 
     EXPECT_EQ(call.result, 40U) << "6 * 6 + 2 * 2.";
+}
+
+TEST(MAREAHostFunction, HostFunctionWrapperReadsAStringFromItsSixteenBytes)
+{
+    GTEST_COUT << "Validating a string argument is read from the address and the length of its 16 bytes, and the zero string has no address." << std::endl;
+
+    MAREA_HostCallFixture call;
+
+    static const char TEXT[] = "a\0bc";
+
+    std::array<std::uint64_t, 2> slice{ 0, 4 };
+
+    const char *data{ TEXT };
+
+    std::memcpy(slice.data(), &data, sizeof(data));
+
+    call.arguments[0] = slice.data();
+
+    call.slots[1] = 3;
+
+    call.MAREA_call(MAREA_HOST_WRAPPER(MAREA_measure), &call.result);
+
+    EXPECT_EQ(static_cast<std::int64_t>(call.result), 4000 + 'c') << "The length is 4 and byte 3 is read past the NUL.";
+
+    slice = { 0, 0 };
+
+    call.MAREA_call(MAREA_HOST_WRAPPER(MAREA_measure), &call.result);
+
+    EXPECT_EQ(static_cast<std::int64_t>(call.result), -1) << "The zero string has no address and no length.";
 }
 
 TEST(MAREAHostFunction, HostFunctionWrapperTakesNoParameterAndGivesEveryKindOfResult)

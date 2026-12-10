@@ -107,6 +107,17 @@ extern "C" {
         MAREA_hostLog().push_back(value);
     }
 
+    inline MAREA_Sinteger32 MAREA_testHostText(MAREA_HostString text)
+    {
+        MAREA_hostLog().push_back((text.data == nullptr) ? -1 : 0);
+
+        for (MAREA_IntegerSize index{ 0 }; index < text.length; ++index) {
+            MAREA_hostLog().push_back(static_cast<MAREA_Uinteger8>(text.data[index]));
+        }
+
+        return static_cast<MAREA_Sinteger32>(text.length);
+    }
+
     inline MAREA_Sinteger32 MAREA_testHostTwice(MAREA_Sinteger32 value)
     {
         return value * 2;
@@ -176,6 +187,8 @@ MAREA_HOST_FUNCTION(MAREA_testHostShift, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_
 MAREA_HOST_FUNCTION(MAREA_testHostAddress, MAREA_HOST_RETURNS(uinteger64), MAREA_HOST_BORROW(MAREA_HostPair));
 MAREA_HOST_FUNCTION(MAREA_testHostRecord, MAREA_HOST_RETURNS_NOTHING, MAREA_HOST_VALUE(sinteger32));
 MAREA_HOST_FUNCTION(MAREA_testHostTwice, MAREA_HOST_RETURNS(sinteger32), MAREA_HOST_VALUE(sinteger32));
+
+MAREA_HOST_FUNCTION(MAREA_testHostText, MAREA_HOST_RETURNS(sinteger32), MAREA_HOST_VALUE(string));
 MAREA_HOST_FUNCTION(MAREA_testHostBlock, MAREA_HOST_RETURNS(boolean), MAREA_HOST_CONTEXT, MAREA_HOST_VALUE(uinteger64));
 
     #define MAREA_TEST_VALUE MAREA_HOST_VALUE(sinteger32)
@@ -218,6 +231,7 @@ struct MAREA_VmHostFixture
         MAREA_TEST_REGISTER(registry, "reverse", MAREA_testHostReverse);
         MAREA_TEST_REGISTER(registry, "block", MAREA_testHostBlock);
         MAREA_TEST_REGISTER(registry, "thirtytwo", MAREA_testHostThirtyTwo);
+        MAREA_TEST_REGISTER(registry, "text", MAREA_testHostText);
     }
 
     MAREA_VmHostFixture(const MAREA_VmHostFixture &) = delete;
