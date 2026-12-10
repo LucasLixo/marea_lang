@@ -55,7 +55,8 @@ MAREA_BEGIN_EXTERN_C
      * is being lowered, or null at module level. loopCount is the number of for-range loops that the function
      * being lowered has started so far; it names their hidden bounds apart and restarts at zero for each function. switchCount and
      * returnCount do the same for the hidden locals of a switch and of a hoisted return value. locals is the stack of
-     * the locals that are in scope, innermost last, and shadowCount numbers the renamed ones of the function.
+     * the locals that are in scope, innermost last, and shadowCount numbers the renamed ones of the function. selfName is
+     * the type that Self stands for while a default is filled at a call, and null at any other time.
      */
     struct MAREA_IrContext
     {
@@ -72,6 +73,8 @@ MAREA_BEGIN_EXTERN_C
         MAREA_IntegerSize localCount;
         MAREA_IntegerSize localCapacity;
         MAREA_IntegerSize shadowCount;
+        const MAREA_Character8 *selfName;
+        MAREA_IntegerSize selfLength;
     };
 
     /**
@@ -462,6 +465,15 @@ MAREA_BEGIN_EXTERN_C
      * @return The entry, or null when no local of that name is in scope.
      */
     MAREA_NODISCARD MAREA_EXTERN_DECL const MAREA_IrLocalName *MAREA_CALL MAREA_IrLocalFind(const MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length);
+
+    /**
+     * @brief Replaces Self by the type it stands for while a default is filled at a call. Any other name, and any name
+     * at another time, is left as it is.
+     * @param context Context of the run. Must not be null.
+     * @param ioText Name to replace. Must not be null.
+     * @param ioLength Byte length of the name. Must not be null.
+     */
+    MAREA_EXTERN_DECL void MAREA_CALL MAREA_IrReplaceSelf(const MAREA_IrContext *context, const MAREA_Character8 **ioText, MAREA_IntegerSize *ioLength);
 
     /**
      * @brief Looks up an identifier used as a value (a function, a constant, a variant or the head of a member

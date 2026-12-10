@@ -375,12 +375,22 @@ MAREA_Boolean MAREA_CALL MAREA_IrAliasValue(const MAREA_IrContext *context, cons
     return MAREA_BOOLEAN_TRUE;
 }
 
+void MAREA_CALL MAREA_IrReplaceSelf(const MAREA_IrContext *context, const MAREA_Character8 **ioText, MAREA_IntegerSize *ioLength)
+{
+    if ((context->selfName != MAREA_NULLPTR) && (MAREA_G_TextIs(*ioText, *ioLength, "Self", MAREA_INTEGER_SIZE(4)) == MAREA_BOOLEAN_TRUE)) {
+        *ioText = context->selfName;
+        *ioLength = context->selfLength;
+    }
+}
+
 // INFO: follows the alias chain of a type name. lossy is set when a step carries type arguments, which the lowered name does not keep.
 static MAREA_IrExcept MAREA_CALL MAREA_G_ResolveType(MAREA_IrContext *context, const MAREA_Character8 *text, MAREA_IntegerSize length, const MAREA_Character8 **outText, MAREA_IntegerSize *outLength, MAREA_Boolean *outLossy)
 {
     *outText = text;
     *outLength = length;
     *outLossy = MAREA_BOOLEAN_FALSE;
+
+    MAREA_IrReplaceSelf(context, outText, outLength);
 
     MAREA_Boolean terminal = MAREA_BOOLEAN_FALSE;
 

@@ -32,6 +32,9 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerIdentifier(MAREA_IrContext *contex
     if (local != MAREA_NULLPTR) {
         node->text = local->name;
         node->textLength = (MAREA_Uinteger32)local->nameLength;
+    } else if ((context->selfName != MAREA_NULLPTR) && (MAREA_AstNodeGetTextLength(ast) == strlen("Self")) && (memcmp(MAREA_AstNodeGetText(ast), "Self", strlen("Self")) == 0)) {
+        node->text = context->selfName;
+        node->textLength = (MAREA_Uinteger32)context->selfLength;
     } else if (MAREA_IrAliasValue(context, MAREA_AstNodeGetText(ast), MAREA_AstNodeGetTextLength(ast), MAREA_AstNodeGetPosition(ast).offset, &original, &length) == MAREA_BOOLEAN_TRUE) {
         result = MAREA_IrNodeSetQualifiedText(context, node, MAREA_NULLPTR, MAREA_INTEGER_SIZE(0), original, length);
 
@@ -372,6 +375,31 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerAndAppend(MAREA_IrContext *context
     return MAREA_IrNodeAppendChild(context, node, lowered);
 }
 
+// INFO: a default is filled in the code of its caller, where Self means nothing or another type, so Self stands for the type of the implementation that holds the function of the default. A function of no implementation cannot write it.
+static MAREA_IrExcept MAREA_CALL MAREA_G_BindSelf(MAREA_IrContext *context)
+{
+    const MAREA_Character8 *name = MAREA_NULLPTR;
+    MAREA_IntegerSize length = MAREA_INTEGER_SIZE(0);
+
+    context->selfName = MAREA_NULLPTR;
+    context->selfLength = MAREA_INTEGER_SIZE(0);
+
+    if (MAREA_G_EnclosingImplementedType(context, &name, &length) == MAREA_BOOLEAN_FALSE) {
+        return MAREA_IR_EXCEPT_SUCCESS;
+    }
+
+    const MAREA_IrExcept result = MAREA_IrAliasType(context, name, length, &name, &length);
+
+    if (result != MAREA_IR_EXCEPT_SUCCESS) {
+        return result;
+    }
+
+    context->selfName = name;
+    context->selfLength = length;
+
+    return MAREA_IR_EXCEPT_SUCCESS;
+}
+
 // INFO: an argument list lowers every argument the call wrote, then fills every parameter the call omitted with
 // INFO: its own default, read fresh from function's typed parameter list: the ir materializes every default.
 // INFO: typed may be null (a Type{...} literal writes no argument); position then gives the node its source position.
@@ -428,12 +456,21 @@ static MAREA_IrExcept MAREA_CALL MAREA_G_LowerArgumentsAgainst(MAREA_IrContext *
             const MAREA_SemaTypedNode *caller = context->function;
 
             const MAREA_IntegerSize CALLER_LOCALS = context->localCount;
+            const MAREA_Character8 *callerSelf = context->selfName;
+            const MAREA_IntegerSize CALLER_SELF_LENGTH = context->selfLength;
 
             context->function = function;
             context->localCount = MAREA_INTEGER_SIZE(0);
-            result = MAREA_G_LowerAndAppend(context, defaultExpression, node, outComplete);
+            result = MAREA_G_BindSelf(context);
+
+            if (result == MAREA_IR_EXCEPT_SUCCESS) {
+                result = MAREA_G_LowerAndAppend(context, defaultExpression, node, outComplete);
+            }
+
             context->function = caller;
             context->localCount = CALLER_LOCALS;
+            context->selfName = callerSelf;
+            context->selfLength = CALLER_SELF_LENGTH;
 
             if ((result != MAREA_IR_EXCEPT_SUCCESS) || (*outComplete == MAREA_BOOLEAN_FALSE)) {
                 return result;
@@ -459,6 +496,11 @@ static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindTypeOfUnit(const MAREA_
         return MAREA_NULLPTR;
     }
 
+    const MAREA_Character8 *calleeText = MAREA_AstNodeGetText(calleeAst);
+    MAREA_IntegerSize calleeLength = MAREA_AstNodeGetTextLength(calleeAst);
+
+    MAREA_IrReplaceSelf(context, &calleeText, &calleeLength);
+
     const MAREA_IntegerSize COUNT = MAREA_SemaTypedNodeGetChildCount(context->unit);
 
     for (MAREA_IntegerSize index = MAREA_INTEGER_SIZE(0); index < COUNT; index = (index + MAREA_INTEGER_SIZE(1))) {
@@ -472,7 +514,9 @@ static const MAREA_SemaTypedNode *MAREA_CALL MAREA_G_FindTypeOfUnit(const MAREA_
 
         const MAREA_SemaTypedNode *name = MAREA_IrTypedFindChild(item, MAREA_AST_KIND_IDENTIFIER);
 
-        if ((name != MAREA_NULLPTR) && (MAREA_G_SameText(calleeAst, MAREA_SemaTypedNodeGetAstNode(name)) == MAREA_BOOLEAN_TRUE)) {
+        const MAREA_AstNode *nameAst = (name != MAREA_NULLPTR) ? MAREA_SemaTypedNodeGetAstNode(name) : MAREA_NULLPTR;
+
+        if ((nameAst != MAREA_NULLPTR) && (MAREA_AstNodeGetTextLength(nameAst) == calleeLength) && (memcmp(MAREA_AstNodeGetText(nameAst), calleeText, calleeLength) == 0)) {
             return item;
         }
     }

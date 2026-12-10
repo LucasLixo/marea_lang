@@ -191,8 +191,10 @@ Other shapes:
   parameter the call omitted: the `ARGUMENT_LIST` holds the lowered written arguments first, then, for
   each trailing parameter the call did not supply, the lowered default read fresh from that parameter in
   the callee's own typed parameter list. The default is lowered in the scope of the callee: a name of the caller
-  hides nothing in it, and `Self` there finds the implementation of the callee. The ir materializes every default, so a
-  backend never looks at
+  hides nothing in it, and `Self` there finds the implementation of the callee. The lowered default writes that type
+  by its name wherever the source wrote `Self` (the receiver of a static call, a construct call, a literal and a
+  resolved type), so a caller never holds a `Self`. The `PARAMETER` of the declaration keeps `Self`, as the code of
+  its implementation does. The ir materializes every default, so a backend never looks at
   the callee's declaration to find one (see Gaps for what callee shape this does not cover). A parameter
   or a local of the enclosing function that hides the module name (`MAREA_IrFunctionDeclares`, the same
   check an import alias uses) is never matched to the module function, so a call of the local fills
@@ -882,5 +884,3 @@ Each diagnostic carries the position of the construct that raised it. The messag
 - A parameter default that calls its own function (`function f(a: sinteger32 = f())`) is not refused by sema, and the
   IR fills it with no end: the lowering overflows the stack and the process stops. The IR has no diagnostic code for
   this case.
-- A default that writes `Self` keeps that name when it is filled at a call outside the implementation, so a backend
-  reads `Self` in the scope of the caller. The IR does not replace it with the name of the type.

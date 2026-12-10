@@ -338,6 +338,8 @@ MAREA_IrExcept MAREA_CALL MAREA_IrNodeSetResolvedTypeFromTyped(MAREA_IrContext *
         return MAREA_IR_EXCEPT_SUCCESS;
     }
 
+    MAREA_IrReplaceSelf(context, &text, &length);
+
     // INFO: the text is copied, so the node never points into an arena that the context does not own.
     MAREA_Null memory = MAREA_NULLPTR;
 
