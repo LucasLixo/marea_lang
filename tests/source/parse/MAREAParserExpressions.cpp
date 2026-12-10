@@ -23,6 +23,43 @@ namespace
         }
     }
 
+    std::string MAREA_repeat(const std::string &unit, std::size_t count)
+    {
+        std::string result;
+
+        for (std::size_t index{ 0 }; index < count; ++index) {
+            result += unit;
+        }
+
+        return result;
+    }
+
+    MAREA_AstKind MAREA_valueKind(MAREA_ParseFixture &fixture, const std::string &text)
+    {
+        if (fixture.MAREA_parse("namespace main; constant x: sinteger32 = " + text + ";") != MAREA_PARSE_EXCEPT_SUCCESS) {
+            return MAREA_AST_KIND_COMPILATION_UNIT;
+        }
+
+        const MAREA_AstNode *declaration{ nullptr };
+
+        const MAREA_AstNode *value{ nullptr };
+
+        if ((MAREA_AstNodeGetChildAt(fixture.root, 1, &declaration) != MAREA_AST_EXCEPT_SUCCESS) || (MAREA_AstNodeGetChildAt(declaration, 2, &value) != MAREA_AST_EXCEPT_SUCCESS)) {
+            return MAREA_AST_KIND_COMPILATION_UNIT;
+        }
+
+        return MAREA_AstNodeGetKind(value);
+    }
+
+    void MAREA_expectTooTall(const std::string &name, const std::string &text)
+    {
+        MAREA_ParseFixture fixture;
+
+        EXPECT_EQ(MAREA_valueKind(fixture, text), MAREA_AST_KIND_ERROR_NODE) << "The " << name << " must be left unparsed.";
+
+        EXPECT_EQ(fixture.MAREA_codes(), std::vector<MAREA_Uinteger32>{ MAREA_PARSE_DIAGNOSTIC_CODE_RECURSION_TOO_DEEP }) << "The " << name << " must give RECURSION_TOO_DEEP once and nothing more.";
+    }
+
 } // namespace
 
 TEST(MAREAParserExpressions, Literals)
@@ -280,4 +317,47 @@ TEST(MAREAParserExpressions, DeepNestingIsLimited)
 
         EXPECT_EQ(fixture.MAREA_codes()[0], static_cast<MAREA_Uinteger32>(MAREA_PARSE_DIAGNOSTIC_CODE_RECURSION_TOO_DEEP)) << "The first diagnostic must be RECURSION_TOO_DEEP.";
     }
+}
+
+TEST(MAREAParserExpressions, ChainAtTheHeightLimitIsAccepted)
+{
+    GTEST_COUT << "Validating a left-deep chain of 4096 binary operators and of 4096 calls parses to its own kind with no diagnostic." << std::endl;
+
+    const std::vector<std::pair<std::string, MAREA_AstKind>> CASES{ { "a" + MAREA_repeat(" + a", 4096), MAREA_AST_KIND_BINARY_EXPRESSION }, { "f" + MAREA_repeat("()", 4096), MAREA_AST_KIND_CALL_EXPRESSION } };
+
+    for (const std::pair<std::string, MAREA_AstKind> &entry : CASES) {
+        MAREA_ParseFixture fixture;
+
+        EXPECT_EQ(MAREA_valueKind(fixture, entry.first), entry.second) << "A chain at the height limit must be parsed to its own kind.";
+
+        EXPECT_TRUE(fixture.MAREA_codes().empty()) << "A chain at the height limit must give no diagnostic.";
+    }
+}
+
+TEST(MAREAParserExpressions, ChainAboveTheHeightLimitIsReportedOnce)
+{
+    GTEST_COUT << "Validating left-deep chains of 4097 and 100000 binary operators, and of 100000 calls and indexes, give RECURSION_TOO_DEEP once." << std::endl;
+
+    MAREA_expectTooTall("binary chain one past the limit", "a" + MAREA_repeat(" + a", 4097));
+
+    MAREA_expectTooTall("binary chain", "a" + MAREA_repeat(" + a", 100000));
+
+    MAREA_expectTooTall("call chain", "f" + MAREA_repeat("()", 100000));
+
+    MAREA_expectTooTall("index chain", "a" + MAREA_repeat("[0]", 100000));
+}
+
+TEST(MAREAParserExpressions, NestedChainsAreLimitedByTheirTotalHeight)
+{
+    GTEST_COUT << "Validating three nested chains of 2000 operators each, each one below the limit, are reported as too tall together." << std::endl;
+
+    const std::string CHAIN{ MAREA_repeat(" + a", 2000) };
+
+    std::string text{ "a" + CHAIN };
+
+    for (int level{ 1 }; level < 3; ++level) {
+        text = "(" + text + ")" + CHAIN;
+    }
+
+    MAREA_expectTooTall("nested chain", text);
 }
