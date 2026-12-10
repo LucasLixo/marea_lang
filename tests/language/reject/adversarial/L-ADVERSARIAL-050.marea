@@ -1,9 +1,9 @@
--- gap: #200 NEW
--- rule: reject
+-- expect: 3092 @21
 -- Copyright (c) 2026 Paulo Lucas Alves Franca
 -- Licensed under the MIT License. See LICENSE.txt for full terms.
 
--- A read-only borrow is moved out.
+-- from: L-OWNERSHIP-012
+-- Mutant of L-OWNERSHIP-012: copy is swapped for move on a borrowed parameter.
 
 namespace main;
 
@@ -17,7 +17,8 @@ structure Box
     count: sinteger32;
 end
 
-function check(#[semantics = reference_read_only] borrowed: Point): sinteger32
-    local point: Point = move borrowed;
+function check(#[semantics = reference_read_only] point: Point): sinteger32
+    local copy_of: Point = move point;
     return 1;
 end
+

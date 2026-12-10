@@ -23,6 +23,7 @@ namespace
     constexpr MAREA_Uinteger32 USE_MOVED{ MAREA_SEMA_DIAGNOSTIC_CODE_USE_OF_MOVED_VALUE };
     constexpr MAREA_Uinteger32 MOVED_AGAIN{ MAREA_SEMA_DIAGNOSTIC_CODE_VALUE_MOVED_AGAIN };
     constexpr MAREA_Uinteger32 PARTLY_MOVED{ MAREA_SEMA_DIAGNOSTIC_CODE_USE_OF_PARTIALLY_MOVED_VALUE };
+    constexpr MAREA_Uinteger32 MOVE_OUT{ MAREA_SEMA_DIAGNOSTIC_CODE_MOVE_OUT_OF_BORROW_OR_CONSTANT };
 
     const std::string SHAPE{ "structure Shape x: float32; end structure Outer inner: Shape; end function make(): Shape return Shape{ x = 1.0 }; end " };
 
@@ -380,7 +381,7 @@ TEST(MAREASemaOwnership, ExistingValueGivenToOwnedParameterNeedsCopyOrMove)
 
     EXPECT_EQ(MAREA_codesOf(TAKE + "function f(v: demo.vector<Shape>) take(v[0]); end"), Codes{ NEEDS_WORD }) << "An element given to an owned parameter must raise ASSIGNMENT_NEEDS_COPY_OR_MOVE.";
 
-    EXPECT_TRUE(MAREA_codesOf(TAKE + "function f(s: Shape) take(move s); end").empty()) << "A move argument must raise nothing.";
+    EXPECT_TRUE(MAREA_codesOf(TAKE + "function f() local s: Shape = make(); take(move s); end").empty()) << "A move argument must raise nothing.";
 
     EXPECT_TRUE(MAREA_codesOf(TAKE + "function f(s: Shape) take(copy s); end").empty()) << "A copy argument must raise nothing.";
 
@@ -674,4 +675,40 @@ TEST(MAREASemaOwnership, FieldOfABorrowCannotBeStored)
     EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer, #[semantics = reference_mutable] all: vector<Shape>) all.append(o.inner); end"), Codes{ ESCAPES }) << "A field of a borrow appended to a vector must raise REFERENCE_ESCAPES_SCOPE.";
 
     EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f(o: Outer, #[semantics = reference_mutable] all: vector<float32>) local kept: Shape = Shape{ x = o.inner.x }; all.append(o.inner.x); end").empty()) << "A field that is a value can be stored.";
+}
+
+TEST(MAREASemaOwnership, MoveOutOfAReadOnlyBorrowOrAConstantIsRejected)
+{
+    GTEST_COUT << "Validating a move out of a read-only borrow parameter or a file constant reports MOVE_OUT_OF_BORROW_OR_CONSTANT once." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(#[semantics = reference_read_only] s: Shape) local kept: Shape = move s; end"), Codes{ MOVE_OUT }) << "A move of a read-only parameter must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(s: Shape) local kept: Shape = move s; end"), Codes{ MOVE_OUT }) << "A parameter with no attribute is a read-only borrow.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(o: Outer) local kept: Shape = move o.inner; end"), Codes{ MOVE_OUT }) << "A move of a field of a read-only borrow must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(s: Shape) local kept: Shape = move (s); end"), Codes{ MOVE_OUT }) << "Parentheses around the borrow change nothing.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f(s: Shape): Shape return move s; end"), Codes{ MOVE_OUT }) << "A returned move of a borrow must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "function f<Item>(item: Item): Item return move item; end"), Codes{ MOVE_OUT }) << "A move of a generic read-only parameter must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "constant ORIGIN: Shape = Shape{ x = 0.0 }; function f() local kept: Shape = move ORIGIN; end"), Codes{ MOVE_OUT }) << "A move of a file constant must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf(SHAPE + "constant ORIGIN: Outer = Outer{ inner = Shape{ x = 0.0 } }; function f() local kept: Shape = move ORIGIN.inner; end"), Codes{ MOVE_OUT }) << "A move of a field of a file constant must be rejected.";
+}
+
+TEST(MAREASemaOwnership, MoveOutOfAnOwnedPlaceOrAValueIsAccepted)
+{
+    GTEST_COUT << "Validating a move of a local, a write borrow, a by-value parameter or a by-value constant raises nothing." << std::endl;
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f() local s: Shape = make(); local kept: Shape = move s; end").empty()) << "A local may be moved.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f(s: Shape) do local s: Shape = make(); local kept: Shape = move s; end end").empty()) << "A local that hides a read-only parameter may be moved.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f(#[semantics = reference_read_only] n: sinteger32) local kept: sinteger32 = move n; end").empty()) << "A by-value parameter is copied, so its move is accepted.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + "constant LIMIT: sinteger32 = 4; function f() local kept: sinteger32 = move LIMIT; end").empty()) << "A by-value constant is copied, so its move is accepted.";
+
+    EXPECT_TRUE(MAREA_codesOf(SHAPE + "function f(s: Shape) local kept: Shape = copy s; end").empty()) << "A copy of a borrow is accepted.";
 }

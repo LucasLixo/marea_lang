@@ -147,6 +147,29 @@ TEST(MAREASemaReadOnlyBorrow, TemporaryGivenToAWriteBorrowIsRejected)
     EXPECT_EQ(MAREA_codesOf(HEAD + "function f() take(make_point()); end"), NONE) << "An owned parameter must accept a call result.";
 }
 
+TEST(MAREASemaReadOnlyBorrow, WriteBorrowTakesOnlyAPlace)
+{
+    GTEST_COUT << "Validating that a write-borrow parameter takes a name, a field path or an index path, also in parentheses, and any other argument reports once." << std::endl;
+
+    const std::string HEAD{ "function write_point(#[semantics = reference_mutable] p: Point) p.x = 1; end function set(#[semantics = reference_mutable] n: sinteger32) end " };
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() local x: sinteger32 = 1; set(x + 1); end"), ONE) << "A binary expression must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() local x: sinteger32 = 1; set(-x); end"), ONE) << "A unary expression must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() local p: Point = make_point(); write_point(copy p); end"), ONE) << "A copy must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() local x: sinteger32 = 1; set((x + 1)); end"), ONE) << "A computed value in parentheses must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() local x: sinteger32 = 1; set((x)); end"), NONE) << "A name in parentheses is a place.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() local p: Point = make_point(); set(p.x); end"), NONE) << "A field path is a place.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f() local b: Box = Box{ inner = make_point(), count = 1 }; write_point((b).inner); end"), NONE) << "A field path through parentheses is a place.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "function f(#[semantics = reference_mutable] ps: c.array<Point>) write_point(ps[0]); end"), NONE) << "An index path is a place.";
+}
+
 TEST(MAREASemaReadOnlyBorrow, PartitionMutableNeedsAWritableSource)
 {
     GTEST_COUT << "Validating that partition mutable over a read-only source reports once and the part of a writable one may be written." << std::endl;

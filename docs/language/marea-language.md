@@ -305,16 +305,16 @@ arm of `switch`, loop.
 What sema enforces today is small: 3016 (an existing structure, field or element assigned with no word), 3017
 (`value_read_only` on a non-primitive), 3018 (a borrow or a field of a borrow returned, stored in a field, appended to a vector, or a partition part stored outside its body), 3019 (a bare name passed twice
 with a write borrow among them, or two places of one call that overlap, a field and its owner, one field or element twice, a loop element and its own vector, a value and a move of it, when one is a write borrow), 3032 (a file constant, or a field or element of one, as a write borrow), 3069 (a write through a read-only
-borrow, and a write borrow of a call result or a literal), 3073 (the source of a `for each` or a `with` block written, moved or appended to inside its body). Everything else in the known_gap tables below is accepted
-today. The holes are grouped by kind: memory, permission and aliasing. A gap that shares an
-issue shows one hole through more than one program.
+borrow, and a write borrow of anything that is not a place: a call result, a literal, an operator, `copy` or `move`), 3073 (the source of a `for each` or a `with` block written, moved or appended to inside its body), 3092 (a `move` out of a read-only borrow parameter or a file constant). No
+known_gap item of the ownership area is left.
 
 Settled rule 2 (the default borrow is read-only) holds in sema, the grammar and the examples: a parameter with no
 attribute is a read-only borrow, unless its type is by value (a primitive, an enum, a registered type of the copy class) or
 moves in (a registered type of the move class). A write needs the explicit `#[semantics = reference_mutable]`. Sema rejects a
 write through a read-only borrow with 3069: an assignment, a `for each ... in mutable` or `partition mutable` over a
-read-only source, a read-only borrow given to a write-borrow parameter, and a call result or a literal given to a
-write-borrow parameter.
+read-only source, a read-only borrow given to a write-borrow parameter, and an argument of a write-borrow parameter that
+is not a place (a name, a field path or an index path, also inside parentheses). A `move` of a read-only borrow
+parameter, or of a part of one, gives 3092.
 
 ### Ownership and borrows: accept
 
@@ -418,6 +418,8 @@ write-borrow parameter.
 | L-OWNERSHIP-053 | A field is moved out and then the whole structure is moved | 3072 @26 |
 | L-OWNERSHIP-054 | An element of a vector is moved out and the vector is used | 3072 @21 |
 | L-OWNERSHIP-055 | A for each element is moved out of the loop owner | 3072 @21 |
+| L-OWNERSHIP-056 | A read-only borrow is moved out | 3092 @20 |
+| L-OWNERSHIP-057 | A file constant is moved out | 3092 @22 |
 | L-OWNERSHIP-058 | A local with no initial value is read | 3065 @20 |
 | L-OWNERSHIP-060 | A local is assigned in one branch only and then read | 3065 @20 |
 | L-OWNERSHIP-062 | A local is assigned in one arm of switch only and then read | 3065 @20 |
@@ -467,18 +469,9 @@ write-borrow parameter.
 | L-OWNERSHIP-133 | A file constant is passed to a write-borrow parameter | 3032 @26 |
 | L-OWNERSHIP-136 | A field of a file constant is passed to a write-borrow parameter | 3032 @26 |
 | L-OWNERSHIP-138 | A file constant is passed to a write-borrow parameter in a branch | 2001 @29, 3032 @27 |
+| L-OWNERSHIP-142 | An existing value is given to an owned parameter with no word | 3016 @29 |
 | L-OWNERSHIP-144 | A local of an owned type takes a value with no word | 3016 @25 |
 | L-OWNERSHIP-146 | A write goes through a with name over a read-only parameter | 3069 @20 |
-
-### Ownership and borrows: known_gap
-
-#### Memory holes
-
-| Id | Shows | Expected |
-|---|---|---|
-| L-OWNERSHIP-056 | A read-only borrow is moved out | gap: #200 NEW, rule: reject |
-| L-OWNERSHIP-057 | A file constant is moved out | gap: #200 NEW, rule: reject |
-| L-OWNERSHIP-142 | An existing value is given to an owned parameter with no word | 3016 @29 |
 
 ## Memory and regions
 
@@ -545,7 +538,7 @@ lifecycle operator (3027) and structured `fork_join` with `partition` and `spawn
 
 ## Functions and calls
 
-Function declaration and call, parameters and defaults, the result and `return value;` on every path, recursion, function types as values, the passing mode of a parameter, and the diagnostics 3010, 3011, 3017 to 3019, 3022, 3030, 3032, 3053 and 3054 as these show them. The items sit in `tests/language/<class>/functions/`.
+Function declaration and call, parameters and defaults, the result and `return value;` on every path, recursion, function types as values, the passing mode of a parameter, and the diagnostics 3010, 3011, 3017 to 3019, 3022, 3030, 3032, 3053, 3054 and 3093 (a default that fills itself again through a call) as these show them. The items sit in `tests/language/<class>/functions/`.
 
 ### Functions and calls: accept
 
@@ -629,6 +622,7 @@ Function declaration and call, parameters and defaults, the result and `return v
 | L-FUNCTIONS-071 | a call of a value that is not a function | 3011 @11 |
 | L-FUNCTIONS-072 | a non-boolean value as the result of a boolean function | 3011 @10 |
 | L-FUNCTIONS-073 | a condition of an integer type in an if | 3043 @10 |
+| L-FUNCTIONS-074 | A default value calls its own function with no argument | 3093 @8 |
 
 ## Types and control flow
 
@@ -1172,7 +1166,7 @@ Facts the items fix, checked by running the compiler:
 | L-PARALLEL-033 | An element of a vector is the argument of a spawn | 3020 @57 |
 | L-PARALLEL-034 | A computed value is the argument of a spawn | 3020 @58 |
 | L-PARALLEL-035 | A field of a write-borrow parameter is the argument of a spawn | 3020 @53 |
-| L-PARALLEL-036 | A moved value is the argument of a spawn | 3020 @58 |
+| L-PARALLEL-036 | A moved value is the argument of a spawn | 3020 @58, 3069 @58 |
 | L-PARALLEL-037 | A copy is the argument of a spawn | 3020 @54 |
 | L-PARALLEL-038 | A write-borrow parameter is spawned in a nested fork_join | 3020 @54 |
 | L-PARALLEL-039 | The source of a partition mutable is spawned inside its own partition | 3020 @54 |
@@ -1372,8 +1366,8 @@ Facts the items fix, checked by running the compiler:
   literal, else branch, method, operator, generic with a bound (items 034 to 039).
 - The word that makes an assignment explicit is checked on a name that is a plain value (3016, items 040, 041, 045), on a
   returned borrow (3018, items 043, 044, 046, 047, 048) and on one call that shares a write borrow (3019, item 042). The
-  same word swapped from `copy` to `move` is never checked against the source: a `move` of a borrow or a file constant
-  is accepted (issue #200, items 013, 050, 052, 056 to 060, 066). A `move` of a `for each` element, of a field or of an
+  same word swapped from `copy` to `move` is checked against the source: a `move` of a read-only borrow parameter or a
+  file constant gives 3092 (issue #200, items 013, 050, 052, 056, 058 to 060, 066). A `move` of a `for each` element, of a field or of an
   element of an owner gives 3072 (issue #199, items 015, 051, 053 to 055, 057).
 - The use of a value after `move` gives 3070, and a second move gives 3071, through every path tried here: a loop in a
   `fork_join` block, the body of a partition, a generic function, a method call and a second move into a generic
@@ -1413,6 +1407,7 @@ to is not checked by sema (see the sema doc, Gaps).
 | L-ADVERSARIAL-010 | A file constant is passed to a generic function as a write borrow | 3032 @41 |
 | L-ADVERSARIAL-011 | A field of a borrow is returned from an arm of switch | 3018 @38 |
 | L-ADVERSARIAL-012 | A contract method stores its receiver in a write borrow | 3018 @41, 3016 @41 |
+| L-ADVERSARIAL-013 | A contract method moves its receiver into a write borrow | 3092 @42 |
 | L-ADVERSARIAL-014 | A contract method writes its receiver with the default borrow | 3069 @41 |
 | L-ADVERSARIAL-015 | A for each element is moved into an owned parameter | 3072 @37 |
 | L-ADVERSARIAL-016 | A value moved into an owned parameter is spawned afterwards | 3070 @59 |
@@ -1449,35 +1444,29 @@ to is not checked by sema (see the sema doc, Gaps).
 | L-ADVERSARIAL-047 | Mutant of L-TYPES-111: the owned wrapper is dropped from a generic parameter that is returned | 3018 @11 |
 | L-ADVERSARIAL-048 | Mutant of L-TYPES-075: the copy word is dropped from a generic result | 3018 @25 |
 | L-ADVERSARIAL-049 | Mutant of L-BINDINGS-092: the unsafe word is dropped | 2004 @14, 2004 @14, 2005 @15, 3022 @10 |
+| L-ADVERSARIAL-050 | Mutant of L-OWNERSHIP-012: copy is swapped for move on a borrowed parameter | 3092 @21 |
 | L-ADVERSARIAL-051 | Mutant of L-OWNERSHIP-014: copy is swapped for move on a for each element | 3072 @22 |
+| L-ADVERSARIAL-052 | Mutant of L-OWNERSHIP-024: copy is swapped for move on a file constant | 3092 @23 |
+| L-ADVERSARIAL-053 | Mutant of L-OWNERSHIP-047: the move word is dropped from an owned argument | 3016 @35 |
 | L-ADVERSARIAL-054 | Mutant of L-OWNERSHIP-078: the write attribute becomes read-only on the owner of the elements that two calls write | 3069 @26, 3069 @26 |
 | L-ADVERSARIAL-055 | Mutant of L-OWNERSHIP-106: the write attribute becomes read-only on a primitive parameter that the body writes | 3069 @21 |
+| L-ADVERSARIAL-056 | Mutant of L-OWNERSHIP-114: copy is swapped for move in a return of a borrow | 3092 @21 |
 | L-ADVERSARIAL-057 | Mutant of L-OWNERSHIP-118: copy is swapped for move in a return of a for each element | 3072 @22 |
+| L-ADVERSARIAL-058 | Mutant of L-OWNERSHIP-122: copy is swapped for move on a borrow stored in a struct literal | 3092 @21 |
+| L-ADVERSARIAL-059 | Mutant of L-OWNERSHIP-124: copy is swapped for move on a borrow stored in a field | 3092 @26 |
+| L-ADVERSARIAL-060 | Mutant of L-OWNERSHIP-127: copy is swapped for move on a borrow appended to a vector | 3092 @22 |
 | L-ADVERSARIAL-061 | Mutant of L-PARALLEL-001: the mutable word is dropped from a for each that writes its element | 3069 @40 |
 | L-ADVERSARIAL-062 | Mutant of L-PARALLEL-006: the write attribute becomes read-only on the source of a partition mutable | 3069 @54, 3069 @55 |
 | L-ADVERSARIAL-063 | Mutant of L-PARALLEL-006: the write attribute is dropped from the source of a partition mutable | 3069 @54, 3069 @55 |
 | L-ADVERSARIAL-064 | Mutant of L-FUNCTIONS-014: the write attribute becomes read-only on a parameter the body writes | 3069 @16 |
 | L-ADVERSARIAL-065 | Mutant of L-FUNCTIONS-014: the write attribute is dropped from a parameter the body writes | 3069 @16 |
+| L-ADVERSARIAL-066 | Mutant of L-TYPES-075: copy is swapped for move in a generic return of a borrow | 3092 @25 |
 | L-ADVERSARIAL-067 | Mutant of L-OWNERSHIP-031: one type argument of a local array is narrowed | 3014 @21 |
 | L-ADVERSARIAL-068 | Mutant of L-OWNERSHIP-033: one type argument of a local vector is narrowed | 3014 @21 |
 | L-ADVERSARIAL-069 | Mutant of L-TYPES-011: one type argument of a returned generic struct literal is narrowed | 3014 @16 |
 | L-ADVERSARIAL-070 | Mutant of L-OWNERSHIP-083: a field of a for each element is stored in a narrower local | 3011 @22 |
 | L-ADVERSARIAL-071 | Mutant of L-BINDINGS-036: the initial value of a local is dropped | 3065 @11 |
 | L-ADVERSARIAL-072 | Mutant of L-BINDINGS-036: the initial value of a local computed from another is dropped | 3065 @12 |
-
-### Adversarial: known_gap
-
-| Id | Shows | Expected |
-|---|---|---|
-| L-ADVERSARIAL-013 | A contract method moves its receiver into a write borrow | gap: #200 NEW, rule: reject |
-| L-ADVERSARIAL-050 | Mutant of L-OWNERSHIP-012: copy is swapped for move on a borrowed parameter | gap: #200 NEW, rule: reject |
-| L-ADVERSARIAL-052 | Mutant of L-OWNERSHIP-024: copy is swapped for move on a file constant | gap: #200 NEW, rule: reject |
-| L-ADVERSARIAL-053 | Mutant of L-OWNERSHIP-047: the move word is dropped from an owned argument | 3016 @35 |
-| L-ADVERSARIAL-056 | Mutant of L-OWNERSHIP-114: copy is swapped for move in a return of a borrow | gap: #200 NEW, rule: reject |
-| L-ADVERSARIAL-058 | Mutant of L-OWNERSHIP-122: copy is swapped for move on a borrow stored in a struct literal | gap: #200 NEW, rule: reject |
-| L-ADVERSARIAL-059 | Mutant of L-OWNERSHIP-124: copy is swapped for move on a borrow stored in a field | gap: #200 NEW, rule: reject |
-| L-ADVERSARIAL-060 | Mutant of L-OWNERSHIP-127: copy is swapped for move on a borrow appended to a vector | gap: #200 NEW, rule: reject |
-| L-ADVERSARIAL-066 | Mutant of L-TYPES-075: copy is swapped for move in a generic return of a borrow | gap: #200 NEW, rule: reject |
 
 ## Math
 
@@ -1556,24 +1545,24 @@ The files on disk, per area and class. `CountsTableEqualsTheFilesOnDisk` fails w
 
 | area | accept | reject | known_gap |
 |---|---|---|---|
-| adversarial | 0 | 64 | 8 |
+| adversarial | 0 | 72 | 0 |
 | array | 12 | 15 | 1 |
 | attributes | 3 | 20 | 0 |
 | bindings | 33 | 84 | 0 |
 | coverage | 0 | 2 | 0 |
 | examples | 20 | 0 | 0 |
-| functions | 19 | 54 | 0 |
+| functions | 19 | 55 | 0 |
 | interop | 18 | 38 | 0 |
 | math | 10 | 2 | 0 |
 | memory | 18 | 23 | 0 |
 | namespaces | 23 | 46 | 0 |
-| ownership | 67 | 78 | 2 |
+| ownership | 67 | 80 | 0 |
 | parallel | 20 | 41 | 0 |
 | seed | 1 | 2 | 0 |
 | tuple | 8 | 17 | 0 |
 | types | 62 | 156 | 0 |
 | vector | 13 | 14 | 1 |
-| total | 327 | 656 | 12 |
+| total | 327 | 667 | 2 |
 
 ## Parity
 

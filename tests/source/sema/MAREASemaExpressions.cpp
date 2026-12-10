@@ -3,6 +3,8 @@
 
 #include "tests/dependencies.hpp"
 
+#include <algorithm>
+
 #include "tests/MAREASemaHelpers.hpp"
 
 namespace
@@ -20,6 +22,7 @@ namespace
     constexpr MAREA_Uinteger32 INVALID_RESULT_USE{ MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_RESULT_USE };
     constexpr MAREA_Uinteger32 DEFAULT_BEFORE_REQUIRED{ MAREA_SEMA_DIAGNOSTIC_CODE_DEFAULT_PARAMETER_BEFORE_REQUIRED };
     constexpr MAREA_Uinteger32 UNDECLARED_OPERATOR{ MAREA_SEMA_DIAGNOSTIC_CODE_UNDECLARED_OPERATOR };
+    constexpr MAREA_Uinteger32 RECURSIVE_DEFAULT{ MAREA_SEMA_DIAGNOSTIC_CODE_RECURSIVE_PARAMETER_DEFAULT };
 
     Codes MAREA_codesOf(const std::string &body)
     {
@@ -827,6 +830,21 @@ TEST(MAREASemaExpressions, ParenthesizedCalleeIsCheckedAsTheBareOne)
     EXPECT_EQ(MAREA_codesOf(VALUES + "(values.append)(); end"), Codes{ COUNT_MISMATCH }) << "A parenthesized append with no argument must raise ARGUMENT_COUNT_MISMATCH.";
 }
 
+TEST(MAREASemaExpressions, ParenthesizedCalleeHasTheTypeOfTheBareCall)
+{
+    GTEST_COUT << "Validating a call through a callee in parentheses has the result type of the bare call." << std::endl;
+
+    const std::string HEAD{ "function g(): sinteger32 return 1; end function pick<Item>(value: Item): Item return copy value; end structure Point x: float32; end function h() " };
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "local b: boolean = (g)(); end"), MAREA_codesOf(HEAD + "local b: boolean = g(); end")) << "A plain function in parentheses must give the bare result type.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "local b: boolean = (g)(); end"), Codes{ MISMATCH }) << "A wrong local type for the result of (g)() must raise TYPE_MISMATCH.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "local s: sinteger32 = 1; local b: boolean = (pick)(s); end"), MAREA_codesOf(HEAD + "local s: sinteger32 = 1; local b: boolean = pick(s); end")) << "A generic function in parentheses must bind its type argument like the bare call.";
+
+    EXPECT_EQ(MAREA_codesOf(HEAD + "local n: sinteger32 = (Point)(); end"), MAREA_codesOf(HEAD + "local n: sinteger32 = Point(); end")) << "A structure name in parentheses must construct that structure like the bare call.";
+}
+
 TEST(MAREASemaExpressions, DefaultValueMustFitItsParameterType)
 {
     GTEST_COUT << "Validating a default value is checked against the type of its parameter." << std::endl;
@@ -836,6 +854,40 @@ TEST(MAREASemaExpressions, DefaultValueMustFitItsParameterType)
     EXPECT_EQ(MAREA_codesOf("function f(a: sinteger32 = \"x\") end"), Codes{ MISMATCH }) << "A default of the wrong type must raise TYPE_MISMATCH.";
 
     EXPECT_EQ(MAREA_codesOf("function f(a: sinteger32 = missing) end"), Codes{ UNDECLARED }) << "An undeclared name in a default must raise UNDECLARED_NAME.";
+}
+
+TEST(MAREASemaExpressions, DefaultThatCallsBackIntoItsFunctionIsRejected)
+{
+    GTEST_COUT << "Validating a default value whose call fills the same default again, directly or through a second function, raises RECURSIVE_PARAMETER_DEFAULT." << std::endl;
+
+    EXPECT_EQ(MAREA_codesOf("function f(a: sinteger32 = f()): sinteger32 return a; end"), Codes{ RECURSIVE_DEFAULT }) << "A default that calls its own function with no argument must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf("function f(a: sinteger32 = 1 + (f())): sinteger32 return a; end"), Codes{ RECURSIVE_DEFAULT }) << "A call inside an operator and parentheses must be found.";
+
+    EXPECT_EQ(MAREA_codesOf("function f(a: sinteger32, b: sinteger32 = f(1)): sinteger32 return b; end"), Codes{ RECURSIVE_DEFAULT }) << "A call that leaves the defaulted parameter out must be rejected.";
+
+    const Codes MUTUAL{ MAREA_codesOf("function f(a: sinteger32 = g()): sinteger32 return a; end function g(b: sinteger32 = f()): sinteger32 return b; end") };
+
+    EXPECT_EQ(std::count(MUTUAL.begin(), MUTUAL.end(), RECURSIVE_DEFAULT), 2) << "A cycle through a second function must be rejected at both defaults.";
+
+    EXPECT_TRUE(MAREA_codesOf("function f(a: sinteger32 = f(1)): sinteger32 return a; end").empty()) << "A call that gives every argument fills no default, so it must raise nothing.";
+
+    EXPECT_TRUE(MAREA_codesOf("function g(b: sinteger32 = 2): sinteger32 return b; end function f(a: sinteger32 = g()): sinteger32 return a; end").empty()) << "A default that calls another function with no cycle must raise nothing.";
+}
+
+TEST(MAREASemaExpressions, CallThatLeavesOutOnlyRequiredParametersFillsNoDefault)
+{
+    GTEST_COUT << "Validating a call of the own function that leaves out only parameters with no default does not raise RECURSIVE_PARAMETER_DEFAULT." << std::endl;
+
+    const Codes CODES{ MAREA_codesOf("function f(b: sinteger32 = f(1), a: sinteger32): sinteger32 return a; end") };
+
+    EXPECT_EQ(std::count(CODES.begin(), CODES.end(), RECURSIVE_DEFAULT), 0) << "A call that gives the defaulted parameter fills no default, so it must not raise RECURSIVE_PARAMETER_DEFAULT.";
+
+    EXPECT_EQ(std::count(CODES.begin(), CODES.end(), COUNT_MISMATCH), 1) << "The missing required argument must still raise ARGUMENT_COUNT_MISMATCH.";
+
+    const Codes BOTH{ MAREA_codesOf("function f(b: sinteger32 = f() + f(1), a: sinteger32): sinteger32 return a; end") };
+
+    EXPECT_EQ(std::count(BOTH.begin(), BOTH.end(), RECURSIVE_DEFAULT), 1) << "A second call that leaves the default out must still raise RECURSIVE_PARAMETER_DEFAULT.";
 }
 
 TEST(MAREASemaExpressions, DefaultedParameterMustNotPrecedeARequiredOne)

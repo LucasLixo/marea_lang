@@ -488,10 +488,15 @@ block. Two blocks of the same written type stay with `DUPLICATE_MEMBER`.
 **Default parameter values.** A parameter may end with `= value`. A call of a function of the file passes
 from the number of parameters up to the last one with no default, to the total number of parameters; any other
 count is `ARGUMENT_COUNT_MISMATCH` (3010). A callee in parentheses is the callee it holds: `(f)(a)` and
-`((f))(a)` get every check of `f(a)`, the argument count and type and the borrow rules 3019 and 3069. Each default is checked like a local initializer: a name in it must
+`((f))(a)` get every check of `f(a)`, the argument count and type and the borrow rules 3019 and 3069, and the same result type (`(Point)()` is a `Point`, `(pick)(s)` binds `Item` as `pick(s)` does). Each default is checked like a local initializer: a name in it must
 be declared (`UNDECLARED_NAME`) and it must fit the parameter type (`TYPE_MISMATCH`). A defaulted parameter
 that has a required parameter after it is `DEFAULT_PARAMETER_BEFORE_REQUIRED` (3030), once per defaulted
-parameter. Sema keeps the default in the tree; it does not copy it into a call.
+parameter. Sema keeps the default in the tree; it does not copy it into a call. A default that calls a function of
+the file by a bare name and leaves a parameter out fills that parameter's default too, so a default that leads back to
+its own function, directly (`function f(a: sinteger32 = f())`) or through the defaults of other functions, would be
+filled with no end: `RECURSIVE_PARAMETER_DEFAULT` (3093), at the default. A call that gives every argument fills no
+default, so `f(a: sinteger32 = f(1))` is accepted. The walk follows only a bare callee name, and it accepts a default
+too large for its fixed stack of 256 nodes.
 
 **Construct and destroy.** A function with `#[operator = "construct"]` or `#[operator = "destroy"]` stands only
 in an `implementation` that has no generic parameter, of a structure or an enum that the file declares (a type
@@ -579,8 +584,10 @@ that reuses a read-only name is a writable shadow. The root of an expression is 
 element chain; a root that is not in the table (a plain local, a by-value parameter, a file name) is writable, so sema
 rounds toward valid. `WRITE_THROUGH_READ_ONLY_BORROW` (3069) is raised in four shapes: an assignment of any operator
 whose target is rooted in a read-only borrow; `for each ... in mutable` or `partition mutable` over a read-only source,
-at the source; a read-only borrow given to a write-borrow parameter; and a call result or a literal given to a
-write-borrow parameter (a temporary has no storage to write back). A move-in parameter (a type of the move class) is
+at the source; a read-only borrow given to a write-borrow parameter; and an argument of a write-borrow parameter
+that is not a place (a temporary has no storage to write back). A place is a name, a field path or an index path rooted
+in a name, also inside parentheses (`x`, `(x)`, `p.x`, `(b).inner`, `ps[0]`); a call, a literal, an operator
+(`x + 1`, `-x`), `copy p` and `move p` are not places. A move-in parameter (a type of the move class) is
 not a write borrow of a place and takes a call result. The rule runs in `MAREA_SemaCheckOwnership` and
 `MAREA_SemaCheckWriteArguments`; the typed AST pass only rebuilds the table and reports nothing.
 `value_read_only` is legal only on a primitive; writing it on anything else is `INVALID_BORROW`
@@ -595,6 +602,11 @@ attribute exempts any other user type - the retired `#[value]` key does not exis
 move_only or plain, is never by value by itself). A registered type of the move class is a move type, so `=` of one needs `copy x` or `move x`; a type that sema cannot see
 (not registered, not declared) stays by value and is never guessed. `=` of a name, field or element of any other type needs
 `copy x` or `move x`, in an assignment and in a local initializer. A call or a literal needs no word.
+A `move` whose operand is rooted in a read-only borrow parameter (`reference_read_only`, explicit or by default) or in a
+file constant (`move p`, `move (p)`, `move p.inner`, `move ORIGIN`, `move ORIGIN.inner`) has no value to give away:
+`MOVE_OUT_OF_BORROW_OR_CONSTANT` (3092), at the `move`. A type that is by value (a primitive, an enum, a copy-class library
+type) or that sema cannot see is copied, so its `move` is accepted. A `for each` name, a `partition` part and a `with`
+name are not checked here: their own rules (3072, 3073) apply.
 A borrow parameter (`reference_read_only`, explicit or by default, or an explicit `reference_mutable`), a
 `for each` variable, a `partition` part and a `with` name cannot be returned, nor be the value of
 a field, and a field or an element of one that is not by value cannot be returned, be the value of a field or be appended. A new local of the same name ends the reference. A file constant, or a field or element chain
@@ -1437,7 +1449,7 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 | 3066 | `PRIVATE_SYMBOL_ACCESS` | `b.hidden()` or `b.LIMIT` after `import a.b;` (or an alias) when the member is a top-level declaration of a `FOUND` namespace with `#[visibility = private]` |
 | 3067 | `PRIVATE_TYPE_ACCESS` | `s: b.Secret`, `b.Secret{ }` or any written `b.Secret` when the structure, enum, opaque or alias of a `FOUND` namespace is private |
 | 3068 | `PRIVATE_FIELD_ACCESS` | `box.value`, `box.value = 1` or `b.Box{ value = 1 }` when `box` is written `b.Box` and the field has `#[visibility = private]` |
-| 3069 | `WRITE_THROUGH_READ_ONLY_BORROW` | `function f(p: Point) p.x = 1; end`, `for each v in mutable xs do end` with `xs` read-only, `write_point(p)` with a read-only `p`, `write_point(make_point())` or `set(1)` for a write-borrow parameter |
+| 3069 | `WRITE_THROUGH_READ_ONLY_BORROW` | `function f(p: Point) p.x = 1; end`, `for each v in mutable xs do end` with `xs` read-only, `write_point(p)` with a read-only `p`, `write_point(make_point())`, `set(1)`, `set(x + 1)`, `set(-x)` or `write_point(copy p)` for a write-borrow parameter |
 | 3070 | `USE_OF_MOVED_VALUE` | `local b: Point = move a; local c: sinteger32 = a.x;`, `take(move a); read(a);`, `spawn read(a);` or `a.sum()` after `a` was moved, also after a `do` block or after a branch where any arm that reaches the end moved it |
 | 3071 | `VALUE_MOVED_AGAIN` | `move a;` twice, or `move a` of a local declared outside the loop in a loop body that has no `break` or `return` of its own, at the name or at the `move` |
 | 3072 | `USE_OF_PARTIALLY_MOVED_VALUE` | `local s: Shape = move o.inner; local x: float32 = o.inner.x;`, `move o.inner;` then `take(move o);`, `o.total()` after `move o.inner`, `move v[0]; ... v[0].x`, or `move item` of a `for each` element of a collection of a type that is not by value, at the access or at the name |
@@ -1460,6 +1472,8 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 | 3089 | `TUPLE_INDEX_NOT_CONSTANT` | `pair[index]` when `pair` is a tuple |
 | 3090 | `NOT_ITERABLE` | `for each value in pair do` when `pair` is a tuple |
 | 3091 | `UNDECLARED_OPERATOR` | `a - 1` on a structure `Point` whose implementations declare no `#[operator = "-"]` function, `a[0]` on one that declares no `#[operator = "[]"]` function |
+| 3092 | `MOVE_OUT_OF_BORROW_OR_CONSTANT` | `function f(p: Point) local q: Point = move p; end`, `return move p;`, `move p.inner` with a read-only `p`, `local q: Point = move ORIGIN;` or `move ORIGIN.inner` for a file constant, at the `move` |
+| 3093 | `RECURSIVE_PARAMETER_DEFAULT` | `function f(a: sinteger32 = f()) end`, `function f(a: sinteger32, b: sinteger32 = f(1)) end`, or `f(a = g())` and `g(b = f())`, at the default |
 
 ## Gaps
 
@@ -1726,8 +1740,6 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
   inside an arm does not end the arm for the merge. A name read through a function-type local is a read
   like any other. Move state is not read across a function call: a callee that takes an `owned` parameter is seen only through the
   `move` written at the call.
-- 3069 sees a temporary given to a write borrow only when it is a call or a literal: `set(x + 1)`, `set(-x)` and `set(copy p)` raise
-  nothing, and the write is lost.
 - The shared access check (3074) does not see a write through a `with` name as a write of its source, so a block can write, through
   that name, a value that a worker reads.
 - The shared access check (3074) is conservative. It sees only a callee that is a function of the same file, found by a bare
@@ -1741,3 +1753,9 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
   side, issues #204 and #210). A name declared in any block of the body is the body's own for the rest of the scan (no block-end
   tracking), so a write after the block that declared it, to an outer name of the same spelling, is accepted. A loop variable or a
   `with` name that hides the source of a `partition mutable` makes later uses of that spelling accepted.
+- The recursive default check (3093) follows only a callee that is a bare name of a function of the file. A default that
+  fills itself again through a method (`Type.make()`, `value.make()`) or a function value is not seen, and the ir still
+  expands it with no end. A default whose walk needs more than 256 pending nodes is accepted.
+- 3092 checks a read-only borrow parameter and a file constant only. A `move` out of a write-borrow parameter
+  (`reference_mutable`) is accepted, and a constant of an `implementation` block (`Self.NAME`, `Type.NAME`) is not
+  checked.

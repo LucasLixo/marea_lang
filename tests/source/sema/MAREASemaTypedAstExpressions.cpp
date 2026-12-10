@@ -272,7 +272,7 @@ TEST(MAREASemaTypedAstExpressions, MemberAccessIsTheFieldType)
 
     MAREA_expectExpressionType("namespace main; structure Point x: float64; y: float32; end function f(p: Point): float32 return p.y; end", MAREA_AST_KIND_MEMBER_ACCESS, 0, "float32");
 
-    MAREA_expectExpressionType("namespace main; require demo.array; require demo.vector; require demo.pointer; require demo.owned; require demo.slice; require demo.task; structure Line points: demo.vector<float32>; end function f(l: Line): demo.vector<float32> return move l.points; end", MAREA_AST_KIND_MEMBER_ACCESS, 0, "demo.vector<float32>");
+    MAREA_expectExpressionType("namespace main; require demo.array; require demo.vector; require demo.pointer; require demo.owned; require demo.slice; require demo.task; structure Line points: demo.vector<float32>; end function f(#[semantics = reference_mutable] l: Line): demo.vector<float32> return move l.points; end", MAREA_AST_KIND_MEMBER_ACCESS, 0, "demo.vector<float32>");
 }
 
 TEST(MAREASemaTypedAstExpressions, NestedMemberAccessFollowsTheChain)

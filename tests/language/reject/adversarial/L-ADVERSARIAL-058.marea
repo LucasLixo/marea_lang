@@ -1,10 +1,9 @@
--- gap: #200 NEW
--- rule: reject
+-- expect: 3092 @21
 -- Copyright (c) 2026 Paulo Lucas Alves Franca
 -- Licensed under the MIT License. See LICENSE.txt for full terms.
 
--- from: L-OWNERSHIP-124
--- Mutant of L-OWNERSHIP-124: copy is swapped for move on a borrow stored in a field.
+-- from: L-OWNERSHIP-122
+-- Mutant of L-OWNERSHIP-122: copy is swapped for move on a borrow stored in a struct literal.
 
 namespace main;
 
@@ -18,13 +17,8 @@ structure Box
     count: sinteger32;
 end
 
-function make_point(): Point
-    return Point{ x = 1, y = 2 };
-end
-
 function check(#[semantics = reference_read_only] point: Point): sinteger32
-    local box: Box = Box{ inner = make_point(), count = 1 };
-    box.inner = move point;
+    local box: Box = Box{ inner = move point, count = 1 };
     return 1;
 end
 
