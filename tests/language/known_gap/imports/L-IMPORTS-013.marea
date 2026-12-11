@@ -1,0 +1,17 @@
+-- gap: #476 NEW
+-- rule: reject
+-- Copyright (c) 2026 Paulo Lucas Alves Franca
+-- Licensed under the MIT License. See LICENSE.txt for full terms.
+
+-- Two namespaces import each other.
+
+namespace main;
+
+import shapes.library;
+
+function check()
+end
+-- file: shapes/library.marea
+namespace shapes.library;
+
+import main;

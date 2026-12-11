@@ -1,0 +1,18 @@
+-- expect: 3066 @12
+-- Copyright (c) 2026 Paulo Lucas Alves Franca
+-- Licensed under the MIT License. See LICENSE.txt for full terms.
+
+-- A private constant of another namespace is read.
+
+namespace main;
+
+import shapes.library as library;
+
+function check()
+    local value: sinteger32 = library.LIMIT;
+end
+-- file: shapes/library.marea
+namespace shapes.library;
+
+#[visibility = private]
+constant LIMIT: sinteger32 = 4;
