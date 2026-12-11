@@ -254,7 +254,6 @@ namespace
         std::string errors;
     };
 
-    /* Writes source as the file stem.marea of the temporary directory, whose namespace is stem, and runs it. */
     MAREA_BcRun MAREA_runSource(const std::string &stem, const std::string &body)
     {
         MAREA_BcRun run{};

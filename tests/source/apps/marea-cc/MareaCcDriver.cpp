@@ -261,8 +261,6 @@ TEST(MareaCcDriver, DetectCompilerSkipsADirectoryAndAFileThatCannotRun)
 #if !defined(_WIN32)
 namespace
 {
-    /* Writes source as the file stem.marea of the temporary directory, whose namespace is stem, builds an executable
-     * and runs it. Returns the exit code, or -1 when the build or the process fails. */
     int MAREA_buildAndRun(const std::string &stem, const std::string &body)
     {
         MAREA_SemaTarget target{};
