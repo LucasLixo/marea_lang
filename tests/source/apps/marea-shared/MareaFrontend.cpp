@@ -117,3 +117,52 @@ TEST(MareaFrontend, LowerToIrRegistersTheShippedMathLibrary)
     EXPECT_EQ(RUN.errors, "") << "The check must print no diagnostic.";
 }
 #endif
+
+TEST(MareaFrontend, FindEntryPointTellsTheTopLevelMainAndItsResult)
+{
+    GTEST_COUT << "Validating the entry point is the top-level function main and its result is known." << std::endl;
+
+    MAREA_SemaTarget target{};
+    MareaTargetDescriptionDetectHost(&target);
+
+    const std::filesystem::path PREVIOUS_DIRECTORY{ std::filesystem::current_path() };
+
+    std::filesystem::current_path(::testing::TempDir());
+
+    const auto find = [&target](const std::string &stem, const std::string &body, MAREA_Boolean *outHasResult) -> int {
+        MAREA_Arena *arena{ nullptr };
+        MAREA_DiagnosticSink *sink{ nullptr };
+        const MAREA_IrNode *module{ nullptr };
+        int found{ -1 };
+        std::FILE *source{ std::fopen((stem + ".marea").c_str(), "wb") };
+
+        if (source == nullptr) {
+            return found;
+        }
+
+        std::fputs(("namespace " + stem + ";\n" + body).c_str(), source);
+        std::fclose(source);
+
+        if ((MAREA_ArenaCreate(0, &arena) == MAREA_ARENA_EXCEPT_SUCCESS) && (MAREA_DiagnosticSinkCreate(arena, &sink) == MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) && MareaFrontendLowerToIr((stem + ".marea").c_str(), MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, arena, sink, stderr, &module, nullptr)) {
+            found = MareaFrontendFindEntryPoint(module, outHasResult) ? 1 : 0;
+        }
+
+        MAREA_ArenaDestroy(arena);
+
+        return found;
+    };
+
+    MAREA_Boolean hasResult{ MAREA_BOOLEAN_FALSE };
+
+    EXPECT_EQ(find("marea_entry_value", "function main(): sinteger32\n    return 7;\nend\n", &hasResult), 1) << "A main with a result is found.";
+
+    EXPECT_TRUE(hasResult) << "A sinteger32 main has a result.";
+
+    EXPECT_EQ(find("marea_entry_void", "function main()\n    local value: sinteger32 = 1;\nend\n", &hasResult), 1) << "A main with no result is found.";
+
+    EXPECT_FALSE(hasResult) << "A main with no result says so.";
+
+    EXPECT_EQ(find("marea_entry_none", "function helper()\n    local value: sinteger32 = 1;\nend\n", &hasResult), 0) << "A library has no entry point.";
+
+    std::filesystem::current_path(PREVIOUS_DIRECTORY);
+}

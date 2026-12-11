@@ -42,10 +42,10 @@ MAREA_BEGIN_EXTERN_C
     /**
      * @brief Drives the full marea-cc pipeline: lex through cgen, then, for emit modes other than
      * MAREA_CC_EMIT_C, a system C compiler invoked as a subprocess to produce an object file or a
-     * linked executable. For MAREA_CC_EMIT_EXECUTABLE the generated text gets a trivial "int
-     * main(void) { return 0; }" appended first, since cgen never writes one and the language has no
-     * fixed entry-point convention of its own (AGENTS.md, "Entry point") - this only makes the linker
-     * happy for the demo binary, it does not define the language's own entry point.
+     * linked executable. For MAREA_CC_EMIT_EXECUTABLE the generated text gets a C main appended,
+     * since cgen never writes one. When the unit has the entry point "function main()", the C main
+     * calls it and exits with its result (0 when it returns nothing, 1 after a trap, which it prints).
+     * A unit with no main gets a main that returns 0, so the executable still links.
      * @param inputPath Path of the ".marea" source file. Must not be null.
      * @param outputPath Path of the file to write (".c", object or executable, per emit). Must not be
      * null.

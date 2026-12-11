@@ -153,3 +153,21 @@ MAREA_Boolean MareaFrontendLowerToIr(const char *inputPath, MAREA_LibraryMask li
 
     return MAREA_BOOLEAN_TRUE;
 }
+
+MAREA_Boolean MareaFrontendFindEntryPoint(const MAREA_IrNode *irModule, MAREA_Boolean *outHasResult)
+{
+    MAREA_IntegerSize index;
+
+    *outHasResult = MAREA_BOOLEAN_FALSE;
+
+    for (index = 0; index < MAREA_IrNodeGetChildCount(irModule); index = index + 1) {
+        const MAREA_IrNode *child;
+
+        if (MAREA_IrNodeGetChildAt(irModule, index, &child) == MAREA_IR_NODE_EXCEPT_SUCCESS && MAREA_IrNodeGetKind(child) == MAREA_IR_KIND_FUNCTION_DECLARATION && MAREA_IrNodeGetTextLength(child) == 4 && memcmp(MAREA_IrNodeGetText(child), "main", 4) == 0) {
+            *outHasResult = MAREA_IrNodeGetResolvedType(child) != NULL ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+            return MAREA_BOOLEAN_TRUE;
+        }
+    }
+
+    return MAREA_BOOLEAN_FALSE;
+}

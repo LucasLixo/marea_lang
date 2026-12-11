@@ -27,13 +27,16 @@
 #include "MareaFileIo.h"
 #include "MareaFrontend.h"
 
-// INFO: Appended to the generated C text for MAREA_CC_EMIT_EXECUTABLE: cgen never writes "main" and the language has no fixed entry-point convention of its own (see the header's own doc comment), so this only makes the linker happy for the demo binary.
+// INFO: Appended to the generated C text of an executable, because cgen writes the function main of the unit as f_main and never a C main. The stub is for a unit with no main, so that the executable still links. A trap leaves the result with no meaning, so it prints and exits 1.
 static const char MAREA_CC_STUB_MAIN[] = "\nint main(void)\n{\n    return 0;\n}\n";
+static const char MAREA_CC_RESULT_MAIN[] = "\n#include <stdio.h>\n\nint main(void)\n{\n    marea_rt_trap marea_trap = MAREA_RT_TRAP_NONE;\n    int32_t marea_result = f_main(&marea_trap);\n\n    if (marea_trap != MAREA_RT_TRAP_NONE) {\n        fprintf(stderr, \"error: trap %d\\n\", (int)marea_trap);\n        return 1;\n    }\n\n    return (int)marea_result;\n}\n";
+static const char MAREA_CC_PLAIN_MAIN[] = "\n#include <stdio.h>\n\nint main(void)\n{\n    marea_rt_trap marea_trap = MAREA_RT_TRAP_NONE;\n\n    f_main(&marea_trap);\n\n    if (marea_trap != MAREA_RT_TRAP_NONE) {\n        fprintf(stderr, \"error: trap %d\\n\", (int)marea_trap);\n        return 1;\n    }\n\n    return 0;\n}\n";
 
 // INFO: Lowers inputPath to IR then runs cgen, leaving the generated text in outText/outLength (owned by arena). Shared by MareaCcDriverGenerateC and MareaCcDriverCompile.
-static MAREA_Boolean MareaCcDriverGenerateText(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, MAREA_Arena *arena, MAREA_DiagnosticSink *sink, FILE *errorStream, const MAREA_Character8 **outText, MAREA_IntegerSize *outLength)
+static MAREA_Boolean MareaCcDriverGenerateText(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, MAREA_Arena *arena, MAREA_DiagnosticSink *sink, FILE *errorStream, const MAREA_Character8 **outText, MAREA_IntegerSize *outLength, const char **outMain)
 {
     const MAREA_IrNode *irModule;
+    MAREA_Boolean hasResult;
     const MAREA_TypeRegistry *registry;
     MAREA_CgenContext *cgenContext;
 
@@ -51,11 +54,17 @@ static MAREA_Boolean MareaCcDriverGenerateText(const char *inputPath, MAREA_Libr
         return MAREA_BOOLEAN_FALSE;
     }
 
+    if (!MareaFrontendFindEntryPoint(irModule, &hasResult)) {
+        *outMain = MAREA_CC_STUB_MAIN;
+    } else {
+        *outMain = hasResult ? MAREA_CC_RESULT_MAIN : MAREA_CC_PLAIN_MAIN;
+    }
+
     return MAREA_BOOLEAN_TRUE;
 }
 
-// INFO: writes the generated text, and the stub main of an executable, to the file that the C compiler reads.
-static MAREA_Boolean MareaCcDriverWriteTemporary(const char *path, const MAREA_Character8 *text, MAREA_IntegerSize length, MareaCcEmitMode emit)
+// INFO: writes the generated text, and the C main of an executable, to the file that the C compiler reads.
+static MAREA_Boolean MareaCcDriverWriteTemporary(const char *path, const MAREA_Character8 *text, MAREA_IntegerSize length, const char *mainText, MareaCcEmitMode emit)
 {
     FILE *file;
     MAREA_Boolean isWritten;
@@ -68,7 +77,7 @@ static MAREA_Boolean MareaCcDriverWriteTemporary(const char *path, const MAREA_C
 
     isWritten = fwrite(text, 1, (size_t)length, file) == (size_t)length ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 
-    if (emit == MAREA_CC_EMIT_EXECUTABLE && fwrite(MAREA_CC_STUB_MAIN, 1, sizeof(MAREA_CC_STUB_MAIN) - 1, file) != sizeof(MAREA_CC_STUB_MAIN) - 1) {
+    if (emit == MAREA_CC_EMIT_EXECUTABLE && fputs(mainText, file) == EOF) {
         isWritten = MAREA_BOOLEAN_FALSE;
     }
 
@@ -181,6 +190,7 @@ MAREA_Boolean MareaCcDriverGenerateC(const char *inputPath, const char *outputPa
     MAREA_DiagnosticSink *sink;
     const MAREA_Character8 *text;
     MAREA_IntegerSize textLength;
+    const char *mainText;
     MAREA_Boolean result;
 
     if (MAREA_ArenaCreate(0, &arena) != MAREA_ARENA_EXCEPT_SUCCESS) {
@@ -196,7 +206,7 @@ MAREA_Boolean MareaCcDriverGenerateC(const char *inputPath, const char *outputPa
 
     result = MAREA_BOOLEAN_FALSE;
 
-    if (MareaCcDriverGenerateText(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &text, &textLength)) {
+    if (MareaCcDriverGenerateText(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &text, &textLength, &mainText)) {
         if (!MareaFileIoWriteAll(outputPath, text, textLength)) {
             fprintf(errorStream, "error: cannot write '%s'\n", outputPath);
         } else {
@@ -309,6 +319,7 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
     MAREA_DiagnosticSink *sink;
     const MAREA_Character8 *text;
     MAREA_IntegerSize textLength;
+    const char *mainText;
     char *temporaryPath;
     char *detectedCompiler;
     const char *compilerPath;
@@ -330,7 +341,7 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
         return MAREA_BOOLEAN_FALSE;
     }
 
-    if (!MareaCcDriverGenerateText(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &text, &textLength)) {
+    if (!MareaCcDriverGenerateText(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &text, &textLength, &mainText)) {
         MAREA_ArenaDestroy(arena);
         return MAREA_BOOLEAN_FALSE;
     }
@@ -343,7 +354,7 @@ MAREA_Boolean MareaCcDriverCompile(const char *inputPath, const char *outputPath
         return MAREA_BOOLEAN_FALSE;
     }
 
-    if (!MareaCcDriverWriteTemporary(temporaryPath, text, textLength, emit)) {
+    if (!MareaCcDriverWriteTemporary(temporaryPath, text, textLength, mainText, emit)) {
         fprintf(errorStream, "error: cannot write '%s'\n", temporaryPath);
         remove(temporaryPath);
         free(temporaryPath);

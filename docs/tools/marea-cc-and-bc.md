@@ -32,10 +32,12 @@ system C compiler as a subprocess to produce an object file or a linked executab
 | `--list-settings` | Lists every `--settings` pair given on this command line, then exits. See the caveat below. |
 | `--help`, `--version` | Usage and version text. |
 
-For `--emit executable`, since cgen never writes a C `main` and the language has no fixed
-entry-point convention of its own (see `AGENTS.md`, "Entry point"), a trivial
-`int main(void) { return 0; }` is appended to the generated text before linking, only so the system
-linker has an entry point for the demo binary - this does not define the language's own entry point.
+For `--emit executable`, since cgen never writes a C `main`, one is appended to the generated text before linking.
+When the unit has the entry point (`function main()` with no parameter, see
+[marea-sema.md](../sema/marea-sema.md), "Entry point"), the C `main` calls it and exits with its result, or with 0
+when it returns nothing. After a trap it prints `error: trap <n>` (the code of `marea_rt_trap`) to stderr and exits 1.
+A unit with no `main` is a library and gets a `main` that returns 0, so the executable still links. `--emit c` and
+`--emit object` write no C `main`.
 The link step also adds `-lm` when linking to an executable, since a function that uses `**` or `%`
 on a float calls `pow`/`fmod`.
 
