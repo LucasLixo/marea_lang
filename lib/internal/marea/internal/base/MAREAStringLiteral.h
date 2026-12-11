@@ -15,7 +15,7 @@ MAREA_BEGIN_EXTERN_C
      * @param outValue Receives the value of the digit. Must not be null.
      * @return True, or false when digit is not a hexadecimal digit.
      */
-    MAREA_NODISCARD MAREA_FORCE_INLINE MAREA_Boolean MAREA_CALL MAREA_StringLiteralHexValue(MAREA_Character8 digit, MAREA_Uinteger8 *outValue)
+    MAREA_NODISCARD MAREA_FORCE_INLINE MAREA_Boolean MAREA_CALL MAREA_StringLiteralHexValue(const MAREA_Character8 digit, MAREA_Uinteger8 *outValue)
     {
         if ((digit >= '0') && (digit <= '9')) {
             *outValue = (MAREA_Uinteger8)(digit - '0');
