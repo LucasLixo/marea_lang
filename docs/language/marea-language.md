@@ -58,7 +58,7 @@ The `@<line>` of the form is optional for the parser of the header, but a `rejec
 A line `-- file: <path>` ends the first file and starts the second one, which runs to the end of the item:
 
 ```marea
--- expect: 3066 @8
+-- expect: 3066 @9
 -- (copyright header)
 
 namespace main;
