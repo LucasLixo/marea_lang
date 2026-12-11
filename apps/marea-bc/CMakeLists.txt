@@ -10,7 +10,7 @@ endif()
 set_property(GLOBAL PROPERTY MareaAppsMareaBcGuard ON)
 unset(TEMP_GUARD_SET)
 
-# marea-bc-driver: the testable pipeline (compile/assemble/disassemble/dump-*) that marea-bc and marea_tests link.
+# marea-bc-driver: the testable pipeline (compile/assemble/disassemble/dump-*/run) that marea-bc and marea_tests link.
 file(GLOB_RECURSE MAREA_APPS_MAREA_BC_DRIVER_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/internal/*.c")
 
 add_library(marea-bc-driver STATIC ${MAREA_APPS_MAREA_BC_DRIVER_SOURCES})
