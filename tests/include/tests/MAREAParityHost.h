@@ -8,6 +8,7 @@
     #include "marea/base/MAREAMacros.h"
     #include "marea/base/MAREACMemoryRuntime.h"
     #include "marea/base/MAREAHostContext.h"
+    #include "marea/base/MAREAHostFunction.h"
 
     #include <stdlib.h>
     #include <string.h>
@@ -126,6 +127,18 @@ static inline void MAREA_CALL marea_parity_reverse(const marea_parity_five *valu
 static inline MAREA_Sinteger32 MAREA_CALL marea_parity_twice(MAREA_Sinteger32 value)
 {
     return (value * 2);
+}
+
+// INFO: the length and each byte go to the log, so the two backends must hand over the same slice.
+static inline MAREA_Sinteger32 MAREA_CALL marea_parity_text(MAREA_HostString text)
+{
+    marea_parity_record((MAREA_Sinteger32)text.length);
+
+    for (MAREA_IntegerSize index = 0; index < text.length; index += 1) {
+        marea_parity_record((MAREA_Sinteger32)(MAREA_Uinteger8)text.data[index]);
+    }
+
+    return (MAREA_Sinteger32)text.length;
 }
 
 static inline MAREA_Boolean MAREA_CALL marea_parity_block(MAREA_HostContext *context, MAREA_Uinteger64 size)

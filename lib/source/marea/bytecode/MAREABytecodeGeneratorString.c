@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE.txt for full terms.
 
 #include "marea/internal/bytecode/MAREABytecodeGeneratorInternal.h"
+#include "marea/internal/base/MAREAStringLiteral.h"
 
 #include "marea/ir/MAREAIrLayout.h"
 
@@ -103,89 +104,6 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorStringKind(MAREA_Bytecode
     return MAREA_BYTECODE_EXCEPT_SUCCESS;
 }
 
-static MAREA_Boolean MAREA_CALL MAREA_G_HexValue(MAREA_Character8 digit, MAREA_Uinteger8 *outValue)
-{
-    if ((digit >= '0') && (digit <= '9')) {
-        *outValue = (MAREA_Uinteger8)(digit - '0');
-    } else if ((digit >= 'a') && (digit <= 'f')) {
-        *outValue = (MAREA_Uinteger8)((digit - 'a') + 10);
-    } else if ((digit >= 'A') && (digit <= 'F')) {
-        *outValue = (MAREA_Uinteger8)((digit - 'A') + 10);
-    } else {
-        return MAREA_BOOLEAN_FALSE;
-    }
-
-    return MAREA_BOOLEAN_TRUE;
-}
-
-// INFO: decodes the text between the quotes with the escapes of the lexer. The lexer already refused a bad escape, so a false result is an ir that no checked source gives.
-static MAREA_Boolean MAREA_CALL MAREA_G_Decode(const MAREA_Character8 *text, MAREA_IntegerSize length, MAREA_Character8 *outBytes, MAREA_IntegerSize *outCount)
-{
-    MAREA_IntegerSize count = MAREA_INTEGER_SIZE(0);
-    MAREA_IntegerSize at = MAREA_INTEGER_SIZE(0);
-
-    while (at < length) {
-        if (text[at] != '\\') {
-            outBytes[count] = text[at];
-            count += MAREA_INTEGER_SIZE(1);
-            at += MAREA_INTEGER_SIZE(1);
-
-            continue;
-        }
-
-        if ((at + MAREA_INTEGER_SIZE(1)) >= length) {
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        const MAREA_Character8 ESCAPE = text[(at + MAREA_INTEGER_SIZE(1))];
-
-        at += MAREA_INTEGER_SIZE(2);
-
-        switch (ESCAPE) {
-        case 'n':
-            outBytes[count] = '\n';
-            break;
-        case 't':
-            outBytes[count] = '\t';
-            break;
-        case 'r':
-            outBytes[count] = '\r';
-            break;
-        case '0':
-            outBytes[count] = '\0';
-            break;
-        case '\\':
-            outBytes[count] = '\\';
-            break;
-        case '"':
-            outBytes[count] = '"';
-            break;
-        case 'x':
-        {
-            MAREA_Uinteger8 high = MAREA_UINTEGER_8(0);
-            MAREA_Uinteger8 low = MAREA_UINTEGER_8(0);
-
-            if (((at + MAREA_INTEGER_SIZE(1)) >= length) || !MAREA_G_HexValue(text[at], &high) || !MAREA_G_HexValue(text[(at + MAREA_INTEGER_SIZE(1))], &low)) {
-                return MAREA_BOOLEAN_FALSE;
-            }
-
-            outBytes[count] = (MAREA_Character8)((high << MAREA_UINTEGER_8(4)) | low);
-            at += MAREA_INTEGER_SIZE(2);
-
-            break;
-        }
-        default:
-            return MAREA_BOOLEAN_FALSE;
-        }
-
-        count += MAREA_INTEGER_SIZE(1);
-    }
-
-    *outCount = count;
-
-    return MAREA_BOOLEAN_TRUE;
-}
-
 MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorConstructString(MAREA_BytecodeGenerator *generator, const MAREA_IrNode *node, MAREA_Uinteger32 destinationAddress)
 {
     const MAREA_Character8 *text = MAREA_IrNodeGetText(node);
@@ -205,7 +123,7 @@ MAREA_BytecodeExcept MAREA_CALL MAREA_BytecodeGeneratorConstructString(MAREA_Byt
     MAREA_Character8 *bytes = memory;
     MAREA_IntegerSize count = MAREA_INTEGER_SIZE(0);
 
-    if (!MAREA_G_Decode((text + MAREA_INTEGER_SIZE(1)), (LENGTH - MAREA_INTEGER_SIZE(2)), bytes, &count)) {
+    if (!MAREA_StringLiteralDecode((text + MAREA_INTEGER_SIZE(1)), (LENGTH - MAREA_INTEGER_SIZE(2)), bytes, &count)) {
         return MAREA_BytecodeGeneratorFail(generator, node, MAREA_BYTECODE_DIAGNOSTIC_CODE_UNSUPPORTED_CONSTRUCT, "A string literal has an escape that is not known.");
     }
 

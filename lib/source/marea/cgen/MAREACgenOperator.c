@@ -163,8 +163,8 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_ComparisonOperand(MAREA_CgenGenerator
         return MAREA_CGEN_EXCEPT_SUCCESS;
     }
 
-    if (CATEGORY != MAREA_CGEN_CATEGORY_SCALAR) {
-        return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A comparison needs two scalar values or two enum values.");
+    if ((CATEGORY != MAREA_CGEN_CATEGORY_SCALAR) && (CATEGORY != MAREA_CGEN_CATEGORY_STRING)) {
+        return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A comparison needs two scalar values, two strings or two enum values.");
     }
 
     if (outValue->stable == MAREA_BOOLEAN_FALSE) {
@@ -229,11 +229,14 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteComparison(MAREA_CgenGenerator *
 
     const MAREA_Boolean ORDERED = ((name != MAREA_NULLPTR) && (name[0] != 'e') && (name[0] != 'n'));
 
-    if ((name == MAREA_NULLPTR) || (leftEnum != rightEnum) || (left.type != right.type) || ((left.type == MAREA_CGEN_KIND_BOOLEAN) && (ORDERED == MAREA_BOOLEAN_TRUE))) {
+    const MAREA_Boolean STRING = (MAREA_CgenCategoryOf(generator, left.type) == MAREA_CGEN_CATEGORY_STRING);
+
+    // INFO: a boolean and a string have no order, as in the vm.
+    if ((name == MAREA_NULLPTR) || (leftEnum != rightEnum) || (left.type != right.type) || (((left.type == MAREA_CGEN_KIND_BOOLEAN) || (STRING == MAREA_BOOLEAN_TRUE)) && (ORDERED == MAREA_BOOLEAN_TRUE))) {
         return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "A comparison of these two values is not written.");
     }
 
-    MAREA_CgenBind(generator, MAREA_CGEN_KIND_BOOLEAN, MAREA_CGEN_JOIN(generator, "marea_rt_", name, "_", MAREA_CgenKindSuffix(left.type), "(", left.text, ", ", right.text, ")"), outValue);
+    MAREA_CgenBind(generator, MAREA_CGEN_KIND_BOOLEAN, MAREA_CGEN_JOIN(generator, "marea_rt_", name, "_", ((STRING == MAREA_BOOLEAN_TRUE) ? "string" : MAREA_CgenKindSuffix(left.type)), "(", left.text, ", ", right.text, ")"), outValue);
 
     return MAREA_CGEN_EXCEPT_SUCCESS;
 }

@@ -45,6 +45,7 @@ MAREA_HOST_FUNCTION(marea_parity_address, MAREA_HOST_RETURNS(uinteger64), MAREA_
 MAREA_HOST_FUNCTION(marea_parity_swap, MAREA_HOST_RETURNS_STRUCTURE(marea_parity_wide), MAREA_HOST_BORROW(marea_parity_wide));
 MAREA_HOST_FUNCTION(marea_parity_reverse, MAREA_HOST_RETURNS_STRUCTURE(marea_parity_five), MAREA_HOST_BORROW(marea_parity_five));
 MAREA_HOST_FUNCTION(marea_parity_twice, MAREA_HOST_RETURNS(sinteger32), MAREA_HOST_VALUE(sinteger32));
+MAREA_HOST_FUNCTION(marea_parity_text, MAREA_HOST_RETURNS(sinteger32), MAREA_HOST_VALUE(string));
 MAREA_HOST_FUNCTION(marea_parity_block, MAREA_HOST_RETURNS(boolean), MAREA_HOST_CONTEXT, MAREA_HOST_VALUE(uinteger64));
 
     #define MAREA_PARITY_VALUE MAREA_HOST_VALUE(sinteger32)
@@ -94,6 +95,7 @@ inline MAREA_ParityHost MAREA_parityHost()
     MAREA_PARITY_BIND("reverse", marea_parity_reverse);
     MAREA_PARITY_BIND("twice", marea_parity_twice);
     MAREA_PARITY_BIND("thirtytwo", marea_parity_thirtytwo);
+    MAREA_PARITY_BIND("text", marea_parity_text);
 
     #undef MAREA_PARITY_BIND
 

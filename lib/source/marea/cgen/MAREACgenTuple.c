@@ -59,11 +59,13 @@ static MAREA_CgenExcept MAREA_CALL MAREA_G_WriteEquality(MAREA_CgenGenerator *ge
             continue;
         }
 
-        if (CATEGORY != MAREA_CGEN_CATEGORY_SCALAR) {
+        const MAREA_Boolean STRING = (CATEGORY == MAREA_CGEN_CATEGORY_STRING);
+
+        if ((CATEGORY != MAREA_CGEN_CATEGORY_SCALAR) && (STRING == MAREA_BOOLEAN_FALSE)) {
             return MAREA_CgenGeneratorFail(generator, node, MAREA_CGEN_DIAGNOSTIC_CODE_UNSUPPORTED_TYPE, "An element of a tuple has no == that is written.");
         }
 
-        MAREA_CGEN_WRITE(generator->buffer, result, " = (", result, " && marea_rt_eq_", MAREA_CgenKindSuffix(ONE.type), "(", ONE.text, ", ", OTHER.text, "));\n");
+        MAREA_CGEN_WRITE(generator->buffer, result, " = (", result, " && marea_rt_eq_", ((STRING == MAREA_BOOLEAN_TRUE) ? "string" : MAREA_CgenKindSuffix(ONE.type)), "(", ONE.text, ", ", OTHER.text, "));\n");
     }
 
     return MAREA_CGEN_EXCEPT_SUCCESS;
