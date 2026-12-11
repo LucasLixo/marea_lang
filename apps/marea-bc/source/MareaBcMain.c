@@ -26,6 +26,7 @@ static void MareaBcPrintUsage(void)
         "  dump-tokens <input.marea>\n"
         "  dump-ast <input.marea>\n"
         "  dump-ir <input.marea>\n"
+        "  run <input.marea>            runs main and exits with its result\n"
         "options:\n"
         "  --libraries <name,...>       enabled shipped libraries (default: every one)\n"
         "  --settings <NAME=value>      a build setting, repeatable\n"
@@ -187,6 +188,7 @@ int main(int argumentCount, char **arguments)
 
     {
         MAREA_Boolean succeeded = MAREA_BOOLEAN_FALSE;
+        int exitCode = 0;
 
         if (strcmp(mode, "compile") == 0) {
             if (outputPath == NULL) {
@@ -218,6 +220,8 @@ int main(int argumentCount, char **arguments)
             succeeded = MareaBcDriverDumpAst(inputPath, stdout, stderr);
         } else if (strcmp(mode, "dump-ir") == 0) {
             succeeded = MareaBcDriverDumpIr(inputPath, libraryMask, MareaSettingsBuilderBuild(&settingsBuilder), &target, (const MAREA_Character8 *const *)includeDirectories, includeDirectoryCount, stdout, stderr);
+        } else if (strcmp(mode, "run") == 0) {
+            succeeded = MareaBcDriverRun(inputPath, libraryMask, MareaSettingsBuilderBuild(&settingsBuilder), &target, (const MAREA_Character8 *const *)includeDirectories, includeDirectoryCount, stderr, &exitCode);
         } else {
             fprintf(stderr, "error: unknown mode '%s'\n", mode);
             MareaBcPrintUsage();
@@ -226,6 +230,6 @@ int main(int argumentCount, char **arguments)
         }
 
         MAREA_ArenaDestroy(argumentArena);
-        return succeeded ? 0 : 1;
+        return succeeded ? exitCode : 1;
     }
 }

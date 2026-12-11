@@ -8,6 +8,10 @@
 #include <filesystem>
 #include <string>
 
+#if !defined(_WIN32)
+    #include <sys/wait.h>
+#endif
+
 #include "MareaCcDriver.h"
 #include "MareaTargetDescription.h"
 
@@ -251,5 +255,66 @@ TEST(MareaCcDriver, DetectCompilerSkipsADirectoryAndAFileThatCannotRun)
     std::filesystem::remove_all(root);
 
     EXPECT_FALSE(found) << "Neither a directory nor a file with no execute bit is a compiler.";
+}
+#endif
+
+#if !defined(_WIN32)
+namespace
+{
+    int MAREA_buildAndRun(const std::string &stem, const std::string &body)
+    {
+        MAREA_SemaTarget target{};
+        MareaTargetDescriptionDetectHost(&target);
+
+        const std::filesystem::path PREVIOUS_DIRECTORY = std::filesystem::current_path();
+
+        std::filesystem::current_path(::testing::TempDir());
+
+        int exitCode{ -1 };
+        std::FILE *source = std::fopen((stem + ".marea").c_str(), "wb");
+
+        if (source != nullptr) {
+            std::fputs(("namespace " + stem + ";\n" + body).c_str(), source);
+            std::fclose(source);
+
+            if (MareaCcDriverCompile((stem + ".marea").c_str(), (stem + ".bin").c_str(), MAREA_CC_EMIT_EXECUTABLE, nullptr, nullptr, MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, stderr)) {
+                const int STATUS = std::system(("./" + stem + ".bin").c_str());
+
+                exitCode = WIFEXITED(STATUS) ? WEXITSTATUS(STATUS) : -1;
+            }
+        }
+
+        std::filesystem::current_path(PREVIOUS_DIRECTORY);
+
+        return exitCode;
+    }
+} // namespace
+
+TEST(MareaCcDriver, ExecutableExitsWithTheResultOfMain)
+{
+    GTEST_COUT << "Validating the C main of an executable calls main and exits with its result." << std::endl;
+
+    EXPECT_EQ(MAREA_buildAndRun("marea_cc_main_result", "function main(): sinteger32\n    return 7;\nend\n"), 7) << "The exit code is the result of main.";
+}
+
+TEST(MareaCcDriver, ExecutableOfAMainWithNoResultExitsZero)
+{
+    GTEST_COUT << "Validating a main that returns nothing exits with 0." << std::endl;
+
+    EXPECT_EQ(MAREA_buildAndRun("marea_cc_main_void", "function main()\n    local value: sinteger32 = 1;\nend\n"), 0) << "A main with no result exits 0.";
+}
+
+TEST(MareaCcDriver, ExecutableOfAMainThatTrapsFails)
+{
+    GTEST_COUT << "Validating a trap in main gives a non-zero exit code, not the result of the call." << std::endl;
+
+    EXPECT_EQ(MAREA_buildAndRun("marea_cc_main_trap", "function divide(a: sinteger32): sinteger32\n    return 10 / a;\nend\nfunction main(): sinteger32\n    return divide(0);\nend\n"), 1) << "A trap exits 1.";
+}
+
+TEST(MareaCcDriver, ExecutableWithNoMainStillLinks)
+{
+    GTEST_COUT << "Validating a file with no main still gives an executable." << std::endl;
+
+    EXPECT_EQ(MAREA_buildAndRun("marea_cc_no_main", "function helper(): sinteger32\n    return 7;\nend\n"), 0) << "The stub main returns 0.";
 }
 #endif

@@ -56,6 +56,15 @@ MAREA_BEGIN_EXTERN_C
      */
     MAREA_Boolean MareaFrontendLowerToIr(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, MAREA_Arena *arena, MAREA_DiagnosticSink *sink, FILE *errorStream, const MAREA_IrNode **outIrModule, const MAREA_TypeRegistry **outRegistry);
 
+    /**
+     * @brief Tells whether a lowered unit has the entry point, the top-level function main. Sema already checked its
+     * signature: no parameter, and a result of sinteger32 or nothing. A method named main is not the entry point.
+     * @param irModule Module that MareaFrontendLowerToIr gave. Must not be null.
+     * @param outHasResult Receives MAREA_BOOLEAN_TRUE when main returns a value. Must not be null.
+     * @return MAREA_BOOLEAN_TRUE when the unit has a main.
+     */
+    MAREA_Boolean MareaFrontendFindEntryPoint(const MAREA_IrNode *irModule, MAREA_Boolean *outHasResult);
+
 MAREA_END_EXTERN_C
 
 #endif /* MAREA_APPS_SHARED_MAREAFRONTEND_H */

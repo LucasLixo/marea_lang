@@ -102,7 +102,7 @@ macro(ConfigureOptions)
         MAREA_OPTION_TARGET_BC
         "Build the marea-bc executable"
         ON
-        "MAREA_OPTION_TARGET_BYTECODE"
+        "MAREA_OPTION_TARGET_VM"
         OFF
     )
 endmacro()

@@ -1073,9 +1073,11 @@ reported once per literal at the literal, so a literal that misses two fields sh
 written. A structure with no field, an opaque or library type, an enum and a generic structure (its fields are not seen
 through the type arguments) raise nothing.
 
-**Entry point.** Sema treats `main` as an ordinary function: any signature is accepted and no diagnostic is
-raised. Sema never requires a `main`. The code 3023 (`INVALID_MAIN_SIGNATURE`) is retired and stays reserved, never
-reused.
+**Entry point.** An optional top-level `function main()` is the entry point of a program. It takes no parameter and
+no generic parameter, and it returns `sinteger32` (an alias of it too) or nothing. Any other signature of a top-level
+function named `main`, in any namespace, raises `INVALID_ENTRY_POINT` (3094). A method named `main` of an
+`implementation` block is an ordinary method. Sema never requires a `main`: a file with none is a library. The code
+3023 (`INVALID_MAIN_SIGNATURE`) is retired and stays reserved, never reused.
 
 **Constant operands.** `/`, `%`, `/=` and `%=` with a divisor that is a constant zero raise `DIVISION_BY_ZERO` (3034)
 when the left side is an integer (a primitive integer type or an integer literal). A shift or compound shift whose
@@ -1404,7 +1406,7 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 | 3020 | `INVALID_SPAWN_ARGUMENT` | `spawn g(m)` in `fork_join` when `m`'s effective `semantics` is `reference_mutable` |
 | 3021 | `NON_EXHAUSTIVE_SWITCH` | a `switch` over an enum that misses a variant and has no `default` |
 | 3022 | `MISSING_RETURN` | `if a then return 1; end` as the whole body of a function with a return type |
-| 3023 | retired (`INVALID_MAIN_SIGNATURE`) | reserved, never reused; sema no longer checks the signature of `main` |
+| 3023 | retired (`INVALID_MAIN_SIGNATURE`) | reserved, never reused; the entry point check is 3094 |
 | 3024 | `INVALID_PARALLEL_JUMP` | `continue;`, `break;` or `return;` in a `partition` body when no loop of the body is the target, or directly in a `fork_join` block, outside every `partition` body, when no loop of the block is the target |
 | 3025 | `DUPLICATE_SWITCH_ARM` | a second `default` arm in a `switch`, or `case 1 then ... case 1 then ...`, `case 1, 1 then ...`, `case Color.red` twice |
 | 3026 | `JUMP_OUTSIDE_LOOP` | `break;` or `continue;` with no enclosing loop and no enclosing `partition`/`fork_join` block |
@@ -1474,6 +1476,7 @@ still not compared, and a `marea` structure inside a `c` structure is still not 
 | 3091 | `UNDECLARED_OPERATOR` | `a - 1` on a structure `Point` whose implementations declare no `#[operator = "-"]` function, `a[0]` on one that declares no `#[operator = "[]"]` function |
 | 3092 | `MOVE_OUT_OF_BORROW_OR_CONSTANT` | `function f(p: Point) local q: Point = move p; end`, `return move p;`, `move p.inner` with a read-only `p`, `local q: Point = move ORIGIN;` or `move ORIGIN.inner` for a file constant, at the `move` |
 | 3093 | `RECURSIVE_PARAMETER_DEFAULT` | `function f(a: sinteger32 = f()) end`, `function f(a: sinteger32, b: sinteger32 = f(1)) end`, or `f(a = g())` and `g(b = f())`, at the default |
+| 3094 | `INVALID_ENTRY_POINT` | `function main(a: sinteger32) end`, `function main(): float32 return 0.0; end` or `function main<T>() end` |
 
 ## Gaps
 

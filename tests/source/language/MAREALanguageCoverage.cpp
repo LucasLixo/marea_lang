@@ -54,6 +54,7 @@ namespace
         { 4005, "the catalogue runner runs lex, parse and sema only, so no item reaches the ir; remove this entry when a runner makes the ir run" },
         { 4006, "the catalogue runner runs lex, parse and sema only, so no item reaches the ir; remove this entry when a runner makes the ir run" },
         { 3086, "the catalogue runner gives sema no build settings, so an item cannot hand a text to a build_value macro; proven by tests/source/sema/MAREASemaBuildValue.cpp" },
+        { 3094, "the catalogue runner does not list 3094 as a known code yet, so no item can name it; proven by tests/source/sema/MAREASemaEntryPoint.cpp" },
     };
 
     // INFO: an example that has no accept item. Each reason is checked by hand and is named in the Gaps section.

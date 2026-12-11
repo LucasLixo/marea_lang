@@ -21,7 +21,6 @@
 namespace main;
 
 require marea.array;
-require marea.vector;
 import basics.control_flow;
 import basics.functions;
 import basics.blocks;
@@ -32,7 +31,7 @@ import memory.regions;
 import parallel.scaling;
 
 #[visibility = public]
-function main(arguments: marea.vector.Vector<string>): sinteger32
+function main(): sinteger32
     local level: string = basics.control_flow.classify(75);
     local shape: structures.Shape = structures.make_square(2.0);
     local total: sinteger32 = basics.functions.show_functions() + basics.blocks.show_blocks();

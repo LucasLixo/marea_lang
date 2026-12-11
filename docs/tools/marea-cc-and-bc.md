@@ -2,11 +2,11 @@
 
 Not a compiler stage: `marea-cc` and `marea-bc` drive the seven stage libraries end to end from a
 command line. Neither one owns compiler logic of its own, they only call the public API of `lex`,
-`parse`, `sema`, `ir`, and then `cgen` (`marea-cc`) or `bytecode` (`marea-bc`), in order. This page
+`parse`, `sema`, `ir`, and then `cgen` (`marea-cc`) or `bytecode` and `vm` (`marea-bc`), in order. This page
 lists their real CLI surface; it is not a stage doc, so it has no Contract/Use/Gaps pattern.
 
 Both tools are built by `MAREA_OPTION_TARGET_CC` / `MAREA_OPTION_TARGET_BC` (ON by default, each
-depending on its own backend stage's own option), and are what `cmake/settings/
+depending on its own backend stage's own option: `cgen`, and `vm`), and are what `cmake/settings/
 ConfigureMareaFunctions.cmake`'s `marea_add_library`/`marea_add_executable` locate through
 `FindExecutable(NAME marea-cc ...)` / `marea-bc`.
 
@@ -32,10 +32,12 @@ system C compiler as a subprocess to produce an object file or a linked executab
 | `--list-settings` | Lists every `--settings` pair given on this command line, then exits. See the caveat below. |
 | `--help`, `--version` | Usage and version text. |
 
-For `--emit executable`, since cgen never writes a C `main` and the language has no fixed
-entry-point convention of its own (see `AGENTS.md`, "Entry point"), a trivial
-`int main(void) { return 0; }` is appended to the generated text before linking, only so the system
-linker has an entry point for the demo binary - this does not define the language's own entry point.
+For `--emit executable`, since cgen never writes a C `main`, one is appended to the generated text before linking.
+When the unit has the entry point (`function main()` with no parameter, see
+[marea-sema.md](../sema/marea-sema.md), "Entry point"), the C `main` calls it and exits with its result, or with 0
+when it returns nothing. After a trap it prints `error: trap <n>` (the code of `marea_rt_trap`) to stderr and exits 1.
+A unit with no `main` is a library and gets a `main` that returns 0, so the executable still links. `--emit c` and
+`--emit object` write no C `main`.
 The link step also adds `-lm` when linking to an executable, since a function that uses `**` or `%`
 on a float calls `pow`/`fmod`.
 
@@ -57,10 +59,20 @@ marea-bc <mode> [options]
 | `dump-tokens <input.marea>` | Lexes and prints one line per token (index, kind, line:column, text) to stdout. |
 | `dump-ast <input.marea>` | Lexes and parses, then prints `MAREA_AstDump`'s own text form to stdout. |
 | `dump-ir <input.marea>` | Lexes, parses, checks and lowers, then prints `MAREA_IrModuleDump`'s own text form to stdout. |
+| `run <input.marea>` | Compiles in memory, runs the entry point `main` in the vm with the shipped libraries registered, and exits with its result. See "Running a program" below. |
 
 The options are the same `--libraries`, `--settings`, `--include`, `--target-*`, `--list-settings`,
 `--help` and `--version` flags `marea-cc` takes, with the same meaning. `dump-ir` gives the
-`--settings` pairs to sema, as `compile` does, so a `build_value!` reads them in both modes.
+`--settings` pairs to sema, as `compile` does, so a `build_value!` reads them in both modes, as in `run`.
+
+### Running a program
+
+`marea-bc run` needs the entry point `function main()` (see [marea-sema.md](../sema/marea-sema.md), "Entry
+point"). It exits with the result of `main`, or with 0 when `main` returns nothing; as for any process, the system
+keeps the low 8 bits on POSIX. A trap prints `error: trap <n>` (the `MAREA_BytecodeTrapCode`) to stderr and exits
+1. A file with no `main` is a library: `run` prints `error: '<path>' has no function 'main' to run` and exits 1.
+Only the unit of the input file is compiled; an `import` is checked but not linked, so a call of a function of an
+imported namespace stops the build (5031 in `marea-bc`, 7003 in `marea-cc`).
 
 ## Shipped libraries
 
@@ -125,7 +137,7 @@ unit makes. Closing that gap needs a typed-AST accessor this apply does not add.
 
 ## Exit codes
 
-Both tools exit `0` on success. Any failure - a missing or malformed argument, a diagnostic of a
+Both tools exit `0` on success, except `marea-bc run`, which exits with the result of `main`. Any failure - a missing or malformed argument, a diagnostic of a
 driven stage, a failing C compiler subprocess (`marea-cc` only) - exits `1`, with the explanation on
 stderr. Some of the messages:
 
