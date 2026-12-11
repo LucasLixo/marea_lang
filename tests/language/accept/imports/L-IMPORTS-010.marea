@@ -1,0 +1,19 @@
+-- expect: ok
+-- Copyright (c) 2026 Paulo Lucas Alves Franca
+-- Licensed under the MIT License. See LICENSE.txt for full terms.
+
+-- A public field of another namespace is read.
+
+namespace main;
+
+import shapes.library as library;
+
+function check(box: library.Box)
+    local value: sinteger32 = box.secret;
+end
+-- file: shapes/library.marea
+namespace shapes.library;
+
+structure Box
+    secret: sinteger32;
+end

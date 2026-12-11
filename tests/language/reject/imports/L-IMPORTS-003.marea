@@ -1,0 +1,19 @@
+-- expect: 3067 @11
+-- Copyright (c) 2026 Paulo Lucas Alves Franca
+-- Licensed under the MIT License. See LICENSE.txt for full terms.
+
+-- A private structure of another namespace is written as a type.
+
+namespace main;
+
+import shapes.library as library;
+
+function check(box: library.Box)
+end
+-- file: shapes/library.marea
+namespace shapes.library;
+
+#[visibility = private]
+structure Box
+    open: sinteger32;
+end

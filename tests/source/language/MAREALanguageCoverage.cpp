@@ -58,9 +58,9 @@ namespace
 
     // INFO: an example that has no accept item. Each reason is checked by hand and is named in the Gaps section.
     const std::vector<MAREA_ExampleExemption> EXEMPT_EXAMPLES{
-        { "examples/macros/builtin.marea", "imports the project namespace attributes.layout, and an item is one file (issue #250)" },
-        { "examples/main.marea", "imports eight project namespaces, and an item is one file (issue #250)" },
-        { "examples/namespaces/consumer.marea", "imports the project namespace namespaces.library, and an item is one file (issue #250)" },
+        { "examples/macros/builtin.marea", "imports the project namespace attributes.layout, and no item holds it as a second file yet" },
+        { "examples/main.marea", "imports eight project namespaces, and an item holds one second file only" },
+        { "examples/namespaces/consumer.marea", "imports the project namespace namespaces.library, and no item holds it as a second file yet" },
     };
 
     // INFO: the rules that the settled rules show as missing. Each one names where it is kept:
@@ -75,7 +75,7 @@ namespace
         { "shift count too large", "0", "reject 3035" },
         { "cyclic constant", "0", "reject 3055" },
         { "unreachable switch arm", "0", "reject 3025 2010" },
-        { "import cycle", "250", "none" },
+        { "import cycle", "476", "gap" },
         { "private access across namespaces", "0", "reject 3066 3067 3068" },
     };
 

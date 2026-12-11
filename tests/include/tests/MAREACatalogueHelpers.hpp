@@ -21,8 +21,8 @@ struct MAREA_ItemFile
     std::string source;
 };
 
-// INFO: the one second file of the catalogue: a namespace that the resolver finds, so an item can use a name of
-// another namespace. It is parsed once and every check only reads its tree.
+// INFO: a namespace that the resolver finds for every item, so an item with one file can use a name of another
+// namespace. It is parsed once and every check only reads its tree.
 inline const MAREA_AstNode *MAREA_fixtureShapes()
 {
     static MAREA_ParseFixture parser;
@@ -118,6 +118,97 @@ inline MAREA_SemaImportResult MAREA_resolveLibrary(const std::string &text, cons
 
     return EXTERNAL ? MAREA_SEMA_IMPORT_RESULT_EXTERNAL : MAREA_SEMA_IMPORT_RESULT_NOT_FOUND;
 }
+
+// INFO: the namespace on the 'namespace <name>;' line of a file, empty when it has no such line.
+inline std::string MAREA_declaredNamespace(const std::string &source)
+{
+    const std::string MARK{ "\nnamespace " };
+
+    const std::string TEXT{ "\n" + source };
+
+    const std::size_t FOUND{ TEXT.find(MARK) };
+
+    if (FOUND == std::string::npos) {
+        return "";
+    }
+
+    const std::size_t BEGIN{ FOUND + MARK.size() };
+
+    return TEXT.substr(BEGIN, TEXT.find(';', BEGIN) - BEGIN);
+}
+
+// INFO: the program of an item and the resolver that every check of it uses. The line '-- file: <path>' ends the first
+// file and starts the second one, and the path gives its namespace: 'shapes/library.marea' is shapes.library. With a
+// second file the resolver also finds the first one, so the two can import each other. The trees live as long as this.
+class MAREA_CatalogueProgram
+{
+  public:
+    explicit MAREA_CatalogueProgram(const std::string &source) : first(source)
+    {
+        const std::string MARK{ "\n-- file: " };
+
+        const std::size_t FOUND{ source.find(MARK) };
+
+        if (FOUND == std::string::npos) {
+            return;
+        }
+
+        first = source.substr(0, FOUND + 1);
+
+        const std::size_t BEGIN{ FOUND + MARK.size() };
+
+        const std::size_t END{ source.find('\n', BEGIN) };
+
+        _secondPath = source.substr(BEGIN, END - BEGIN);
+
+        const std::string SECOND{ (END == std::string::npos) ? "" : source.substr(END + 1) };
+
+        const std::filesystem::path PATH{ _secondPath };
+
+        _secondName = (PATH.parent_path() / PATH.stem()).generic_string();
+
+        std::replace(_secondName.begin(), _secondName.end(), '/', '.');
+
+        if (PATH.extension() != ".marea") {
+            error = "the second file needs a path that ends in .marea, got '" + _secondPath + "'";
+        } else if (("\n" + SECOND).find(MARK) != std::string::npos) {
+            error = "an item holds one second file only";
+        } else if (MAREA_declaredNamespace(SECOND) != _secondName) {
+            error = "the second file " + _secondPath + " must declare the namespace " + _secondName;
+        } else if ((MAREA_LexContextSetFileName(_secondParser.lexer.context, _secondPath.c_str()) != MAREA_LEX_EXCEPT_SUCCESS) || (_secondParser.MAREA_parse(SECOND) != MAREA_PARSE_EXCEPT_SUCCESS) || !_secondParser.MAREA_codes().empty()) {
+            error = "the second file " + _secondPath + " does not lex and parse clean";
+        } else if (_firstParser.MAREA_parse(first) == MAREA_PARSE_EXCEPT_SUCCESS) {
+            _firstName = MAREA_declaredNamespace(first);
+        }
+    }
+
+    MAREA_SemaImportResult MAREA_resolve(const std::string &text, const MAREA_AstNode **outRoot)
+    {
+        if (!_secondName.empty() && (text == _secondName)) {
+            *outRoot = _secondParser.root;
+
+            return MAREA_SEMA_IMPORT_RESULT_FOUND;
+        }
+
+        if (!_firstName.empty() && (text == _firstName)) {
+            *outRoot = _firstParser.root;
+
+            return MAREA_SEMA_IMPORT_RESULT_FOUND;
+        }
+
+        return MAREA_resolveLibrary(text, outRoot);
+    }
+
+    std::string first;
+    std::string error;
+
+  private:
+    std::string _secondPath;
+    MAREA_ParseFixture _firstParser;
+    MAREA_ParseFixture _secondParser;
+    std::string _firstName;
+    std::string _secondName;
+};
 
 inline std::vector<MAREA_ItemFile> MAREA_collectItems()
 {

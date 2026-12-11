@@ -31,8 +31,8 @@ One program per item, at `tests/language/<class>/<area>/<id>.marea`.
 - `<area>` is a lower case name (`[a-z][a-z0-9_]*`), for example `seed`.
 - `<id>` is `L-<AREA>-<nnn>`: `AREA` is the upper case of the area folder, `nnn` is three digits. The file name is
   `<id>.marea`, and an id is unique in the whole catalogue, across the classes and the areas.
-- The program is one file with the namespace `main` (the runner checks it as `main.marea`). The comment mark is
-  `--`, the only Marea comment.
+- The program is one file with the namespace `main` (the runner checks it as `main.marea`), plus at most one second
+  file (see "Second file" below). The comment mark is `--`, the only Marea comment.
 
 The first line is the header. It has one of three forms:
 
@@ -52,6 +52,36 @@ decided. A `-- rule:` line in another class is an error. The copyright header fo
 The codes are the lex codes 1001-1006, the parse codes 2001-2010 and the sema codes 3001-3081 (3023 is retired, and not every other number of the range is a live code).
 The `@<line>` of the form is optional for the parser of the header, but a `reject` item with a code that has no
 `@<line>` fails.
+
+### Second file
+
+A line `-- file: <path>` ends the first file and starts the second one, which runs to the end of the item:
+
+```marea
+-- expect: 3066 @9
+-- (copyright header)
+
+namespace main;
+
+import shapes.library as library;
+
+function check()
+    library.hidden();
+end
+-- file: shapes/library.marea
+namespace shapes.library;
+
+#[visibility = private]
+function hidden()
+end
+```
+
+- The path ends in `.marea` and gives the namespace: `shapes/library.marea` is `shapes.library`. The second file
+  declares exactly that namespace, and it must lex and parse clean. An item that breaks one of these rules fails.
+- The resolver of the runner answers `FOUND` for the namespace of the second file and, so that the two files can import
+  each other, for the namespace of the first file. A one-file item does not find its own namespace.
+- Sema checks the first file only, as it does for an imported file of a project: the codes and the `@<line>` of the
+  header are those of the first file. The parity test reads an item the same way.
 
 ## The three classes
 
@@ -875,12 +905,12 @@ An import binds no name: the use writes the full path, and a short name exists o
 fixed signature and none is required (L-NAMESPACES-002 to 006).
 
 Settled rule 5 (a `private` name used from another namespace is a reject) is enforced by sema (3066, 3067 and 3068),
-proven by `tests/source/sema/MAREASemaVisibility.cpp` and shown by L-NAMESPACES-079 to 084. An item is one file, and
-the resolver of the runner answers `FOUND` for one fixed second namespace, `fixture.shapes`
-(`tests/include/tests/MAREACatalogueHelpers.hpp`); an item cannot bring a second file of its own (issue #250). A private
-name used inside its own namespace is accepted (L-NAMESPACES-011, 012, 063, 064). An import cycle and a private enum
-import need a file that the fixed namespace does not give, so they have no item; a namespace that imports itself gives
-3001 (L-NAMESPACES-039).
+proven by `tests/source/sema/MAREASemaVisibility.cpp` and shown by L-NAMESPACES-079 to 084 and by the Imports area.
+The items of this area are one file and use the fixed namespace `fixture.shapes` of the runner
+(`tests/include/tests/MAREACatalogueHelpers.hpp`); an item that needs a namespace of its own brings a second file. A
+private name used inside its own namespace is accepted (L-NAMESPACES-011, 012, 063, 064). A namespace that imports
+itself gives 3001 (L-NAMESPACES-039); two namespaces that import each other are accepted today (L-IMPORTS-013, issue
+#476).
 
 ### Namespaces and imports: accept
 
@@ -965,6 +995,40 @@ import need a file that the fixed namespace does not give, so they have no item;
 
 | Id | Shows | Expected |
 |---|---|---|
+
+## Imports
+
+Items of two namespaces, written with a second file (see "Second file"). A `private` name of the second file is a
+reject in the first one, and the same program with a public name is accepted. L-IMPORTS-006 gives two codes, one for
+the written type (3067) and one for the variant, which reaches the private top-level `enum` (3066).
+
+### Imports: accept
+
+| Id | Shows | Expected |
+|---|---|---|
+| L-IMPORTS-007 | A public function of another namespace is called | ok |
+| L-IMPORTS-008 | A public constant of another namespace is read | ok |
+| L-IMPORTS-009 | A public structure of another namespace is written as a type | ok |
+| L-IMPORTS-010 | A public field of another namespace is read | ok |
+| L-IMPORTS-011 | A public enum of another namespace is imported by name | ok |
+| L-IMPORTS-012 | A variant of a public enum is used through its namespace | ok |
+
+### Imports: reject
+
+| Id | Shows | Expected |
+|---|---|---|
+| L-IMPORTS-001 | A private function of another namespace is called | 3066 @12 |
+| L-IMPORTS-002 | A private constant of another namespace is read | 3066 @12 |
+| L-IMPORTS-003 | A private structure of another namespace is written as a type | 3067 @11 |
+| L-IMPORTS-004 | A private field of another namespace is read | 3068 @12 |
+| L-IMPORTS-005 | A private enum of another namespace is imported by name | 3001 @9 |
+| L-IMPORTS-006 | A variant of a private enum is used through its namespace | 3067 @12, 3066 @12 |
+
+### Imports: known_gap
+
+| Id | Shows | Expected |
+|---|---|---|
+| L-IMPORTS-013 | Two namespaces import each other | gap #476 |
 
 ## Macros and the C border
 
@@ -1388,7 +1452,7 @@ Facts the items fix, checked by running the compiler:
   spawn of a write borrow of a call result through a generic function gives 3020 (item 029).
 
 Settled rule 5 (a `private` name is a reject across namespaces) is enforced (3066 to 3068) and has its items in the
-namespaces area (L-NAMESPACES-079 to 081). A private type that a public alias or a generic of another namespace leads
+namespaces area (L-NAMESPACES-079 to 081) and in the imports area (L-IMPORTS-001 to 006). A private type that a public alias or a generic of another namespace leads
 to is not checked by sema (see the sema doc, Gaps).
 
 ### Adversarial: reject
@@ -1552,6 +1616,7 @@ The files on disk, per area and class. `CountsTableEqualsTheFilesOnDisk` fails w
 | coverage | 0 | 2 | 0 |
 | examples | 20 | 0 | 0 |
 | functions | 19 | 55 | 0 |
+| imports | 6 | 6 | 1 |
 | interop | 18 | 38 | 0 |
 | math | 10 | 2 | 0 |
 | memory | 18 | 23 | 0 |
@@ -1562,7 +1627,7 @@ The files on disk, per area and class. `CountsTableEqualsTheFilesOnDisk` fails w
 | tuple | 8 | 17 | 0 |
 | types | 62 | 156 | 0 |
 | vector | 13 | 14 | 1 |
-| total | 327 | 667 | 2 |
+| total | 333 | 673 | 3 |
 
 ## Parity
 
@@ -1616,9 +1681,9 @@ The catalogue raises no diagnostic of its own. A `reject` item carries a code of
 
 ## Gaps
 
-- The runner checks one file per item, so an item cannot import a second file of its own (issue #250). A rule that
-  needs two namespaces can use an `EXTERNAL` import, which the runner gives to the `c.`, `collections.`,
-  `concurrency.`, `arenas.` prefixes and to `text`, or the one fixed `FOUND` namespace `fixture.shapes`.
+- An item holds one second file only. A rule that needs another namespace can also use an `EXTERNAL` import, which
+  the runner gives to the `c.`, `collections.`, `concurrency.`, `arenas.` prefixes and to `text`, or the one fixed
+  `FOUND` namespace `fixture.shapes`.
 - `partition` and `partition mutable` over an array or a vector are accepted, but give no part: the part is a view with
   a run-time length, which belongs to a library that is not written yet. L-ARRAY-013 and L-VECTOR-014 keep this gap.
 - `include_bytes!` has no `accept` item: the runner gives sema no include resolver. `tests/source/sema/MAREASemaArrayLibrary.cpp`
@@ -1635,9 +1700,10 @@ The catalogue raises no diagnostic of its own. A `reject` item carries a code of
 - The parse recovery is shown as it is: after a parse error the later stages still run, so some parse items list sema
   codes after the parse code, and a keyword used as a name gives a short chain of parse codes.
 - The adversarial area has no item for a private symbol reached through a generic or an alias (settled rule 5): the
-  runner gives an item one file. The mutation of the accept items was run once, by a script that is not in the
-  repository, so a new accept item gets no mutants until someone runs that sweep again. A copy of a structure with a
-  `destroy` operator (the `copy` of L-MEMORY-012) is accepted; no rule says whether it must be refused, so it has no item.
+  items of that area are one file, and no item with a second file covers it yet. The mutation of the accept items was
+  run once, by a script that is not in the repository, so a new accept item gets no mutants until someone runs that
+  sweep again. A copy of a structure with a `destroy` operator (the `copy` of L-MEMORY-012) is accepted; no rule says
+  whether it must be refused, so it has no item.
 
 - The items of `marea.memory` (L-MEMORY-034 to 041) check the front end only. No syntax builds an
   `marea.memory.Owned`, `Slice` or `Arena`: sema gives such a local no check of its initial value, and neither backend
@@ -1649,8 +1715,8 @@ The catalogue raises no diagnostic of its own. A `reject` item carries a code of
 
 - Accepted `copy` of a structure with a `destroy` operator: the language has no rule that says whether it is allowed
   and no item shows it (see the adversarial note above). The decision waits for the user.
-- An import cycle cannot be shown: the fixed second namespace of the runner imports nothing. Issue #250 asks for a
-  runner that gives an item a second file. Until then this rule has no item.
+- Sema accepts two namespaces that import each other: it has no diagnostic for an import cycle. L-IMPORTS-013 keeps
+  the case (issue #476).
 - Settled rule 2 (a non-primitive parameter with no attribute is a read-only borrow) holds in the grammar, the sema
   doc, `MAREA_SemaGetParameterSemantics` and the four examples that write a parameter
   (`examples/basics/ownership.marea`, `examples/types/methods.marea`, `examples/interop/gpu_handles.marea` and
@@ -1662,9 +1728,9 @@ The catalogue raises no diagnostic of its own. A `reject` item carries a code of
 
 | Example | Why |
 |---|---|
-| `examples/macros/builtin.marea` | imports the project namespace `attributes.layout`, and an item is one file (issue #250) |
-| `examples/main.marea` | imports eight project namespaces, and an item is one file (issue #250) |
-| `examples/namespaces/consumer.marea` | imports the project namespace `namespaces.library`, and an item is one file (issue #250) |
+| `examples/macros/builtin.marea` | imports the project namespace `attributes.layout`, and no item holds it as a second file yet |
+| `examples/main.marea` | imports eight project namespaces, and an item holds one second file only |
+| `examples/namespaces/consumer.marea` | imports the project namespace `namespaces.library`, and no item holds it as a second file yet |
 
 The coverage test holds this list; an example that gains an item must leave it.
 
@@ -1690,5 +1756,5 @@ Each rule is kept as a `known_gap` item with its issue, as reject codes, or as a
 | shift count too large | reject items of 3035 |
 | cyclic constant | reject items of 3055 (L-COVERAGE-001) |
 | unreachable switch arm | reject items of 3025 (a repeated case) and 2010 (a default that is not last) |
-| import cycle | no item, issue #250 |
+| import cycle | known_gap item L-IMPORTS-013, issue #476 |
 | private access across namespaces | reject items of 3066, 3067 and 3068 (L-NAMESPACES-079 to 081) |

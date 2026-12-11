@@ -1,0 +1,20 @@
+-- expect: ok
+-- Copyright (c) 2026 Paulo Lucas Alves Franca
+-- Licensed under the MIT License. See LICENSE.txt for full terms.
+
+-- A variant of a public enum is used through its namespace.
+
+namespace main;
+
+import shapes.library as library;
+
+function check()
+    local color: library.Color = library.Color.Red;
+end
+-- file: shapes/library.marea
+namespace shapes.library;
+
+enum Color
+    Red;
+    Green;
+end

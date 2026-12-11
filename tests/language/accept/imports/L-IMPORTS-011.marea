@@ -1,0 +1,23 @@
+-- expect: ok
+-- Copyright (c) 2026 Paulo Lucas Alves Franca
+-- Licensed under the MIT License. See LICENSE.txt for full terms.
+
+-- A public enum of another namespace is imported by name.
+
+namespace main;
+
+import shapes.library.Color as Paint;
+
+function check(color: Paint)
+    switch color
+        case Paint.Red, Paint.Green then
+            return;
+    end
+end
+-- file: shapes/library.marea
+namespace shapes.library;
+
+enum Color
+    Red;
+    Green;
+end
