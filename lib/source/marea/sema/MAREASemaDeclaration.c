@@ -619,9 +619,9 @@ static void MAREA_CALL MAREA_G_CheckEntryPoint(MAREA_SemaContext *context, const
 {
     const MAREA_Character8 *name = MAREA_NULLPTR;
 
-    MAREA_IntegerSize length = 0;
+    MAREA_IntegerSize length = MAREA_INTEGER_SIZE(0);
 
-    if ((MAREA_SemaDeclarationName(function, &name, &length) == MAREA_BOOLEAN_FALSE) || (length != 4) || (memcmp(name, "main", 4) != 0)) {
+    if ((MAREA_SemaDeclarationName(function, &name, &length) == MAREA_BOOLEAN_FALSE) || (length != MAREA_INTEGER_SIZE(4)) || (memcmp(name, "main", 4) != 0)) {
         return;
     }
 
@@ -629,10 +629,10 @@ static void MAREA_CALL MAREA_G_CheckEntryPoint(MAREA_SemaContext *context, const
 
     const MAREA_AstNode *type = MAREA_SemaReturnType(function);
 
-    MAREA_Boolean valid = ((MAREA_G_ChildOfKind(function, MAREA_AST_KIND_GENERIC_PARAMETERS) == MAREA_NULLPTR) && ((parameters == MAREA_NULLPTR) || (MAREA_AstNodeGetChildCount(parameters) == 0))) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    MAREA_Boolean valid = ((MAREA_G_ChildOfKind(function, MAREA_AST_KIND_GENERIC_PARAMETERS) == MAREA_NULLPTR) && ((parameters == MAREA_NULLPTR) || (MAREA_AstNodeGetChildCount(parameters) == MAREA_INTEGER_SIZE(0)))) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
 
     if ((valid == MAREA_BOOLEAN_TRUE) && (type != MAREA_NULLPTR)) {
-        valid = ((MAREA_SemaPrimitiveOfType(context, type, &name, &length) == MAREA_BOOLEAN_TRUE) && (length == 10) && (memcmp(name, "sinteger32", 10) == 0)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+        valid = ((MAREA_SemaPrimitiveOfType(context, type, &name, &length) == MAREA_BOOLEAN_TRUE) && (length == MAREA_INTEGER_SIZE(10)) && (memcmp(name, "sinteger32", 10) == 0)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
     }
 
     if (valid == MAREA_BOOLEAN_FALSE) {
@@ -669,11 +669,11 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckDeclarations(MAREA_SemaContext *conte
     for (MAREA_IntegerSize current = 0; current < COUNT; ++current) {
         const MAREA_AstNode *declaration = MAREA_SemaChildAt(root, current);
 
-        if ((declaration != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(declaration) == MAREA_AST_KIND_FUNCTION_DECLARATION)) {
-            MAREA_G_CheckEntryPoint(context, declaration);
-        }
-
         if (declaration != MAREA_NULLPTR) {
+            if (MAREA_AstNodeGetKind(declaration) == MAREA_AST_KIND_FUNCTION_DECLARATION) {
+                MAREA_G_CheckEntryPoint(context, declaration);
+            }
+
             const MAREA_SemaExcept MEMBER_RESULT = MAREA_G_CheckMembers(context, declaration);
 
             if (MEMBER_RESULT != MAREA_SEMA_EXCEPT_SUCCESS) {
