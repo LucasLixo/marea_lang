@@ -21,8 +21,8 @@ struct MAREA_ItemFile
     std::string source;
 };
 
-// INFO: the one second file of the catalogue: a namespace that the resolver finds, so an item can use a name of
-// another namespace. It is parsed once and every check only reads its tree.
+// INFO: a namespace that the resolver finds for every item, so an item with one file can use a name of another
+// namespace. It is parsed once and every check only reads its tree.
 inline const MAREA_AstNode *MAREA_fixtureShapes()
 {
     static MAREA_ParseFixture parser;
@@ -159,39 +159,39 @@ class MAREA_CatalogueProgram
 
         const std::size_t END{ source.find('\n', BEGIN) };
 
-        secondPath = source.substr(BEGIN, END - BEGIN);
+        _secondPath = source.substr(BEGIN, END - BEGIN);
 
         const std::string SECOND{ (END == std::string::npos) ? "" : source.substr(END + 1) };
 
-        const std::filesystem::path PATH{ secondPath };
+        const std::filesystem::path PATH{ _secondPath };
 
-        secondName = (PATH.parent_path() / PATH.stem()).generic_string();
+        _secondName = (PATH.parent_path() / PATH.stem()).generic_string();
 
-        std::replace(secondName.begin(), secondName.end(), '/', '.');
+        std::replace(_secondName.begin(), _secondName.end(), '/', '.');
 
         if (PATH.extension() != ".marea") {
-            error = "the second file needs a path that ends in .marea, got '" + secondPath + "'";
+            error = "the second file needs a path that ends in .marea, got '" + _secondPath + "'";
         } else if (("\n" + SECOND).find(MARK) != std::string::npos) {
             error = "an item holds one second file only";
-        } else if (MAREA_declaredNamespace(SECOND) != secondName) {
-            error = "the second file " + secondPath + " must declare the namespace " + secondName;
-        } else if ((MAREA_LexContextSetFileName(secondParser.lexer.context, secondPath.c_str()) != MAREA_LEX_EXCEPT_SUCCESS) || (secondParser.MAREA_parse(SECOND) != MAREA_PARSE_EXCEPT_SUCCESS) || !secondParser.MAREA_codes().empty()) {
-            error = "the second file " + secondPath + " does not lex and parse clean";
-        } else if (firstParser.MAREA_parse(first) == MAREA_PARSE_EXCEPT_SUCCESS) {
-            firstName = MAREA_declaredNamespace(first);
+        } else if (MAREA_declaredNamespace(SECOND) != _secondName) {
+            error = "the second file " + _secondPath + " must declare the namespace " + _secondName;
+        } else if ((MAREA_LexContextSetFileName(_secondParser.lexer.context, _secondPath.c_str()) != MAREA_LEX_EXCEPT_SUCCESS) || (_secondParser.MAREA_parse(SECOND) != MAREA_PARSE_EXCEPT_SUCCESS) || !_secondParser.MAREA_codes().empty()) {
+            error = "the second file " + _secondPath + " does not lex and parse clean";
+        } else if (_firstParser.MAREA_parse(first) == MAREA_PARSE_EXCEPT_SUCCESS) {
+            _firstName = MAREA_declaredNamespace(first);
         }
     }
 
     MAREA_SemaImportResult MAREA_resolve(const std::string &text, const MAREA_AstNode **outRoot)
     {
-        if (!secondName.empty() && (text == secondName)) {
-            *outRoot = secondParser.root;
+        if (!_secondName.empty() && (text == _secondName)) {
+            *outRoot = _secondParser.root;
 
             return MAREA_SEMA_IMPORT_RESULT_FOUND;
         }
 
-        if (!firstName.empty() && (text == firstName)) {
-            *outRoot = firstParser.root;
+        if (!_firstName.empty() && (text == _firstName)) {
+            *outRoot = _firstParser.root;
 
             return MAREA_SEMA_IMPORT_RESULT_FOUND;
         }
@@ -203,11 +203,11 @@ class MAREA_CatalogueProgram
     std::string error;
 
   private:
-    MAREA_ParseFixture firstParser;
-    MAREA_ParseFixture secondParser;
-    std::string firstName;
-    std::string secondPath;
-    std::string secondName;
+    std::string _secondPath;
+    MAREA_ParseFixture _firstParser;
+    MAREA_ParseFixture _secondParser;
+    std::string _firstName;
+    std::string _secondName;
 };
 
 inline std::vector<MAREA_ItemFile> MAREA_collectItems()
