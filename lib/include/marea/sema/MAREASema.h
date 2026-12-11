@@ -133,6 +133,8 @@ MAREA_BEGIN_EXTERN_C
         MAREA_SEMA_DIAGNOSTIC_CODE_MOVE_OUT_OF_BORROW_OR_CONSTANT = MAREA_UINTEGER_32(3092),
         // INFO: a parameter default whose call leaves a default out and so fills the same default again, which the ir would expand with no end.
         MAREA_SEMA_DIAGNOSTIC_CODE_RECURSIVE_PARAMETER_DEFAULT = MAREA_UINTEGER_32(3093),
+        // INFO: a top-level function main that is not an entry point: it has a parameter or a generic parameter, or its result is not sinteger32.
+        MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ENTRY_POINT = MAREA_UINTEGER_32(3094),
     } MAREA_SemaDiagnosticCode;
 
     /**

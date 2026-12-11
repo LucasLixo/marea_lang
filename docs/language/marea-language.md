@@ -871,8 +871,9 @@ their roles and ownership class, because sema knows no library by name, and answ
 three names `marea.array`, `marea.memory` and `marea.tasks`. It answers `NOT_FOUND` to every other name, so
 `marea.text`, a project namespace and the namespace itself give 3001 (L-NAMESPACES-020 to 023, 038, 039, 042, 057).
 An import binds no name: the use writes the full path, and a short name exists only through `as`
-(L-NAMESPACES-007 to 014, 065 to 067, 070 to 076). An import or a require that no resolver finds gives 3001 or 3079. `main` is an ordinary function: it has no
-fixed signature and none is required (L-NAMESPACES-002 to 006).
+(L-NAMESPACES-007 to 014, 065 to 067, 070 to 076). An import or a require that no resolver finds gives 3001 or 3079. A top-level `main` is the entry point: it
+takes no parameter and returns `sinteger32` or nothing (L-NAMESPACES-002, 004), any other signature gives 3094
+(proven by `tests/source/sema/MAREASemaEntryPoint.cpp`, no item yet), and none is required (L-NAMESPACES-005).
 
 Settled rule 5 (a `private` name used from another namespace is a reject) is enforced by sema (3066, 3067 and 3068),
 proven by `tests/source/sema/MAREASemaVisibility.cpp` and shown by L-NAMESPACES-079 to 084. An item is one file, and
@@ -887,11 +888,9 @@ import need a file that the fixed namespace does not give, so they have no item;
 | Id | Shows | Expected |
 |---|---|---|
 | L-NAMESPACES-001 | A namespace that matches the file path, with one function | ok |
-| L-NAMESPACES-002 | main is an ordinary function with no parameter and an integer result | ok |
-| L-NAMESPACES-003 | main has no fixed signature: one number parameter and a float result | ok |
-| L-NAMESPACES-004 | main may have no result | ok |
+| L-NAMESPACES-002 | The entry point main takes no parameter and returns sinteger32 | ok |
+| L-NAMESPACES-004 | The entry point main may return nothing | ok |
 | L-NAMESPACES-005 | A file with no main at all | ok |
-| L-NAMESPACES-006 | main takes the argument array of the future driver | ok |
 | L-NAMESPACES-007 | A required C library is used through the alias of its last segment | ok |
 | L-NAMESPACES-008 | A required C library renamed by as | ok |
 | L-NAMESPACES-009 | One symbol of a c library renamed by as | ok |
@@ -1555,14 +1554,14 @@ The files on disk, per area and class. `CountsTableEqualsTheFilesOnDisk` fails w
 | interop | 18 | 38 | 0 |
 | math | 10 | 2 | 0 |
 | memory | 18 | 23 | 0 |
-| namespaces | 23 | 46 | 0 |
+| namespaces | 21 | 46 | 0 |
 | ownership | 67 | 80 | 0 |
 | parallel | 20 | 41 | 0 |
 | seed | 1 | 2 | 0 |
 | tuple | 8 | 17 | 0 |
 | types | 62 | 156 | 0 |
 | vector | 13 | 14 | 1 |
-| total | 327 | 667 | 2 |
+| total | 325 | 667 | 2 |
 
 ## Parity
 
@@ -1612,10 +1611,13 @@ The catalogue raises no diagnostic of its own. A `reject` item carries a code of
 | 3083-3086 | `sema` | [marea-sema.md](../sema/marea-sema.md), `BACKEND_UNAVAILABLE`, `ATTRIBUTE_NOT_ALLOWED_HERE`, `MISPLACED_ATTRIBUTE` and `INVALID_BUILD_VALUE`; 3086 has no item (see Gaps) |
 | 3087-3088 | `sema` | [marea-sema.md](../sema/marea-sema.md), `LITERAL_COUNT_MISMATCH` and `CONSTANT_INDEX_OUT_OF_RANGE` |
 | 3089-3090 | `sema` | [marea-sema.md](../sema/marea-sema.md), `TUPLE_INDEX_NOT_CONSTANT` and `NOT_ITERABLE` |
+| 3094 | `sema` | [marea-sema.md](../sema/marea-sema.md), `INVALID_ENTRY_POINT`; it has no item (see Gaps) |
 | 4004-4006 | `ir` | [marea-ir.md](../ir/marea-ir.md), no item reaches them (see Gaps) |
 
 ## Gaps
 
+- The code 3094 (`INVALID_ENTRY_POINT`) has no item: the list of known codes of the catalogue runner does not hold it
+  yet. `tests/source/sema/MAREASemaEntryPoint.cpp` proves it.
 - The runner checks one file per item, so an item cannot import a second file of its own (issue #250). A rule that
   needs two namespaces can use an `EXTERNAL` import, which the runner gives to the `c.`, `collections.`,
   `concurrency.`, `arenas.` prefixes and to `text`, or the one fixed `FOUND` namespace `fixture.shapes`.
@@ -1670,8 +1672,8 @@ The coverage test holds this list; an example that gains an item must leave it.
 
 ### Diagnostic codes with no reject item
 
-Every live lex, parse and sema code (1001-1006, 2001-2010, 3001-3086 without 3023 and the numbers no code uses) has a
-`reject` item, except 3086 (exempt as the Gaps list above says). The ir codes
+Every live lex, parse and sema code (1001-1006, 2001-2010, 3001-3094 without 3023 and the numbers no code uses) has a
+`reject` item, except 3086 and 3094 (exempt as the Gaps list above says). The ir codes
 4004, 4005 and 4006 are exempt: the runner runs lex, parse and sema only, so no item can reach the ir. The exemption ends
 when a runner or an apply makes the ir run in it. The retired codes 3023 and 4001-4003 are excluded and must not
 return in a header.

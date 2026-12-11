@@ -19,58 +19,50 @@ namespace
 
         return fixture.MAREA_semaCodes();
     }
+
+    const Codes INVALID = { MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ENTRY_POINT };
 } // namespace
 
-TEST(MAREASemaEntryPoint, ExactSignatureIsAccepted)
+TEST(MAREASemaEntryPoint, MainWithoutParameterIsAccepted)
 {
-    GTEST_COUT << "Validating the former fixed main signature raises nothing." << std::endl;
+    GTEST_COUT << "Validating the two entry point signatures raise nothing." << std::endl;
 
-    EXPECT_TRUE(MAREA_codesOf("namespace main; require c.array; function main(arguments: c.array<string>): sinteger32 return 0; end").empty()) << "The former signature must raise nothing.";
+    EXPECT_TRUE(MAREA_codesOf("namespace main; function main(): sinteger32 return 0; end").empty()) << "An exit code result must raise nothing.";
+
+    EXPECT_TRUE(MAREA_codesOf("namespace main; function main() end").empty()) << "No result must raise nothing.";
+
+    EXPECT_TRUE(MAREA_codesOf("namespace main; type Code = sinteger32; function main(): Code return 0; end").empty()) << "An alias of sinteger32 must raise nothing.";
+
+    EXPECT_TRUE(MAREA_codesOf("namespace tools.runner; function main(): sinteger32 return 0; end", "tools/runner.marea").empty()) << "Another namespace must raise nothing.";
 }
 
-TEST(MAREASemaEntryPoint, SameSignatureInAnotherNamespaceIsNotChecked)
+TEST(MAREASemaEntryPoint, MainWithParameterIsRejected)
 {
-    GTEST_COUT << "Validating a function named main outside the main namespace is not checked." << std::endl;
+    GTEST_COUT << "Validating a main with a parameter raises the entry point code." << std::endl;
 
-    EXPECT_TRUE(MAREA_codesOf("namespace tools.runner; function main(x: sinteger32): boolean return true; end", "tools/runner.marea").empty()) << "Another namespace must raise nothing.";
+    EXPECT_EQ(MAREA_codesOf("namespace main; function main(a: sinteger32): sinteger32 return a; end"), INVALID) << "One parameter must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf("namespace main; require c.array; function main(arguments: c.array<string>) end"), INVALID) << "An argument array must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf("namespace tools.runner; function main(x: sinteger32) end", "tools/runner.marea"), INVALID) << "Every namespace must be checked.";
 }
 
-TEST(MAREASemaEntryPoint, AnyParameterTypeIsAccepted)
+TEST(MAREASemaEntryPoint, MainWithOtherResultIsRejected)
 {
-    GTEST_COUT << "Validating a main with any parameter type raises nothing." << std::endl;
+    GTEST_COUT << "Validating a main with another result type raises the entry point code." << std::endl;
 
-    EXPECT_TRUE(MAREA_codesOf("namespace main; require c.array; function main(arguments: c.array<sinteger32>): sinteger32 return 0; end").empty()) << "Another element type must raise nothing.";
+    EXPECT_EQ(MAREA_codesOf("namespace main; function main(): float32 return 0.0; end"), INVALID) << "A float result must be rejected.";
 
-    EXPECT_TRUE(MAREA_codesOf("namespace main; function main(arguments: string): sinteger32 return 0; end").empty()) << "Another type must raise nothing.";
+    EXPECT_EQ(MAREA_codesOf("namespace main; function main(): sinteger64 return 0; end"), INVALID) << "A wider integer result must be rejected.";
+
+    EXPECT_EQ(MAREA_codesOf("namespace main; function main(): boolean return true; end"), INVALID) << "A boolean result must be rejected.";
 }
 
-TEST(MAREASemaEntryPoint, ParameterFlagIsAccepted)
+TEST(MAREASemaEntryPoint, GenericMainIsRejected)
 {
-    GTEST_COUT << "Validating a semantics attribute on a main parameter raises nothing." << std::endl;
+    GTEST_COUT << "Validating a generic main raises the entry point code." << std::endl;
 
-    EXPECT_TRUE(MAREA_codesOf("namespace main; require c.array; function main(arguments: c.array<string>): sinteger32 return 0; end").empty()) << "The non-primitive default (reference_read_only) must raise nothing.";
-
-    EXPECT_TRUE(MAREA_codesOf("namespace main; require c.array; function main(#[semantics = reference_read_only] arguments: c.array<string>): sinteger32 return 0; end").empty()) << "An explicit reference_read_only must raise nothing.";
-}
-
-TEST(MAREASemaEntryPoint, AnyReturnTypeIsAccepted)
-{
-    GTEST_COUT << "Validating a main with another or no return type raises nothing." << std::endl;
-
-    EXPECT_TRUE(MAREA_codesOf("namespace main; require c.array; function main(arguments: c.array<string>): sinteger64 return 0; end").empty()) << "Another return type must raise nothing.";
-
-    EXPECT_TRUE(MAREA_codesOf("namespace main; require c.array; function main(arguments: c.array<string>) end").empty()) << "A missing return type must raise nothing.";
-}
-
-TEST(MAREASemaEntryPoint, AnyParameterCountOrNameIsAccepted)
-{
-    GTEST_COUT << "Validating a main with no parameter, two parameters or another name raises nothing." << std::endl;
-
-    EXPECT_TRUE(MAREA_codesOf("namespace main; function main(): sinteger32 return 0; end").empty()) << "No parameter must raise nothing.";
-
-    EXPECT_TRUE(MAREA_codesOf("namespace main; require c.array; function main(arguments: c.array<string>, extra: sinteger32): sinteger32 return 0; end").empty()) << "Two parameters must raise nothing.";
-
-    EXPECT_TRUE(MAREA_codesOf("namespace main; require c.array; function main(args: c.array<string>): sinteger32 return 0; end").empty()) << "Another parameter name must raise nothing.";
+    EXPECT_EQ(MAREA_codesOf("namespace main; function main<T>() end"), INVALID) << "A generic main has no instance to run.";
 }
 
 TEST(MAREASemaEntryPoint, NamespaceWithoutMainIsAccepted)
@@ -80,9 +72,11 @@ TEST(MAREASemaEntryPoint, NamespaceWithoutMainIsAccepted)
     EXPECT_TRUE(MAREA_codesOf("namespace main; function helper() end").empty()) << "A missing main must raise nothing.";
 }
 
-TEST(MAREASemaEntryPoint, OtherFunctionsInMainNamespaceAreNotChecked)
+TEST(MAREASemaEntryPoint, OtherFunctionsAndMethodsAreNotChecked)
 {
-    GTEST_COUT << "Validating only the function named main is checked." << std::endl;
+    GTEST_COUT << "Validating only the top-level function named main is checked." << std::endl;
 
     EXPECT_TRUE(MAREA_codesOf("namespace main; function other(x: sinteger32): boolean return true; end").empty()) << "Another function must raise nothing.";
+
+    EXPECT_TRUE(MAREA_codesOf("namespace main; structure Point x: sinteger32; end implementation Point function main(self: Point): sinteger32 return self.x; end end").empty()) << "A method is not the entry point.";
 }

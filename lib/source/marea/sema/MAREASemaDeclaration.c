@@ -614,6 +614,32 @@ static MAREA_SemaExcept MAREA_CALL MAREA_G_CheckEnumNotEmpty(MAREA_SemaContext *
     return MAREA_SemaReportNamed(context, MAREA_SEMA_DIAGNOSTIC_CODE_EMPTY_ENUM, MAREA_AstNodeGetPosition(enumeration), "enum has no variant:", (name != MAREA_NULLPTR) ? MAREA_AstNodeGetText(name) : "", (name != MAREA_NULLPTR) ? MAREA_AstNodeGetTextLength(name) : MAREA_INTEGER_SIZE(0));
 }
 
+// INFO: main is the entry point, so it takes no parameter and no generic parameter, and its result is sinteger32 (an alias of it too) or nothing. The caller of main has no value to give and reads the result as the exit code.
+static void MAREA_CALL MAREA_G_CheckEntryPoint(MAREA_SemaContext *context, const MAREA_AstNode *function)
+{
+    const MAREA_Character8 *name = MAREA_NULLPTR;
+
+    MAREA_IntegerSize length = 0;
+
+    if ((MAREA_SemaDeclarationName(function, &name, &length) == MAREA_BOOLEAN_FALSE) || (length != 4) || (memcmp(name, "main", 4) != 0)) {
+        return;
+    }
+
+    const MAREA_AstNode *parameters = MAREA_G_ChildOfKind(function, MAREA_AST_KIND_PARAMETER_LIST);
+
+    const MAREA_AstNode *type = MAREA_SemaReturnType(function);
+
+    MAREA_Boolean valid = ((MAREA_G_ChildOfKind(function, MAREA_AST_KIND_GENERIC_PARAMETERS) == MAREA_NULLPTR) && ((parameters == MAREA_NULLPTR) || (MAREA_AstNodeGetChildCount(parameters) == 0))) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+
+    if ((valid == MAREA_BOOLEAN_TRUE) && (type != MAREA_NULLPTR)) {
+        valid = ((MAREA_SemaPrimitiveOfType(context, type, &name, &length) == MAREA_BOOLEAN_TRUE) && (length == 10) && (memcmp(name, "sinteger32", 10) == 0)) ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+    }
+
+    if (valid == MAREA_BOOLEAN_FALSE) {
+        MAREA_SemaReport(context, MAREA_SEMA_DIAGNOSTIC_CODE_INVALID_ENTRY_POINT, MAREA_AstNodeGetPosition(function), "main takes no parameter and returns sinteger32 or nothing");
+    }
+}
+
 MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckDeclarations(MAREA_SemaContext *context, const MAREA_AstNode *root)
 {
     if ((context == MAREA_NULLPTR) || (root == MAREA_NULLPTR)) {
@@ -642,6 +668,10 @@ MAREA_SemaExcept MAREA_CALL MAREA_SemaCheckDeclarations(MAREA_SemaContext *conte
 
     for (MAREA_IntegerSize current = 0; current < COUNT; ++current) {
         const MAREA_AstNode *declaration = MAREA_SemaChildAt(root, current);
+
+        if ((declaration != MAREA_NULLPTR) && (MAREA_AstNodeGetKind(declaration) == MAREA_AST_KIND_FUNCTION_DECLARATION)) {
+            MAREA_G_CheckEntryPoint(context, declaration);
+        }
 
         if (declaration != MAREA_NULLPTR) {
             const MAREA_SemaExcept MEMBER_RESULT = MAREA_G_CheckMembers(context, declaration);
