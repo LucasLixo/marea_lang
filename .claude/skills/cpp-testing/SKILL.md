@@ -2,7 +2,7 @@
 name: cpp-testing
 mode: agent
 effort: medium
-description: Marea Lang GoogleTest conventions - tests live in tests/source/ and mirror the public header path (tests/source/marea/MAREAVersion.cpp), start with "tests/dependencies.hpp", and use the GTEST_COUT macro it defines. Tests prefer the public accessor API of opaque structs and may also use the internal API (internal headers under lib/internal/) when the public API cannot reach the behavior or a defect. TDD is mandatory, so no symbol ships without a test. Use when writing or changing any test under tests/, or before implementing a C/C++ symbol.
+description: Marea Lang GoogleTest conventions - tests live in tests/source/ and mirror the public header path (tests/source/base/MAREADiagnostic.cpp), start with "tests/dependencies.hpp", and use the GTEST_COUT macro it defines. Tests prefer the public accessor API of opaque structs and may also use the internal API (internal headers under lib/internal/) when the public API cannot reach the behavior or a defect. TDD is mandatory, so no symbol ships without a test. Use when writing or changing any test under tests/, or before implementing a C/C++ symbol.
 globs: tests/**/*.cpp, tests/**/*.hpp
 argument-hint: <module or symbol under test>
 ---
@@ -33,11 +33,11 @@ Every new test file opens with the two-line copyright header of [AGENTS.md](../.
 TEST(SuiteName, TestName) { ... }
 ```
 
-Add another direct include only when the symbol under test is unavailable through `tests/dependencies.hpp`. Today that header includes `<gtest/gtest.h>` and `marea/MAREAVersion.h`, so a test of any other public header adds `#include "marea/<path>/<Header>.h"` on the next line. Add to `tests/dependencies.hpp` only what every test needs.
+Add another direct include only when the symbol under test is unavailable through `tests/dependencies.hpp`. Today that header includes `<gtest/gtest.h>` and the umbrella `marea/MAREA.h`, so a test of a public header that `MAREA.h` does not include adds `#include "marea/<path>/<Header>.h"` on the next line. Add to `tests/dependencies.hpp` only what every test needs.
 
 `GTEST_COUT` is defined in `tests/dependencies.hpp` - never define or redefine it in a test.
 
-- **Source:** `tests/source/<path>/<HeaderName>.cpp`, where `<path>/<HeaderName>.h` is the public header under `lib/include/` that declares the symbol (`lib/include/marea/MAREAVersion.h` -> `tests/source/marea/MAREAVersion.cpp`, `lib/include/marea/base/MAREADiagnostic.h` -> `tests/source/marea/base/MAREADiagnostic.cpp`). **Support headers:** `tests/include/tests/`.
+- **Source:** `tests/source/<path>/<HeaderName>.cpp`, where `lib/include/marea/<path>/<HeaderName>.h` is the public header that declares the symbol (`lib/include/marea/base/MAREADiagnostic.h` -> `tests/source/base/MAREADiagnostic.cpp`). A header directly in `lib/include/marea/` has its test in `tests/source/marea/`. **Support headers:** `tests/include/tests/`.
 - `tests/CMakeLists.txt` globs every `.cpp` under `tests/source/` (`CONFIGURE_DEPENDS`) into the target `marea_tests`, which links `marea` and `GTest::gtest_main`. Each `TEST(...)` is registered as a `ctest` test by `gtest_discover_tests()` - no CMake edit is needed for a new file or test.
 - The suite is built only when `MAREA_OPTION_TARGET_TESTS` is ON (the default). GoogleTest is the submodule `3rdparty/GoogleTest`; when it is missing, run `mise run setup:git-modules`.
 
@@ -72,8 +72,8 @@ No fixture class by default.
 
 | File | Symbol | `TEST(...)` |
 |------|--------|-------------|
-| `tests/source/marea/MAREAVersion.cpp` | `MAREA_GetVersion()` | `TEST(MAREAVersion, GetVersion)` |
-| `tests/source/marea/base/MAREADiagnostic.cpp` | `MAREA_DiagnosticSinkCreate()` | `TEST(MAREADiagnostic, DiagnosticSinkCreate)` |
+| `tests/source/base/MAREAArena.cpp` | `MAREA_ArenaCreate()` | `TEST(MAREAArena, ArenaCreate)` |
+| `tests/source/base/MAREADiagnostic.cpp` | `MAREA_DiagnosticSinkCreate()` | `TEST(MAREADiagnostic, DiagnosticSinkCreate)` |
 
 ### Assertions
 
@@ -81,9 +81,9 @@ No fixture class by default.
 - Every assertion carries a `<<` message - never bare. One blank line after each assertion.
 
 ```cpp
-ASSERT_NE(version, MAREA_NULLPTR) << "MAREA_GetVersion must never return null.";
+ASSERT_EQ(MAREA_DiagnosticSinkCreate(arena, &sink), MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) << "MAREA_DiagnosticSinkCreate must succeed.";
 
-EXPECT_STREQ(version, MAREA_VERSION) << "MAREA_GetVersion must return the MAREA_VERSION string.";
+EXPECT_EQ(MAREA_DiagnosticSinkGetCount(sink), MAREA_INTEGER_SIZE(0)) << "A fresh sink must have no diagnostics.";
 ```
 
 ### No comments
@@ -91,7 +91,7 @@ EXPECT_STREQ(version, MAREA_VERSION) << "MAREA_GetVersion must return the MAREA_
 No `//` or `/* */` anywhere, except the two-line copyright header at the top of the file (AGENTS.md requires it) and the one-line reason comment of a test that uses the internal API (see "Tests and opaque structs"). Use `GTEST_COUT` for output - at least one emission per `TEST` block:
 
 ```cpp
-GTEST_COUT << "Validating MAREA_GetVersion returns a positive value." << std::endl;
+GTEST_COUT << "Validating MAREA_DiagnosticSinkCreate starts with an empty sink." << std::endl;
 ```
 
 ### Unused return values

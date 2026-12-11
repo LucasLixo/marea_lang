@@ -104,12 +104,13 @@ macro(ConfigureMiseTools)
                 TEMP_KEY STREQUAL "cmake"
                 OR TEMP_KEY STREQUAL "conda:libclang"
                 OR TEMP_KEY STREQUAL "ccache"
+                OR TEMP_KEY STREQUAL "conda:clang-format"
                 OR TEMP_KEY STREQUAL "stylua"
                 OR TEMP_KEY STREQUAL "uv"
                 OR TEMP_KEY STREQUAL "pipx:gersemi"
                 OR TEMP_KEY STREQUAL "lua"
             )
-                # cmake is running, ccache is optional, and libclang, stylua, uv, gersemi and lua are only used by mise tasks
+                # cmake is running, ccache is optional, and libclang, clang-format, stylua, uv, gersemi and lua are only used by mise tasks
             else()
                 list(APPEND TEMP_MISE_UNKNOWN "  unknown tool '${TEMP_KEY}' in mise.toml: add it to ConfigureMiseTools")
                 continue()
