@@ -119,6 +119,97 @@ inline MAREA_SemaImportResult MAREA_resolveLibrary(const std::string &text, cons
     return EXTERNAL ? MAREA_SEMA_IMPORT_RESULT_EXTERNAL : MAREA_SEMA_IMPORT_RESULT_NOT_FOUND;
 }
 
+// INFO: the namespace on the 'namespace <name>;' line of a file, empty when it has no such line.
+inline std::string MAREA_declaredNamespace(const std::string &source)
+{
+    const std::string MARK{ "\nnamespace " };
+
+    const std::string TEXT{ "\n" + source };
+
+    const std::size_t FOUND{ TEXT.find(MARK) };
+
+    if (FOUND == std::string::npos) {
+        return "";
+    }
+
+    const std::size_t BEGIN{ FOUND + MARK.size() };
+
+    return TEXT.substr(BEGIN, TEXT.find(';', BEGIN) - BEGIN);
+}
+
+// INFO: the program of an item and the resolver that every check of it uses. The line '-- file: <path>' ends the first
+// file and starts the second one, and the path gives its namespace: 'shapes/library.marea' is shapes.library. With a
+// second file the resolver also finds the first one, so the two can import each other. The trees live as long as this.
+class MAREA_CatalogueProgram
+{
+  public:
+    explicit MAREA_CatalogueProgram(const std::string &source) : first(source)
+    {
+        const std::string MARK{ "\n-- file: " };
+
+        const std::size_t FOUND{ source.find(MARK) };
+
+        if (FOUND == std::string::npos) {
+            return;
+        }
+
+        first = source.substr(0, FOUND + 1);
+
+        const std::size_t BEGIN{ FOUND + MARK.size() };
+
+        const std::size_t END{ source.find('\n', BEGIN) };
+
+        secondPath = source.substr(BEGIN, END - BEGIN);
+
+        const std::string SECOND{ (END == std::string::npos) ? "" : source.substr(END + 1) };
+
+        const std::filesystem::path PATH{ secondPath };
+
+        secondName = (PATH.parent_path() / PATH.stem()).generic_string();
+
+        std::replace(secondName.begin(), secondName.end(), '/', '.');
+
+        if (PATH.extension() != ".marea") {
+            error = "the second file needs a path that ends in .marea, got '" + secondPath + "'";
+        } else if (("\n" + SECOND).find(MARK) != std::string::npos) {
+            error = "an item holds one second file only";
+        } else if (MAREA_declaredNamespace(SECOND) != secondName) {
+            error = "the second file " + secondPath + " must declare the namespace " + secondName;
+        } else if ((MAREA_LexContextSetFileName(secondParser.lexer.context, secondPath.c_str()) != MAREA_LEX_EXCEPT_SUCCESS) || (secondParser.MAREA_parse(SECOND) != MAREA_PARSE_EXCEPT_SUCCESS) || !secondParser.MAREA_codes().empty()) {
+            error = "the second file " + secondPath + " does not lex and parse clean";
+        } else if (firstParser.MAREA_parse(first) == MAREA_PARSE_EXCEPT_SUCCESS) {
+            firstName = MAREA_declaredNamespace(first);
+        }
+    }
+
+    MAREA_SemaImportResult MAREA_resolve(const std::string &text, const MAREA_AstNode **outRoot)
+    {
+        if (!secondName.empty() && (text == secondName)) {
+            *outRoot = secondParser.root;
+
+            return MAREA_SEMA_IMPORT_RESULT_FOUND;
+        }
+
+        if (!firstName.empty() && (text == firstName)) {
+            *outRoot = firstParser.root;
+
+            return MAREA_SEMA_IMPORT_RESULT_FOUND;
+        }
+
+        return MAREA_resolveLibrary(text, outRoot);
+    }
+
+    std::string first;
+    std::string error;
+
+  private:
+    MAREA_ParseFixture firstParser;
+    MAREA_ParseFixture secondParser;
+    std::string firstName;
+    std::string secondPath;
+    std::string secondName;
+};
+
 inline std::vector<MAREA_ItemFile> MAREA_collectItems()
 {
     std::vector<MAREA_ItemFile> result;

@@ -145,9 +145,11 @@ TEST(MAREALanguageParity, EveryAcceptItemWithAResultRunsOnBothBackendsOrIsExclud
 
         const std::string ITEM{ std::filesystem::path(file.relativePath).stem().string() };
 
-        MAREA_IrFixture fixture([](const std::string &text, const MAREA_AstNode **outRoot) { return MAREA_resolveLibrary(text, outRoot); });
+        MAREA_CatalogueProgram program(file.source);
 
-        if (fixture.MAREA_lower(file.source) != MAREA_IR_EXCEPT_SUCCESS) {
+        MAREA_IrFixture fixture([&program](const std::string &text, const MAREA_AstNode **outRoot) { return program.MAREA_resolve(text, outRoot); });
+
+        if (!program.error.empty() || (fixture.MAREA_lower(program.first) != MAREA_IR_EXCEPT_SUCCESS)) {
             failures += ITEM + ": the item does not lower to the ir\n";
 
             continue;

@@ -46,6 +46,7 @@ namespace
         MAREA_IntegerSize errorCount{ 0 };
         std::vector<MAREA_Uinteger32> codes;
         std::vector<MAREA_Uinteger32> lines;
+        std::string error;
     };
 
     const std::vector<std::string> CLASSES{ "accept", "reject", "known_gap" };
@@ -229,7 +230,15 @@ namespace
     {
         MAREA_RunResult result;
 
-        MAREA_SemaFixture fixture([](const std::string &text, const MAREA_AstNode **outRoot) { return MAREA_resolveLibrary(text, outRoot); });
+        MAREA_CatalogueProgram program(source);
+
+        if (!program.error.empty()) {
+            result.error = program.error;
+
+            return result;
+        }
+
+        MAREA_SemaFixture fixture([&program](const std::string &text, const MAREA_AstNode **outRoot) { return program.MAREA_resolve(text, outRoot); });
 
         MAREA_IGNORE(MAREA_SemaContextSetTypeRegistry(fixture.context, MAREA_buildLibraryRegistry(fixture.parser.lexer.arena)));
 
@@ -239,7 +248,7 @@ namespace
             MAREA_IGNORE(MAREA_SemaContextSetShippedLibrarySource(fixture.context, MAREA_BOOLEAN_TRUE));
         }
 
-        result.except = fixture.MAREA_sema(source, SHIPPED_PATH.empty() ? "main.marea" : SHIPPED_PATH);
+        result.except = fixture.MAREA_sema(program.first, SHIPPED_PATH.empty() ? "main.marea" : SHIPPED_PATH);
 
         result.errorCount = fixture.MAREA_errorCount();
 
@@ -279,6 +288,12 @@ namespace
         }
 
         const MAREA_RunResult RESULT{ MAREA_run(item.source) };
+
+        if (!RESULT.error.empty()) {
+            failures.push_back(NAME + ": " + RESULT.error);
+
+            return failures;
+        }
 
         if (RESULT.except != MAREA_SEMA_EXCEPT_SUCCESS) {
             failures.push_back(NAME + ": the compiler stages did not run to the end");
@@ -503,6 +518,62 @@ TEST(MAREALanguageCatalogue, ShippedItemIsCheckedAsAShippedSource)
     const MAREA_ItemFile PROJECT{ "reject/seed/L-SEED-002.marea", "-- expect: 3002 @2, 3081 @2\n" + PROGRAM };
 
     EXPECT_TRUE(MAREA_checkItem("reject", PROJECT).empty()) << "An item with no shipped line stays a file of the project.";
+}
+
+TEST(MAREALanguageCatalogue, SecondFileOfAnItemAnswersItsImport)
+{
+    GTEST_COUT << "Validating the line '-- file: <path>' gives an item a second file that the resolver finds by its path." << std::endl;
+
+    const std::string FIRST{ "namespace main;\nimport shapes.library as library;\nfunction check()\n    library.shown();\nend\n" };
+
+    const std::string SECOND{ "-- file: shapes/library.marea\nnamespace shapes.library;\n" };
+
+    const MAREA_ItemFile SHOWN{ "accept/seed/L-SEED-001.marea", "-- expect: ok\n" + FIRST + SECOND + "function shown()\nend\n" };
+
+    EXPECT_TRUE(MAREA_checkItem("accept", SHOWN).empty()) << "A public name of the second file must be found.";
+
+    const MAREA_ItemFile HIDDEN{ "reject/seed/L-SEED-002.marea", "-- expect: 3066 @5\n" + FIRST + SECOND + "#[visibility = private]\nfunction shown()\nend\n" };
+
+    EXPECT_TRUE(MAREA_checkItem("reject", HIDDEN).empty()) << "A private name of the second file must be rejected on the line of the first file.";
+}
+
+TEST(MAREALanguageCatalogue, SecondFileAndFirstFileResolveEachOther)
+{
+    GTEST_COUT << "Validating the resolver of a two-file item finds both namespaces, and a one-file item does not find its own." << std::endl;
+
+    const std::string FIRST{ "-- expect: ok\nnamespace main;\nimport library;\n" };
+
+    MAREA_CatalogueProgram pair(FIRST + "-- file: library.marea\nnamespace library;\nimport main;\n");
+
+    const MAREA_AstNode *root{ nullptr };
+
+    EXPECT_EQ(pair.MAREA_resolve("library", &root), MAREA_SEMA_IMPORT_RESULT_FOUND) << "The second file must be found.";
+
+    EXPECT_EQ(pair.MAREA_resolve("main", &root), MAREA_SEMA_IMPORT_RESULT_FOUND) << "The second file must find the first one.";
+
+    MAREA_CatalogueProgram alone(FIRST);
+
+    EXPECT_EQ(alone.MAREA_resolve("main", &root), MAREA_SEMA_IMPORT_RESULT_NOT_FOUND) << "A one-file item has no other file to find.";
+}
+
+TEST(MAREALanguageCatalogue, BrokenSecondFileFailsTheItem)
+{
+    GTEST_COUT << "Validating a second file with a bad path, namespace or syntax fails the item and names it." << std::endl;
+
+    const std::vector<std::string> SECONDS{
+        "-- file: library\nnamespace library;\n",
+        "-- file: library.marea\nnamespace other;\n",
+        "-- file: library.marea\nnamespace library;\nfunction (\n",
+        "-- file: library.marea\nnamespace library;\n-- file: other.marea\nnamespace other;\n",
+    };
+
+    for (const std::string &second : SECONDS) {
+        const MAREA_ItemFile ITEM{ "accept/seed/L-SEED-001.marea", "-- expect: ok\n" + SIMPLE_PROGRAM + second };
+
+        const std::vector<std::string> FAILURES{ MAREA_checkItem("accept", ITEM) };
+
+        EXPECT_TRUE(MAREA_mentions(FAILURES, ITEM.relativePath) && (FAILURES.front().find("second file") != std::string::npos)) << "The second file must fail the item: " << second;
+    }
 }
 
 TEST(MAREALanguageCatalogue, RejectItemChecksTheCodeAndTheLine)

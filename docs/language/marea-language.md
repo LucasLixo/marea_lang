@@ -31,8 +31,8 @@ One program per item, at `tests/language/<class>/<area>/<id>.marea`.
 - `<area>` is a lower case name (`[a-z][a-z0-9_]*`), for example `seed`.
 - `<id>` is `L-<AREA>-<nnn>`: `AREA` is the upper case of the area folder, `nnn` is three digits. The file name is
   `<id>.marea`, and an id is unique in the whole catalogue, across the classes and the areas.
-- The program is one file with the namespace `main` (the runner checks it as `main.marea`). The comment mark is
-  `--`, the only Marea comment.
+- The program is one file with the namespace `main` (the runner checks it as `main.marea`), plus at most one second
+  file (see "Second file" below). The comment mark is `--`, the only Marea comment.
 
 The first line is the header. It has one of three forms:
 
@@ -52,6 +52,36 @@ decided. A `-- rule:` line in another class is an error. The copyright header fo
 The codes are the lex codes 1001-1006, the parse codes 2001-2010 and the sema codes 3001-3081 (3023 is retired, and not every other number of the range is a live code).
 The `@<line>` of the form is optional for the parser of the header, but a `reject` item with a code that has no
 `@<line>` fails.
+
+### Second file
+
+A line `-- file: <path>` ends the first file and starts the second one, which runs to the end of the item:
+
+```marea
+-- expect: 3066 @8
+-- (copyright header)
+
+namespace main;
+
+import shapes.library as library;
+
+function check()
+    library.hidden();
+end
+-- file: shapes/library.marea
+namespace shapes.library;
+
+#[visibility = private]
+function hidden()
+end
+```
+
+- The path ends in `.marea` and gives the namespace: `shapes/library.marea` is `shapes.library`. The second file
+  declares exactly that namespace, and it must lex and parse clean. An item that breaks one of these rules fails.
+- The resolver of the runner answers `FOUND` for the namespace of the second file and, so that the two files can import
+  each other, for the namespace of the first file. A one-file item does not find its own namespace.
+- Sema checks the first file only, as it does for an imported file of a project: the codes and the `@<line>` of the
+  header are those of the first file. The parity test reads an item the same way.
 
 ## The three classes
 
