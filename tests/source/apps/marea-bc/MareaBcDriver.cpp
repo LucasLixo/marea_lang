@@ -244,3 +244,119 @@ TEST_F(MareaBcDriverExamplesTest, DumpModesFailWhenTheListingCannotBeWritten)
     std::fclose(full);
 }
 #endif
+
+namespace
+{
+    struct MAREA_BcRun
+    {
+        bool succeeded{ false };
+        int exitCode{ -1 };
+        std::string errors;
+    };
+
+    /* Writes source as the file stem.marea of the temporary directory, whose namespace is stem, and runs it. */
+    MAREA_BcRun MAREA_runSource(const std::string &stem, const std::string &body)
+    {
+        MAREA_BcRun run{};
+        MAREA_SemaTarget target{};
+        MareaTargetDescriptionDetectHost(&target);
+
+        const std::filesystem::path PREVIOUS_DIRECTORY = std::filesystem::current_path();
+
+        std::filesystem::current_path(::testing::TempDir());
+
+        std::FILE *source = std::fopen((stem + ".marea").c_str(), "wb");
+        std::FILE *errorStream = std::tmpfile();
+
+        if (source != nullptr) {
+            std::fputs(("namespace " + stem + ";\n" + body).c_str(), source);
+            std::fclose(source);
+        }
+
+        if ((source != nullptr) && (errorStream != nullptr)) {
+            run.succeeded = (MareaBcDriverRun((stem + ".marea").c_str(), MAREA_LIBRARY_MASK_DEFAULT, MAREA_SemaSettings{}, &target, nullptr, 0, errorStream, &run.exitCode) == MAREA_BOOLEAN_TRUE);
+
+            char buffer[256];
+
+            std::rewind(errorStream);
+
+            while (std::fgets(buffer, sizeof(buffer), errorStream) != nullptr) {
+                run.errors += buffer;
+            }
+        }
+
+        if (errorStream != nullptr) {
+            std::fclose(errorStream);
+        }
+
+        std::filesystem::current_path(PREVIOUS_DIRECTORY);
+
+        return run;
+    }
+} // namespace
+
+TEST(MareaBcDriver, RunGivesTheResultOfMain)
+{
+    GTEST_COUT << "Validating run executes main in the vm and gives its result." << std::endl;
+
+    const MAREA_BcRun RUN = MAREA_runSource("marea_bc_run_result", "function main(): sinteger32\n    return 7;\nend\n");
+
+    ASSERT_TRUE(RUN.succeeded) << RUN.errors;
+
+    EXPECT_EQ(RUN.exitCode, 7) << "The exit code is the result of main.";
+}
+
+TEST(MareaBcDriver, RunGivesZeroForAMainWithNoResult)
+{
+    GTEST_COUT << "Validating a main that returns nothing gives the exit code 0." << std::endl;
+
+    const MAREA_BcRun RUN = MAREA_runSource("marea_bc_run_void", "function main()\n    local value: sinteger32 = 1;\nend\n");
+
+    ASSERT_TRUE(RUN.succeeded) << RUN.errors;
+
+    EXPECT_EQ(RUN.exitCode, 0) << "A main with no result exits 0.";
+}
+
+TEST(MareaBcDriver, RunExecutesAProgramThatRequiresAShippedLibrary)
+{
+    GTEST_COUT << "Validating run registers the shipped libraries in the vm." << std::endl;
+
+    const MAREA_BcRun RUN = MAREA_runSource("marea_bc_run_array", "require marea.array;\nfunction main(): sinteger32\n    local values: marea.array.Array<sinteger32, 4> = marea.array.Array<sinteger32, 4>{ 1, 2, 3, 4 };\n    return values[0] + values[3];\nend\n");
+
+    ASSERT_TRUE(RUN.succeeded) << RUN.errors;
+
+    EXPECT_EQ(RUN.exitCode, 5) << "The library type works in the vm.";
+}
+
+TEST(MareaBcDriver, RunFailsAndNamesTheCodeOfATrap)
+{
+    GTEST_COUT << "Validating a trap is a diagnostic and a failure." << std::endl;
+
+    const MAREA_BcRun RUN = MAREA_runSource("marea_bc_run_trap", "function divide(a: sinteger32): sinteger32\n    return 10 / a;\nend\nfunction main(): sinteger32\n    return divide(0);\nend\n");
+
+    EXPECT_FALSE(RUN.succeeded) << "A trap is not a success.";
+
+    EXPECT_EQ(RUN.errors, "error: trap 1\n") << "The message gives the trap code.";
+}
+
+TEST(MareaBcDriver, RunFailsWithNoMain)
+{
+    GTEST_COUT << "Validating run needs an entry point." << std::endl;
+
+    const MAREA_BcRun RUN = MAREA_runSource("marea_bc_run_library", "function helper()\n    local value: sinteger32 = 1;\nend\n");
+
+    EXPECT_FALSE(RUN.succeeded) << "A library cannot run.";
+
+    EXPECT_NE(RUN.errors.find("no function 'main'"), std::string::npos) << RUN.errors;
+}
+
+TEST(MareaBcDriver, RunFailsOnADiagnostic)
+{
+    GTEST_COUT << "Validating a program that does not check is not run." << std::endl;
+
+    const MAREA_BcRun RUN = MAREA_runSource("marea_bc_run_bad", "function main(a: sinteger32) end\n");
+
+    EXPECT_FALSE(RUN.succeeded) << "A bad main does not run.";
+
+    EXPECT_NE(RUN.errors.find("3094"), std::string::npos) << RUN.errors;
+}

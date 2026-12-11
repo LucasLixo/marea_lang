@@ -81,6 +81,24 @@ MAREA_BEGIN_EXTERN_C
      */
     MAREA_Boolean MareaBcDriverDumpIr(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *outStream, FILE *errorStream);
 
+    /**
+     * @brief Lexes, parses, checks, lowers and generates bytecode for inputPath in memory, then runs the entry
+     * point main in the vm, with the shipped libraries of libraryMask in its registry.
+     * @param inputPath Path of the ".marea" source file. Must not be null.
+     * @param libraryMask Library mask given to MAREA_TypeRegistryCreate.
+     * @param settings Build settings given to MAREA_SemaContextSetSettings.
+     * @param target Target description given to MAREA_SemaContextSetTarget. Must not be null.
+     * @param includeDirectories Import search directories, in order. May be null when
+     * includeDirectoryCount is 0.
+     * @param includeDirectoryCount Number of entries in includeDirectories.
+     * @param errorStream Stream every diagnostic, a trap included, is printed to. Must not be null.
+     * @param outExitCode Receives the result of main, or 0 when main returns nothing. Written only on success.
+     * Must not be null.
+     * @return MAREA_BOOLEAN_TRUE when main returned. MAREA_BOOLEAN_FALSE when the program did not check, has no
+     * main, or trapped.
+     */
+    MAREA_Boolean MareaBcDriverRun(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *errorStream, int *outExitCode);
+
 MAREA_END_EXTERN_C
 
 #endif /* MAREA_APPS_MAREABC_MAREABCDRIVER_H */

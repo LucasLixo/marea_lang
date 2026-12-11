@@ -17,6 +17,7 @@
 #include "marea/bytecode/MAREABytecode.h"
 #include "marea/bytecode/MAREABytecodeFormat.h"
 #include "marea/bytecode/MAREABytecodeGenerate.h"
+#include "marea/vm/MAREAVm.h"
 
 #include "MareaDiagnosticPrinter.h"
 #include "MareaFileIo.h"
@@ -83,6 +84,77 @@ MAREA_Boolean MareaBcDriverCompile(const char *inputPath, const char *outputPath
 
     MAREA_ArenaDestroy(arena);
     return MAREA_BOOLEAN_TRUE;
+}
+
+// INFO: the vm finds a function by its full name, the namespace of the module and the name, so the name of main is built in the arena.
+static MAREA_Boolean MareaBcDriverCallMain(MAREA_Arena *arena, MAREA_DiagnosticSink *sink, const MAREA_IrNode *irModule, const MAREA_TypeRegistry *registry, const MAREA_BytecodeModule *module, MAREA_VmResult *outResult)
+{
+    MAREA_VmContext *vmContext;
+    char *name;
+    size_t nameSize;
+    void *memory;
+
+    nameSize = (size_t)MAREA_IrNodeGetTextLength(irModule) + sizeof(".main");
+
+    if (MAREA_ArenaAllocate(arena, (MAREA_IntegerSize)nameSize, 1, &memory) != MAREA_ARENA_EXCEPT_SUCCESS) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    name = (char *)memory;
+    snprintf(name, nameSize, "%.*s.main", (int)MAREA_IrNodeGetTextLength(irModule), MAREA_IrNodeGetText(irModule));
+
+    if (MAREA_VmContextCreate(arena, sink, &vmContext) != MAREA_VM_EXCEPT_SUCCESS || MAREA_VmContextSetTypeRegistry(vmContext, registry) != MAREA_VM_EXCEPT_SUCCESS) {
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    return MAREA_VmCallByName(vmContext, module, (const MAREA_Character8 *)name, (MAREA_IntegerSize)(nameSize - 1), NULL, 0, outResult) == MAREA_VM_EXCEPT_SUCCESS ? MAREA_BOOLEAN_TRUE : MAREA_BOOLEAN_FALSE;
+}
+
+MAREA_Boolean MareaBcDriverRun(const char *inputPath, MAREA_LibraryMask libraryMask, MAREA_SemaSettings settings, const MAREA_SemaTarget *target, const MAREA_Character8 *const *includeDirectories, MAREA_IntegerSize includeDirectoryCount, FILE *errorStream, int *outExitCode)
+{
+    MAREA_Arena *arena;
+    MAREA_DiagnosticSink *sink;
+    const MAREA_IrNode *irModule;
+    const MAREA_TypeRegistry *registry;
+    MAREA_BytecodeContext *bytecodeContext;
+    MAREA_BytecodeModule *module;
+    MAREA_VmResult result;
+    MAREA_Boolean hasResult;
+    MAREA_Boolean succeeded;
+
+    if (MAREA_ArenaCreate(0, &arena) != MAREA_ARENA_EXCEPT_SUCCESS) {
+        fprintf(errorStream, "error: cannot create the arena\n");
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    if (MAREA_DiagnosticSinkCreate(arena, &sink) != MAREA_DIAGNOSTIC_EXCEPT_SUCCESS) {
+        MAREA_ArenaDestroy(arena);
+        fprintf(errorStream, "error: cannot create the diagnostic sink\n");
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    succeeded = MAREA_BOOLEAN_FALSE;
+
+    if (!MareaFrontendLowerToIr(inputPath, libraryMask, settings, target, includeDirectories, includeDirectoryCount, arena, sink, errorStream, &irModule, &registry)) {
+        MAREA_ArenaDestroy(arena);
+        return MAREA_BOOLEAN_FALSE;
+    }
+
+    if (!MareaFrontendFindEntryPoint(irModule, &hasResult)) {
+        fprintf(errorStream, "error: '%s' has no function 'main' to run\n", inputPath);
+    } else if (MAREA_BytecodeContextCreate(arena, sink, &bytecodeContext) != MAREA_BYTECODE_EXCEPT_SUCCESS || MAREA_BytecodeContextSetTypeRegistry(bytecodeContext, registry) != MAREA_BYTECODE_EXCEPT_SUCCESS || MAREA_BytecodeGenerate(bytecodeContext, irModule, &module) != MAREA_BYTECODE_EXCEPT_SUCCESS || MAREA_DiagnosticSinkGetErrorCount(sink) != 0) {
+        MareaDiagnosticPrinterPrint(sink, errorStream);
+    } else if (!MareaBcDriverCallMain(arena, sink, irModule, registry, module, &result)) {
+        fprintf(errorStream, "error: the vm cannot run 'main'\n");
+    } else if (result.trapped) {
+        fprintf(errorStream, "error: trap %d\n", (int)result.trap);
+    } else {
+        *outExitCode = hasResult ? (int)(MAREA_Sinteger32)result.value : 0;
+        succeeded = MAREA_BOOLEAN_TRUE;
+    }
+
+    MAREA_ArenaDestroy(arena);
+    return succeeded;
 }
 
 MAREA_Boolean MareaBcDriverAssemble(const char *inputPath, const char *outputPath, FILE *errorStream)
